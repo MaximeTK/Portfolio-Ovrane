@@ -311,7 +311,7 @@ export function ongletIncomplet(incomplet: Incomplet | null, fermer: () => void)
       <>
         <Action onClick={fermer}>Fermer</Action>
         {(incomplet?.profils ?? []).map((p) => (
-          <LienIllusion key={p.nom} vers={`profil?fiche=${encodeURIComponent(`${nomProfil(p.nom)}.json`)}`} className="action plein">Compléter {nomProfil(p.nom)}<span className="ico">{ICONES.fleche}</span></LienIllusion>
+          <LienIllusion key={p.nom} vers={`profil?fiche=${encodeURIComponent(nomProfil(p.nom))}`} className="action plein">Compléter {nomProfil(p.nom)}<span className="ico">{ICONES.fleche}</span></LienIllusion>
         ))}
       </>
     ),

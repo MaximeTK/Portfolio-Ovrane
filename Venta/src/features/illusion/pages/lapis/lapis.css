@@ -7,31 +7,26 @@
 .ov:has([data-fen=galerie].lapis) [data-fen=panneau] .p-onglet{flex:none;height:42px}
 .ov:has([data-fen=galerie].lapis) [data-fen=panneau] .p-tete .f-btn{margin-top:7px}
 
-/* Onglets en filtres de texte : l'ouvert s'allume, son nombre suit. */
-.ov .lapis .outils{container:outils-l/inline-size}
-.ov .lapis .onglets-l{flex:none;display:flex;align-items:center}
+/* Onglets en filtres de texte : trop à l'étroit, ils passent à la ligne. */
+.ov .lapis .onglets-l{display:flex;flex-wrap:wrap;align-items:center}
 .ov .lapis .onglets-l .compteur{margin-left:-1px}
 .ov .lapis .onglets-l .filtre.actif .compteur{color:rgb(var(--encre))}
-/* Les recherches actives à côté des onglets, coupées si elles débordent. */
-.ov .lapis .resume{display:flex;flex-direction:column;justify-content:center;min-width:0;margin-left:28px;padding-left:18px;border-left:1px solid rgb(var(--encre) / .14);font-size:var(--t-petit,11.5px);line-height:1.35;color:rgb(var(--encre) / .7);white-space:nowrap}
-.ov .lapis .resume>span{overflow:hidden;text-overflow:ellipsis}
+/* Les actions restent entières à droite, en face de la première rangée. */
+.ov .lapis .outils>.actions{flex:none;align-self:flex-start;margin-left:auto}
+/* Les recherches actives prennent la place libre, abrégées sous infobulle. */
+.ov .lapis .resume{flex:1 1 0;min-width:0;container-type:inline-size;padding-left:12px;font-size:var(--t-petit,11.5px);line-height:1.35;color:rgb(var(--encre) / .7);white-space:nowrap}
+.ov .lapis .resume>span{display:inline-block;max-width:100%;padding-left:12px;border-left:1px solid rgb(var(--encre) / .14);overflow:hidden;text-overflow:ellipsis;vertical-align:top}
 .ov .lapis .resume b{font-weight:500;color:rgb(var(--encre))}
-@media (max-width:1366px){.ov .lapis .resume{margin-left:16px;padding-left:12px}.ov .lapis .onglets-l .filtre+.filtre{margin-left:14px}}
-/* Fenêtre resserrée : ce que la passe cherche se retire. */
-@container outils-l (max-width:900px){.ov .lapis .resume{display:none}}
-@container outils-l (max-width:640px){.ov .lapis .onglets-l .filtre+.filtre{margin-left:12px}.ov .lapis .outils .actions{gap:12px}}
+/* Sous 120 px, trop court pour se lire : le résumé se retire. */
+@container (max-width:119px){.ov .lapis .resume>span{display:none}}
 
-/* Galerie : autant de rangées que la hauteur en tient, puis page suivante. */
-.ov .lapis .galerie{flex:1;min-height:0;overflow:hidden;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));grid-template-rows:repeat(auto-fill,minmax(112px,1fr));grid-auto-rows:0;gap:12px;padding:6px 20px 12px;align-content:start}
-.ov .lapis .galerie.haute{grid-template-rows:repeat(auto-fill,minmax(146px,1fr))}
-/* Un nombre de cartes choisi : la galerie défile, sa barre masquée. */
-.ov .lapis .galerie:not(.ajuste){grid-template-rows:none;grid-auto-rows:minmax(112px,auto);overflow-y:auto;scrollbar-width:none}
-.ov .lapis .galerie.haute:not(.ajuste){grid-auto-rows:minmax(146px,auto)}
+/* Galerie : tout est lu, seules les rangées proches de l'écran existent. */
+.ov .lapis .galerie{flex:1;min-height:0;padding:12px;overflow-y:auto;scrollbar-width:none}
 .ov .lapis .galerie::-webkit-scrollbar{display:none}
+/* Rangées de 8,5rem où tient la carte la plus remplie ; la page les y lit. */
+.ov .lapis .grille-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));grid-auto-rows:8.5rem;gap:8px;align-content:start}
 /* Carte : trait fin sans verre, initiales dans un carré, puis le texte. */
 .ov .lapis .personne{min-width:0;min-height:0;overflow:hidden;box-shadow:inset 0 0 0 1px rgb(var(--encre) / calc(.1 * var(--lueur)));transition:box-shadow .2s,background .2s}
-.ov .lapis .galerie.ajuste .personne{container-type:size}
-@container (max-height:1px){.ov .lapis .personne>div{visibility:hidden}}
 .ov .lapis .personne:hover{background:rgb(var(--encre) / .04);box-shadow:inset 0 0 0 1px rgb(var(--encre) / calc(.3 * var(--lueur)))}
 .ov .lapis .personne.cliquable{cursor:pointer}
 .ov .lapis .personne.ouverte{background:rgb(var(--encre) / .1);box-shadow:inset 0 0 0 1px rgb(var(--encre) / var(--lueur))}
@@ -55,13 +50,15 @@
 .ov .lapis .qui .origine{font-size:var(--t-petit,11px);color:rgb(var(--encre) / .55)}
 .ov .lapis .qui .origine :is(a,button){font:inherit;color:rgb(var(--encre) / .8);text-decoration:underline;text-decoration-color:rgb(var(--encre) / .3);text-underline-offset:2px}
 .ov .lapis .qui .origine :is(a,button):hover{color:rgb(var(--encre))}
+/* L'offre d'origine s'abrège dans sa ligne, son titre en infobulle. */
+.ov .lapis .qui .origine:has(button){display:flex;gap:4px}
+.ov .lapis .qui .origine button{min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* Le résumé tient sur deux lignes ; la carte le donne entier au survol. */
-.ov .lapis .qui .resume-c{display:-webkit-box;margin-top:3px;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;font-size:var(--t-petit,11.5px);line-height:16px;color:rgb(var(--encre) / .7)}
-.ov .lapis .vide-l{grid-column:1/-1;align-self:start;padding:12px 0;font-size:var(--t-corps,12.5px);line-height:1.5;color:rgb(var(--encre) / .62)}
+.ov .lapis .qui .resume-c{display:-webkit-box;margin-top:3px;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow-wrap:anywhere;font-size:var(--t-petit,11.5px);line-height:16px;color:rgb(var(--encre) / .7)}
+.ov .lapis .vide-l{padding:12px 0;font-size:var(--t-corps,12.5px);line-height:1.5;color:rgb(var(--encre) / .62)}
 .ov .lapis .vide-l.erreur{color:rgb(var(--rouge-2))}
-.ov .lapis .pagination .trou{min-width:16px;text-align:center;line-height:28px}
-.ov .lapis .pagination .compteur{white-space:nowrap}
 /* L'avis d'un geste, en bas à droite ; un clic le ferme. */
+.ov [data-fen].lapis .avis-l{bottom:14px}
 
 /* Offre repérée : auteur du post, résumé, puis détail en lignes. */
 .ov .lapis-offre .auteur{display:flex;align-items:center;gap:12px;margin-bottom:12px}
@@ -101,6 +98,8 @@
 .ov.trame:has([data-fen=galerie].lapis) [data-fen=panneau] .p-onglet{height:auto}
 .ov.trame:has([data-fen=galerie].lapis) [data-fen=panneau] .p-tete .f-btn{margin-top:0}
 .ov.trame:has([data-fen=galerie].lapis) [data-fen=panneau] .action:disabled{opacity:1;color:rgb(var(--encre) / .62)}
+/* Une seule rangée d'outils : seuls les onglets y passent à la ligne. */
+.ov.trame .lapis .outils{flex-wrap:nowrap}
 /* Onglets : l'ouvert en teinte douce ; ce que la passe cherche en petit. */
 .ov.trame .lapis .onglets-l{gap:4px}
 .ov.trame .lapis .onglets-l .filtre{padding:0 6px}
@@ -108,11 +107,10 @@
 .ov.trame .lapis .onglets-l .compteur{margin-left:4px}
 .ov.trame .lapis .onglets-l .filtre.actif{background:var(--primaire-doux);color:var(--sur-primaire-doux)}
 .ov.trame .lapis .onglets-l .filtre.actif .compteur{color:var(--texte)}
-.ov.trame .lapis .resume{margin-left:12px;padding-left:12px;border-left-color:var(--filet);font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov.trame .lapis .resume{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov.trame .lapis .resume>span{border-left-color:var(--filet)}
 .ov.trame .lapis .resume b{color:var(--texte)}
-@container outils-l (max-width:1064px){.ov.trame .lapis .resume{display:none}}
 /* Galerie : cartes de 12 px au filet, survol et ouverte bien distincts. */
-.ov.trame .lapis .galerie{gap:8px;padding:12px}
 .ov.trame .lapis .personne{border-radius:12px;box-shadow:inset 0 0 0 1px var(--filet)}
 .ov.trame .lapis .personne:hover{background:var(--surface-basse);box-shadow:inset 0 0 0 1px var(--contour)}
 .ov.trame .lapis .personne.ouverte{background:var(--selection);box-shadow:inset 0 0 0 2px var(--primaire)}
@@ -133,13 +131,14 @@
 .ov.trame .lapis .qui .resume-c{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
 .ov.trame .lapis .vide-l{font-size:.875rem;line-height:1.25rem;color:var(--texte-2)}
 .ov.trame .lapis .vide-l.erreur{color:var(--erreur)}
-.ov.trame .lapis .pl:disabled{opacity:1;color:rgb(var(--encre) / .62)}
 /* Panneau : offre repérée et réglages en 14 px, liens en primaire. */
 .ov.trame .lapis-offre .auteur p{font-size:.875rem;line-height:1.25rem;color:var(--texte-2)}
 .ov.trame .lapis-offre .auteur p b{font-size:.875rem;font-weight:500;color:var(--texte)}
 .ov.trame .lapis-offre .resume-offre{font-size:.875rem;line-height:1.25rem;color:var(--texte)}
 .ov.trame .lapis-offre .liste-f a.d,.ov.trame .lapis-offre .liste-f a.d:hover{color:var(--primaire)}
 .ov.trame .lapis-reglages .carte-f{border-color:var(--filet);border-radius:12px;background:var(--surface)}
+/* Verre : la carte en « Nuit légère », un noir à 24 % sans bordure */
+.ov.th-verre .lapis-reglages .carte-f{border-color:transparent;background:rgb(0 8 26 / .24)}
 .ov.trame .lapis-reglages .puce-p{color:var(--texte-2)}
 .ov.trame .lapis-reglages .puce-p:has(:checked){color:var(--sur-primaire-doux)}
 .ov.trame .lapis-reglages .erreur-f{padding:8px 12px;border-left:0;border-radius:8px;background:var(--erreur-douce);font-size:.875rem;line-height:1.25rem;color:var(--sur-erreur-douce)}

@@ -30,7 +30,7 @@ function Champ({ label, aide, ...input }: { label: string; aide?: string } & Rea
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className={ETIQUETTE}>{label}</label>
+      <label htmlFor={id} className={ETIQUETTE}>{label}{input.required !== false && <span aria-hidden="true" className="text-red-300"> *</span>}</label>
       <input
         id={id}
         required

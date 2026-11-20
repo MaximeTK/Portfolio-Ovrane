@@ -3,14 +3,16 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { appeler, telecharger, televerser } from '../../api';
 import { useSondage } from '../../activite/sondage';
-import { AuPied, MarqueAdmin, type Onglet } from '../../dock/Panneau';
+import { AuPied, Confirmer, MarqueAdmin, type Onglet } from '../../dock/Panneau';
+import { LienIllusion } from '../../partage/LienIllusion';
 import { aOublier, repris, useGarder } from '../../stockage';
-import { useGeste, duree } from '../commun';
+import { useGeste, useParametresOuverts, duree } from '../commun';
 import { Action } from '../../elements/Action';
 import type { Dire } from '../../elements/Avis';
-import { Champ, Interrupteur, ChampSaisie, ChampZone, ChampListe, SectionFiche } from '../../elements/Champ';
+import { Champ, Interrupteur, ChampSaisie, ChampZone, ChampListe, OptionsModele, SectionFiche } from '../../elements/Champ';
+import { ActionOnglet } from '../../elements/Groupes';
 import { ICONES } from '../../elements/icones';
-import { jourMois, message, quand } from '../../elements/format';
+import { jourMois, message, parVirgules, quand } from '../../elements/format';
 
 type PieceJointe = { nom: string; type: string; taille: number; telechargeable: boolean };
 // Un mail tel que /mails et /mails/fil le rendent
@@ -18,19 +20,28 @@ export type MailLu = {
   message_id: string; sens: string; recu_le: string; expediteur: string; destinataire: string; sujet: string; corps: string;
   fil: string; lu: boolean; pieces_jointes: PieceJointe[]; tags: string[]; a_html: boolean; entreprise_siren: string | null;
   offre_cle: string | null; rattachement: string; reponse: string; reponse_erreur: string; a_repondre?: boolean; repondable?: boolean;
+  // Dans la liste seule : le nom de l'entreprise et les sous-tags de la page
+  entreprise?: string; sous_tags?: string[];
 };
 
-// Libellés des tags, de la couleur du libellé de la boîte (palette Proton).
+// Libellés des tags, aux noms et aux teintes des tuiles de Statistiques
 export const NATURES: Record<string, string> = {
-  candidature_recue: 'Candidature reçue', refus: 'Refus', proposition: "Proposition d'embauche", rendez_vous: 'Rendez-vous',
-  prise_information: "Prise d'information", inscription: 'Inscription', relance: 'Relance', accuse_reception: 'Accusé',
+  candidature_recue: 'Candidature reçue', refus: 'Refus', proposition: 'Proposition', rendez_vous: 'Entretien proposé',
+  prise_information: "Demande d'information", inscription: 'Inscription', relance: 'Relance', accuse_reception: 'Accusé',
   absence_bureau: 'Absence du bureau', rebond: 'Rebond (adresse morte)', inutile: 'Inutile', hors_sujet: 'Hors sujet',
   question_recruteur: 'Question du recruteur', indetermine: 'Indéterminé',
 };
 export const COULEURS_NATURE: Record<string, string> = {
-  refus: '#BA1E55', rebond: '#C44800', proposition: '#258723', rendez_vous: '#3CBB3A', candidature_recue: '#415DF0',
-  inscription: '#179FD9', prise_information: '#A839A4', question_recruteur: '#DB60D6', relance: '#F78400',
-  absence_bureau: '#B4A40E', hors_sujet: '#936D58', inutile: '#54473F',
+  refus: 'var(--c-refus)', rebond: 'var(--c-echec)', proposition: 'var(--c-entretien)', rendez_vous: 'var(--c-entretien)',
+  candidature_recue: 'var(--c-envoi)', inscription: 'var(--c-offres)', prise_information: 'var(--c-reponse)',
+  question_recruteur: 'var(--c-reponse)', relance: 'var(--c-relance)',
+};
+// Sous-tags : comment la candidature est partie, et où en est l'échange
+export const SOUS_TAGS: Record<string, [string, string, string]> = {
+  illusion: ['Par Illusion', 'Candidature envoyée par Illusion', 'var(--c-envoi)'],
+  main: ['À la main', 'Candidature envoyée à la main', 'var(--c-envoi)'],
+  reponse_relance: ['Réponse à une relance', 'Première réponse après une relance', 'var(--c-relance)'],
+  a_repondre: ['À répondre', "L'employeur attend une réponse", 'var(--c-reponse)'],
 };
 export const RATTACHEMENTS: Record<string, string> = {
   ats: 'identifiant ATS lu dans le mail — le plus sûr', domaine: "domaine de l'expéditeur reconnu",
@@ -54,6 +65,12 @@ export const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : '
 // Un tag : la pastille carrée de sa couleur, puis son nom
 export function Nature({ tag }: { tag: string }) {
   return <span className="nat" style={{ '--n': COULEURS_NATURE[tag] ?? 'rgb(var(--encre) / .5)' } as React.CSSProperties}>{NATURES[tag] ?? tag}</span>;
+}
+
+// Un sous-tag : plus discret, sa teinte en liseré
+export function SousTag({ cle }: { cle: string }) {
+  const [nom, , teinte] = SOUS_TAGS[cle] ?? [cle, cle, 'rgb(var(--encre) / .5)'];
+  return <span className="sous-tag" style={{ '--n': teinte } as React.CSSProperties}>{nom}</span>;
 }
 
 type PieceEnvoi = { nom: string; contenu: string; taille: number };
@@ -317,7 +334,7 @@ function CorpsFil({ id, dire, relire, voirFiche, voirOffre, fermer }: Proprietes
       <p className="texte-f erreur-f" role="alert">{erreur}</p>
       <Action icone={ICONES.reprendre} onClick={() => setTour((t) => t + 1)}>Relire le fil</Action>
     </>
-  ) : !racine ? <p className="texte-f">Lecture du fil…</p> : (
+  ) : !racine ? <p className="texte-f" aria-busy>Lecture du fil…</p> : (
     <>
       <p className="meta-f">
         {pluriel(fil.length, 'message')} · <span title={RATTACHEMENTS[racine.rattachement] ?? ''}>{racine.rattachement}</span>
@@ -360,7 +377,10 @@ function CorpsFil({ id, dire, relire, voirFiche, voirOffre, fermer }: Proprietes
 }
 
 // Étiqueter N mails : des tags posés, retirés ou remplacés sur la sélection
-export function useOngletEtiqueter({ selection, dire, relire, fermer }: { selection: Set<string>; dire: Dire; relire: () => void; fermer: () => void }): Onglet {
+// `selection` : les cochés, ou « tout » sous les filtres sauf les décochés
+export function useOngletEtiqueter({ n, selection, dire, relire, fermer }: {
+  n: number; selection: Record<string, unknown>; dire: Dire; relire: () => void; fermer: () => void;
+}): Onglet {
   const [coches, setCoches] = useState<Set<string>>(() => new Set());
   const [libres, setLibres] = useState('');
   const [mode, setMode] = useState('ajouter');
@@ -373,7 +393,7 @@ export function useOngletEtiqueter({ selection, dire, relire, fermer }: { select
       return;
     }
     return geste(async () => {
-      const r = await appeler<{ touches: number }>('/mails/etiquettes', { methode: 'POST', corps: { identifiants: [...selection], tags, mode } });
+      const r = await appeler<{ touches: number }>('/mails/etiquettes', { methode: 'POST', corps: { ...selection, tags, mode } });
       dire(`${r.touches} mail(s) réétiqueté(s).`);
       setCoches(new Set());
       setLibres('');
@@ -381,9 +401,8 @@ export function useOngletEtiqueter({ selection, dire, relire, fermer }: { select
       relire();
     });
   };
-  const n = selection.size;
   return {
-    cle: 'etiqueter', titre: 'Étiqueter', label: `Étiqueter ${pluriel(n, 'mail')}`,
+    cle: 'etiqueter', titre: 'Étiqueter', groupe: 'etiqueter', label: `Étiqueter ${pluriel(n, 'mail')}`,
     corps: (
       <form id="etiqueter-f" onSubmit={(e) => void appliquer(e)}>
         <p className="aide-champ">Les tags servent au classement : un mail peut en porter plusieurs.</p>
@@ -430,7 +449,7 @@ export function useOngletEcrire({ allume, dire, apres }: { allume: boolean; dire
     },
   });
   return {
-    cle: 'ecrire', titre: 'Écrire', label: 'Nouveau message',
+    cle: 'ecrire', titre: 'Écrire', groupe: 'ecrire', label: 'Nouveau message',
     corps: (
       <>
         <p className="meta-f">{allume ? "Part de votre adresse pour ce site si vous en avez une, sinon de votre adresse fixe." : "Le suivi des mails n'est pas encore en service : l'envoi sera refusé."}</p>
@@ -561,7 +580,7 @@ export function useOngletExecuter({ actif, fermer, dire }: { actif: boolean; fer
       : course.ok ? <span className="lancement">terminée en {duree(course.duree_s)}</span>
         : <span className="lancement echec">en échec — {course.erreur || 'voir le journal du serveur'}</span>;
   return {
-    cle: 'executer', titre: 'Exécuter', admin: true, label: 'Brique Mail · exécuter',
+    cle: 'executer', titre: 'Exécuter', admin: true, groupe: 'executer', label: 'Brique Mail · exécuter',
     corps: erreur ? <p className="texte-f erreur-f" role="alert">{erreur}</p> : !args ? <p className="texte-f">Lecture de la brique…</p> : (
       <>
         {commande && (
@@ -602,5 +621,168 @@ export function useOngletExecuter({ actif, fermer, dire }: { actif: boolean; fer
         <Action plein iconeApres={ICONES.fleche_pages} disabled={!args} onClick={() => void lancer()}>{course?.en_cours ? 'Arrêter' : 'Exécuter'}</Action>
       </>
     ),
+  };
+}
+
+// Réglages · Mails : le groupe Mails de la page Réglages, dans sa fenêtre
+type ParametresMails = Record<string, unknown> & { modeles: { nom: string; modele?: string }[] };
+const DU_COMPTE = ['mail_timeout_secondes', 'mail_reponses', 'mail_signature', 'mail_relance_jours', 'mail_preparation', 'mail_mots_etiquettes'];
+const DU_SERVEUR = ['mail_modele'];
+// La boîte que mène l'onglet Admin, et ce qu'un vidage remet à zéro
+type BoiteAdmin = { ecoute: boolean; etape: string; total: number; relire: () => void; apresVidage: () => void };
+
+export function useOngletReglages({ actif, fermer, dire, boite }: {
+  actif: boolean; fermer: () => void; dire: Dire; boite: BoiteAdmin;
+}): { onglet: Onglet; admin: Onglet } {
+  const [lus, setLus] = useState<ParametresMails | null>(null);
+  const [valeurs, setValeurs] = useState<Record<string, unknown>>({});
+  const [erreur, setErreur] = useState('');
+  const { occupe, geste } = useGeste(setErreur);
+  const [vider, setVider] = useState(false);
+  const { occupe: agit, geste: gesteBoite } = useGeste((t) => dire(t, true));
+  useParametresOuverts<ParametresMails>(actif, (p) => {
+    setLus(p);
+    setValeurs(p);
+  }, setErreur);
+  const poser = (cle: string, v: unknown) => setValeurs((x) => ({ ...x, [cle]: v }));
+  // Ce qui partira : un nombre vide vaut 0, les mots d'un tag deviennent sa liste
+  const envoi = (cle: string): unknown => {
+    const v = valeurs[cle];
+    if (cle === 'mail_mots_etiquettes') {
+      return Object.fromEntries(Object.entries((v ?? {}) as Record<string, unknown>)
+        .map(([tag, x]): [string, unknown[]] => [tag, Array.isArray(x) ? x : parVirgules(String(x))]).filter(([, l]) => l.length));
+    }
+    return v === '' && (cle === 'mail_timeout_secondes' || cle === 'mail_relance_jours') ? 0 : v;
+  };
+  const changesDe = (liste: string[]) => (lus ? liste.filter((c) => JSON.stringify(envoi(c)) !== JSON.stringify(lus[c])) : []);
+  // Chaque formulaire envoie ses champs ; l'autre garde sa saisie
+  const reprendre = (liste: string[], de: Record<string, unknown>) => setValeurs((v) => ({ ...v, ...Object.fromEntries(liste.map((c) => [c, de[c]])) }));
+  const enregistrer = (liste: string[]) => (e: React.FormEvent) => {
+    e.preventDefault();
+    const changes = changesDe(liste);
+    if (!changes.length) return;
+    return geste(async () => {
+      const r = await appeler<ParametresMails & { rejeu_mails?: number }>('/parametres', { methode: 'PUT', corps: Object.fromEntries(changes.map((c) => [c, envoi(c)])) });
+      setLus(r);
+      reprendre(liste, r);
+      setErreur('');
+      dire(`Réglages des mails enregistrés${r.rejeu_mails ? ` — ${r.rejeu_mails} mail(s) réétiqueté(s) par mots-clés` : ''}.`);
+    });
+  };
+  const etat = (
+    <>
+      {erreur && <p className="avis-f erreur" role="alert">{erreur}</p>}
+      {!lus && !erreur && <p className="texte-f">Lecture des réglages…</p>}
+    </>
+  );
+  const pied = (liste: string[], form: string) => (
+    <>
+      <Action onClick={() => { if (lus) reprendre(liste, lus); fermer(); }}>Annuler</Action>
+      <Action plein iconeApres={ICONES.fleche} type="submit" form={form} disabled={!changesDe(liste).length || occupe}>Enregistrer</Action>
+    </>
+  );
+  // Gestes de l'admin sur la boîte : écoute, rattachement, vidage
+  const agir = (faire: () => Promise<unknown>) => gesteBoite(faire, () => {
+    setVider(false);
+    boite.relire();
+  });
+  const basculerEcoute = () => agir(async () => {
+    await appeler(boite.ecoute ? '/mails/ecoute/arreter' : '/mails/ecoute', { methode: 'POST' });
+    setTimeout(boite.relire, 1500);
+    dire(boite.ecoute ? 'Écoute arrêtée.' : 'Écoute démarrée : la boîte est vérifiée toutes les 10 s, sans fin.');
+  });
+  const rattacher = () => agir(async () => {
+    const r = await appeler<{ reetiquetes: number; recolles: number; erreur: string }>('/mails/rattacher', { methode: 'POST' });
+    const bouge = r.reetiquetes || r.recolles;
+    dire(r.erreur ? `${r.recolles} mail(s) rattaché(s), tri non repassé : ${r.erreur}`
+      : bouge ? `${r.reetiquetes} mail(s) réétiqueté(s), ${r.recolles} rattaché(s).` : 'Rien de plus à trier ni à rattacher.', !!r.erreur || !bouge);
+  });
+  const viderBoite = () => agir(async () => {
+    const r = await appeler<{ efface: number }>('/mails/vider', { methode: 'POST' });
+    boite.apresVidage();
+    dire(`${r.efface} mail(s) effacé(s).`);
+  });
+  const nombre = (cle: string, libelle: string, min: number, titre?: string) => (
+    <ChampSaisie id={`rm-${cle}`} libelle={libelle} titre={titre} type="number" inputMode="numeric" min={min} value={String(valeurs[cle] ?? '')}
+      onChange={(e) => poser(cle, e.target.value === '' ? '' : Number(e.target.value))} />
+  );
+  const mots = (valeurs.mail_mots_etiquettes ?? {}) as Record<string, unknown>;
+  return {
+    onglet: {
+      cle: 'reglages', titre: 'Réglages · Mails', label: 'Réglages · Mails', groupe: 'reglages',
+      corps: (
+        <form id="reglages-mails" aria-label="Réglages · Mails" onSubmit={enregistrer(DU_COMPTE)}>
+          {etat}
+          {lus && (
+            <>
+              {!!lus.adresses_facade && (
+                <div className="section-f">
+                  <LienIllusion vers="adresses" className="action" title="Voir, couper ou réactiver l'adresse de chaque site">Adresses par site</LienIllusion>
+                </div>
+              )}
+              {actif && !!lus.adresses_facade && <GenererRegles dire={dire} />}
+              <SectionFiche titre="Réponses">
+                {nombre('mail_timeout_secondes', 'Timeout (s)', 30)}
+                <Interrupteur libelle="Rédiger les réponses" title="Demandes d'informations et refus d'une adresse qui lit ses réponses : le brouillon attend d'être relu dans le fil, il ne part pas tout seul. Désactivé : étiquetage seul, sans tokens."
+                  checked={!!valeurs.mail_reponses} onChange={(e) => poser('mail_reponses', e.target.checked)} />
+                <ChampSaisie id="rm-signature" libelle="Signature" titre="Reprise à la fin des brouillons rédigés. Vide : aucune." value={String(valeurs.mail_signature ?? '')}
+                  onChange={(e) => poser('mail_signature', e.target.value)} />
+                {nombre('mail_relance_jours', 'Relancer après (jours)', 0, 'Une candidature restée sans nouvelles N jours reçoit un brouillon de relance, deux au plus, jamais vers un no-reply. 0 : aucune relance.')}
+                <Interrupteur libelle="Préparer les entretiens" title="Un mail qui propose un rendez-vous fait rédiger la préparation de l'entretien, à lire dans la fiche de l'offre."
+                  checked={!!valeurs.mail_preparation} onChange={(e) => poser('mail_preparation', e.target.checked)} />
+              </SectionFiche>
+              <SectionFiche titre="Tri par mots-clés">
+                <p className="aide-champ">Un mot lu dans l&apos;objet ou le corps d&apos;un mail reçu lui pose ce tag d&apos;office, sans appeler le modèle.</p>
+                {MOTS_ETIQUETTES.map((tag) => {
+                  const x = mots[tag];
+                  return (
+                    <Champ key={tag} pour={`rm-mots-${tag}`} libelle={<Nature tag={tag} />}>
+                      <input id={`rm-mots-${tag}`} className="saisie" placeholder="mots séparés par des virgules" value={Array.isArray(x) ? x.join(', ') : String(x ?? '')}
+                        onChange={(e) => poser('mail_mots_etiquettes', { ...mots, [tag]: e.target.value })} />
+                    </Champ>
+                  );
+                })}
+              </SectionFiche>
+            </>
+          )}
+        </form>
+      ),
+      pied: pied(DU_COMPTE, 'reglages-mails'),
+    },
+    // L'admin a son onglet, comme dans Offres : gestes sur la boîte et modèle
+    admin: {
+      cle: 'admin', titre: 'Admin', label: 'Administration de la page Mails', admin: true, groupe: 'reglages',
+      corps: (
+        <>
+          {vider && (
+            <Confirmer question="Vider la boîte ?" admin detail={`Ses ${boite.total} mails sont effacés du dashboard, brouillons et fils compris.`} action="Vider"
+              occupe={agit} onAnnuler={() => setVider(false)} onConfirmer={() => void viderBoite()} />
+          )}
+          <div className="section-f">
+            <div className="gestes-admin" role="group" aria-label="Gestes sur la boîte">
+              <Action disabled={agit} onClick={() => void basculerEcoute()} title={boite.ecoute ? `Écoute en marche${boite.etape ? ` · ${boite.etape}` : ''} : l'arrêter` : "La boîte est vérifiée toutes les 10 s tant que l'écoute tourne : chaque mail arrivé est rangé aussitôt, étiqueté et rattaché à son offre."}>
+                <span className={`voyant-ecoute${boite.ecoute ? '' : ' arrete'}`} aria-hidden="true" />
+                {boite.ecoute ? "Arrêter l'écoute" : "Démarrer l'écoute"}
+              </Action>
+              <Action icone={ICONES.rattacher} disabled={agit} onClick={() => void rattacher()} title="Repasser le tri du jour et rejouer le rattachement des mails : un mail arrivé avant sa fiche y retrouve son offre.">Rattacher</Action>
+              <Action icone={ICONES.vider_mails} title="Effacer tous les mails du dashboard" aria-haspopup="dialog" aria-expanded={vider} onClick={() => setVider(true)}>Vider</Action>
+              <ActionOnglet cle="executer" txt={false} icone={ICONES.executer_mails} title="Lancer la brique Mail à la main">Exécuter</ActionOnglet>
+            </div>
+          </div>
+          <form id="reglages-mails-admin" aria-label="Réglages du serveur" onSubmit={enregistrer(DU_SERVEUR)}>
+            {etat}
+            {lus && (
+              <SectionFiche titre="Serveur">
+                <ChampListe id="rm-modele" libelle="Modèle" titre="Celui qui tranche les mails que les règles laissent et rédige les brouillons."
+                  value={String(valeurs.mail_modele ?? '')} onChange={(e) => poser('mail_modele', e.target.value)}>
+                  <OptionsModele modeles={lus.modeles ?? []} vide="Aucun" valeur={String(valeurs.mail_modele ?? '')} />
+                </ChampListe>
+              </SectionFiche>
+            )}
+          </form>
+        </>
+      ),
+      pied: pied(DU_SERVEUR, 'reglages-mails-admin'),
+    },
   };
 }

@@ -1,0 +1,79 @@
+/* Recherche : un profil par carte, sans fond, séparées par le trait des tableaux. */
+.ov [data-fen=recherche] .cartes-r{display:flex;flex-direction:column;padding:0 14px}
+.ov [data-fen=recherche] .carte-r{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px 2px;border-bottom:1px solid rgb(var(--encre) / .1)}
+.ov.trame [data-fen=recherche] .carte-r{border-bottom-color:var(--surface-moyenne)}
+.ov [data-fen=recherche] .carte-r:last-child{border-bottom:0}
+
+/* En-tête : le nom, son état, la ligne d'appui ; le bouton ⋯ à droite. */
+.ov [data-fen=recherche] .tete-r{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.ov [data-fen=recherche] .titre-r{flex:1;min-width:0}
+.ov [data-fen=recherche] .nom-r{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:0;font-size:var(--t-titre,15px);font-weight:600;line-height:1.35;color:rgb(var(--encre))}
+.ov [data-fen=recherche] .appui-r{margin:2px 0 0;font-size:var(--t-petit,11.5px);line-height:1.4;color:rgb(var(--encre) / .6)}
+.ov.trame [data-fen=recherche] .nom-r{font-size:1.0625rem;color:var(--texte)}
+.ov.trame [data-fen=recherche] .appui-r{font-size:.875rem;color:var(--texte-2)}
+.ov [data-fen=recherche] .tete-r .menu-hote{flex:none}
+.ov [data-fen=recherche] .menu-option svg{flex:none;width:16px;height:16px}
+.ov [data-fen=recherche] .menu-option.rouge{color:rgb(var(--rouge))}
+.ov.trame [data-fen=recherche] .menu-option.rouge{color:var(--erreur)}
+.ov [data-fen=recherche] .separe-menu{margin:6px 0;border:0;border-top:1px solid rgb(var(--encre) / .12)}
+.ov.trame [data-fen=recherche] .separe-menu{border-top-color:var(--filet)}
+
+/* CV incomplet : un bandeau, son message et son bouton. */
+.ov [data-fen=recherche] .bandeau-r{display:flex;align-items:center;gap:12px;padding:6px 6px 6px 12px;border:1px solid rgb(var(--rouge) / .4);background:rgb(var(--rouge) / .08);font-size:var(--t-corps,12.5px);color:rgb(var(--rouge))}
+.ov [data-fen=recherche] .bandeau-r p{flex:1;min-width:0;margin:0}
+.ov [data-fen=recherche] .bandeau-r .action{flex:none;color:inherit}
+.ov.trame [data-fen=recherche] .bandeau-r{border-color:transparent;border-radius:8px;background:var(--erreur-douce);font-size:.875rem;color:var(--sur-erreur-douce)}
+
+/* Au repos : un libellé, puis la liste sur une ligne, à déplier. */
+.ov [data-fen=recherche] .listes-r{display:grid;grid-template-columns:132px minmax(0,1fr);gap:6px 16px;align-items:baseline;margin:0}
+.ov [data-fen=recherche] .listes-r dt{font-size:var(--t-petit,11px);font-weight:600;color:rgb(var(--encre) / .6)}
+.ov [data-fen=recherche] .listes-r dd{min-width:0;margin:0;font-size:var(--t-corps,12.5px);color:rgb(var(--encre) / .85)}
+.ov [data-fen=recherche] .listes-r dd.banni{color:rgb(var(--rouge))}
+.ov.trame [data-fen=recherche] .listes-r dt{font-size:.8125rem;color:var(--texte-2)}
+.ov.trame [data-fen=recherche] .listes-r dd{font-size:.875rem;color:var(--texte)}
+.ov.trame [data-fen=recherche] .listes-r dd.banni{color:var(--erreur)}
+
+/* En édition : le formulaire du site ; 16 px entre deux champs, partout. */
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r{display:flex;flex-direction:column;gap:16px}
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .section-f{display:flex;flex-direction:column;gap:16px}
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .section-f h3{margin:0}
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .champ{margin-bottom:0}
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .aide-champ{margin:0}
+/* Des champs à la mesure de leur contenu ; Langue, Départements et CV côte à côte. */
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .court-r{max-width:360px}
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .rangee-r{display:grid;grid-template-columns:minmax(0,200px) minmax(0,320px);gap:16px;align-items:start}
+@container (max-width:479px){.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .rangee-r{grid-template-columns:minmax(0,1fr)}}
+/* Une liste en puces : la même boîte que les autres saisies, à la même hauteur. */
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .saisie-puces{display:flex;flex-wrap:wrap;align-items:center;gap:6px;height:auto;min-height:32px;padding:3px 6px}
+.ov.trame :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .saisie-puces{padding:7px 8px}
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .saisie-puces:focus-within{border-color:rgb(var(--encre))}
+.ov.trame :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .saisie-puces:focus-within{border-color:var(--primaire)}
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .ajout-puce,.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .attacher-r{flex:1 0 110px;min-width:0;height:24px;padding:0 4px;border:0;background:none;font:inherit;color:inherit}
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .attacher-r{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) :is(.ajout-puce,.attacher-r):focus{outline:none}
+.ov.trame :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) :is(.ajout-puce,.attacher-r){height:32px}
+/* Listes du formulaire : le menu du site, toujours sous son champ, à sa largeur. */
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .champ-lieu-r{position:relative}
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .choix-r{display:flex;width:100%}
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .choix-bouton-r{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;cursor:pointer}
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .choix-bouton-r svg{flex:none}
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .lieux{left:0;right:0;top:calc(100% + 2px);min-width:0;max-height:240px}
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .menu-cv-r{left:0;right:auto;top:calc(100% + 2px)}
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r :is(.lieux,.menu-cv-r) .menu-option{height:auto;min-height:32px;padding:6px 14px;white-space:normal;text-align:left}
+.ov.trame :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r :is(.lieux,.menu-cv-r) .menu-option{min-height:44px;font-size:.875rem}
+/* La sorte d'un lieu proposé, discrète au bout de sa ligne. */
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .lieux .sorte-l{margin-left:auto;padding-left:12px;font-size:var(--t-petit,11px);color:rgb(var(--encre) / .55)}
+.ov.trame :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .lieux .sorte-l{font-size:.75rem;color:var(--texte-2)}
+/* Verre : des champs creusés, un noir bleuté sans bordure. */
+.ov.th-verre :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .saisie{background:rgba(0,10,30,.32);border-color:transparent;box-shadow:none}
+/* Au focus : une bordure blanche de 1,5 px, sans lueur. */
+.ov.th-verre :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r :is(.saisie:focus,.saisie:focus-within){outline:1.5px solid rgb(var(--encre));outline-offset:-1.5px;background:rgba(0,10,30,.42);box-shadow:none}
+/* Puces : gris-blanc pleines, comme les rouges des termes à éviter. */
+.ov.trame :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .puce:not(.banni,.incomplet,.ajout){background:var(--surface-moyenne);border-color:var(--surface-moyenne);color:var(--texte)}
+.ov.th-verre :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .puce:not(.banni,.incomplet,.ajout){background:rgb(var(--encre) / .14);border-color:transparent}
+.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .puce.banni{border-color:rgb(var(--rouge) / .45);color:rgb(var(--rouge))}
+.ov.trame :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .puce.banni{background:var(--erreur-douce);border-color:var(--erreur-douce);color:var(--erreur)}
+
+/* Panneau : chaque jobboard, son nom sur son adresse, Retirer à droite. */
+.ov [data-fen=recherche]~[data-fen^=panneau] .jobboards-r .nom-j{display:flex;flex-direction:column;flex:1;min-width:0}
+.ov [data-fen=recherche]~[data-fen^=panneau] .jobboards-r .nom-j .d{margin-left:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

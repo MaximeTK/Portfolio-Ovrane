@@ -16,7 +16,9 @@ import {
 } from './panneaux';
 import { useEchap, useGeste } from '../commun';
 import { MenuTenu, OptionMenu } from '../../elements/Menu';
+import { ChampRecherche } from '../../elements/ChampRecherche';
 import { Action } from '../../elements/Action';
+import { useOuvreur } from '../../elements/Groupes';
 import { ICONES } from '../../elements/icones';
 import { useAvis, type Dire } from '../../elements/Avis';
 import { message, nomProfil } from '../../elements/format';
@@ -180,9 +182,11 @@ export default function PageWorkflows({ compte }: ProprietesPage) {
   };
 
   const rejeuIci = !!rejeu.url && (!carte || rejeu.site === carte.site);
+  // Suggestions de la recherche : le site montré et ceux qu'attend la vérification
+  const sites = [carte?.site ?? '', ...(verif?.signalements.map((s) => s.site) ?? []), ...(verif?.donnees.flatMap((d) => d.sites ?? []) ?? [])];
   return (
     <PageDock id="workflows" principal="arbre" fenetres={{ arbre: { mini: [470, 260] } }} panneau={null}>
-      <FenetreArbre admin={admin} recherche={recherche} setRecherche={setRecherche} afficher={afficher} carte={carte} erreurCarte={erreurCarte}
+      <FenetreArbre admin={admin} recherche={recherche} setRecherche={setRecherche} sites={sites} afficher={afficher} carte={carte} erreurCarte={erreurCarte}
         rang={rang} setRang={setRang} nbVerif={(verif?.signalements.length ?? 0) + (verif?.donnees.length ?? 0)} rejeuEnCours={rejeuIci && rejeu.en_cours}
         avis={avis} dire={dire} />
       <PanneauWorkflows admin={admin} adresse={adresse} carte={carte} afficher={afficher} rejeu={rejeu} setRejeu={setRejeu} rejeuIci={rejeuIci}
@@ -193,14 +197,15 @@ export default function PageWorkflows({ compte }: ProprietesPage) {
 }
 
 type ProprietesArbre = {
-  admin: boolean; recherche: string; setRecherche: (r: string) => void; afficher: (a: string, garder?: boolean) => Promise<void>;
+  admin: boolean; recherche: string; setRecherche: (r: string) => void; sites: string[]; afficher: (a: string, garder?: boolean) => Promise<void>;
   carte: Carte | null; erreurCarte: string; rang: number; setRang: (r: number) => void; nbVerif: number; rejeuEnCours: boolean;
   avis: React.ReactNode; dire: Dire;
 };
 
 // Fenêtre principale : recherche, résumé, page choisie et arbre.
-function FenetreArbre({ admin, recherche, setRecherche, afficher, carte, erreurCarte, rang, setRang, nbVerif, rejeuEnCours, avis, dire }: ProprietesArbre) {
-  const { onglet, ouvrir, fermer } = usePanneau();
+function FenetreArbre({ admin, recherche, setRecherche, sites, afficher, carte, erreurCarte, rang, setRang, nbVerif, rejeuEnCours, avis, dire }: ProprietesArbre) {
+  const { estOuvert, fermer } = usePanneau();
+  const ouvreur = useOuvreur();
   const [menu, setMenu] = useState(false);
   const [ouverte, setOuverte] = useState(false);
   const [retrait, setRetrait] = useState<Retrait | null>(null);
@@ -240,9 +245,10 @@ function FenetreArbre({ admin, recherche, setRecherche, afficher, carte, erreurC
       <div className="outils">
         <div className={`cherche${ouverte ? ' ouverte' : ''}`} role="search">
           <button type="button" className="loupe" aria-label="Chercher un site" onClick={() => { setOuverte(true); requestAnimationFrame(() => champ.current?.focus()); }}>{ICONES.loupe}</button>
-          <input ref={champ} type="search" placeholder="smartrecruiters.com, ou l'adresse d'une offre" aria-label="Site ou adresse d'une offre" value={recherche}
-            onChange={(e) => setRecherche(e.target.value)} onFocus={() => setOuverte(true)} onBlur={() => setOuverte(false)}
-            onKeyDown={(e) => { if (e.key === 'Enter') { void afficher(recherche); champ.current?.blur(); } }} />
+          <ChampRecherche ref={champ} section="workflows" suggestions={sites} valeur={recherche} changer={setRecherche}
+            valider={(texte) => { void afficher(texte); champ.current?.blur(); }}
+            placeholder="smartrecruiters.com, ou l'adresse d'une offre" aria-label="Site ou adresse d'une offre"
+            onFocus={() => setOuverte(true)} onBlur={() => setOuverte(false)} />
         </div>
         {carte && <p className="resume"><b>{carte.site}</b><span>{n} page(s) · {carte.candidatures} candidature(s) apprises</span></p>}
         {carte && n > 0 && (
@@ -251,10 +257,10 @@ function FenetreArbre({ admin, recherche, setRecherche, afficher, carte, erreurC
         <span className="espace" />
         <div className="actions" role="group" aria-label="Actions">
           {admin && (
-            <Action allume={onglet === 'verification' || onglet === 'champ'} icone={ICONES.bouclier} title="Vérification" aria-haspopup="dialog" aria-expanded={onglet === 'verification'} onClick={() => ouvrir('verification')}><span className="txt">Vérification</span>{nbVerif > 0 && <span className="compteur">{nbVerif}</span>}<MarqueAdmin />
+            <Action allume={estOuvert('verification') || estOuvert('champ')} icone={ICONES.bouclier} title="Vérification" aria-haspopup="dialog" aria-expanded={estOuvert('verification')} {...ouvreur('verification')}><span className="txt">Vérification</span>{nbVerif > 0 && <span className="compteur">{nbVerif}</span>}<MarqueAdmin />
             </Action>
           )}
-          <Action plein iconeApres={ICONES.jouer} aria-haspopup="dialog" aria-expanded={onglet === 'rejouer' || onglet === 'rejeu'} onClick={() => ouvrir(rejeuEnCours ? 'rejeu' : 'rejouer')}>
+          <Action plein iconeApres={ICONES.jouer} aria-haspopup="dialog" aria-expanded={estOuvert('rejouer') || estOuvert('rejeu')} {...ouvreur(rejeuEnCours ? 'rejeu' : 'rejouer')}>
             Rejouer
           </Action>
         </div>
@@ -365,8 +371,8 @@ type ProprietesPanneau = {
 
 // Panneau en onglets : Rejouer, Rejeu, Comparaison, Vérification, gestes.
 function PanneauWorkflows({ admin, adresse, carte, afficher, rejeu, setRejeu, rejeuIci, setPasLu, occupe, signales, lirePas, ordonner, signaler, conclure, verif, erreurVerif, rejeter, valider }: ProprietesPanneau) {
-  const { onglet, ouvrir, fermer } = usePanneau();
-  const { focus } = useVues();
+  const { ouvrir, estOuvert, fermer } = usePanneau();
+  const { focus, vues } = useVues();
   const [incomplet, setIncomplet] = useState<Incomplet | null>(null);
 
   // Lancé, le passage a son onglet ; un profil incomplet ouvre son avis.
@@ -384,9 +390,10 @@ function PanneauWorkflows({ admin, adresse, carte, afficher, rejeu, setRejeu, re
       ouvrir('profil-incomplet');
     }
   };
-  const rejouer = useOngletRejouer({ actif: onglet === 'rejouer', adresse, site: carte?.site ?? '', lancer });
+  const rejouer = useOngletRejouer({ actif: estOuvert('rejouer'), adresse, site: carte?.site ?? '', lancer });
   // Validé ou abandonné, le champ rend la main : retour à la Vérification.
-  const rendre = () => (focus === 'panneau' ? ouvrir('verification') : fermer());
+  // En fenêtre en plus, il ne se ferme que si la Vérification est ailleurs
+  const rendre = () => (focus === 'panneau' || !estOuvert('verification') ? ouvrir('verification') : fermer());
   // Un signalement par sa clé ; traité, il le dit sans fermer le panneau.
   const elements = {
     champ: (cle: string) => {
@@ -397,18 +404,20 @@ function PanneauWorkflows({ admin, adresse, carte, afficher, rejeu, setRejeu, re
   };
   // Un workflow refait qui attend d'être rangé montre aussitôt sa comparaison
   const attend = rejeuIci && !!rejeu.comparaison;
+  // Bascule dans la fenêtre en focus, seulement si elle montre le rejeu
+  const rejeuEnFocus = vues.find((v) => v.id === focus)?.cle === 'rejeu';
   const avant = useRef(attend);
   useEffect(() => {
-    if (attend && !avant.current && onglet === 'rejeu') ouvrir('comparaison');
+    if (attend && !avant.current && rejeuEnFocus) ouvrir('comparaison');
     avant.current = attend;
-  }, [attend, onglet, ouvrir]);
+  }, [attend, rejeuEnFocus, ouvrir]);
 
   const onglets = [
-    ...(onglet === 'rejouer' ? [rejouer] : []),
+    ...(estOuvert('rejouer') ? [rejouer] : []),
     ...(rejeuIci ? [ongletRejeu({ rejeu, occupe, signales, lirePas, ordonner, signaler })] : []),
     ...(attend ? [ongletComparaison(rejeu, occupe, (g) => void conclure(g).then(() => ouvrir('rejeu')))] : []),
     ...(admin ? [ongletVerification({ verif, erreur: erreurVerif, occupe, valider: (s) => ouvrir('champ', s.cle), rejeter, fermer })] : []),
-    ...(onglet === 'profil-incomplet' && incomplet ? [ongletIncomplet(incomplet, () => ouvrir('rejouer'))] : []),
+    ...(estOuvert('profil-incomplet') && incomplet ? [ongletIncomplet(incomplet, () => ouvrir('rejouer'))] : []),
   ];
   return <Panneau elements={elements} onglets={onglets} />;
 }

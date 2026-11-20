@@ -56,9 +56,9 @@ export function Entete({ compte, visible }: ProprietesEntete) {
       <nav className="barre-canaux" aria-label="Canaux d'Illusion">
         <div className="cote gauche">
           {onglet('offres', 'Offres')}
-          {onglet('ma-veille', 'Ma veille')}
-          {onglet('candidatures', 'Candidatures')}
+          {onglet('recherche', 'Recherche')}
           {onglet('documents', 'Documents')}
+          {onglet('profil', 'Profil')}
         </div>
         {/* Place de l'emblème : l'œil ou le logo d'Illusion, posé au-dessus */}
         <div className="centre" />

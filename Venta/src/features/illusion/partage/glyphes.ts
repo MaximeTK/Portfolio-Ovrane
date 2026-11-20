@@ -8,7 +8,7 @@ const LETTRE = /[\p{L}\p{N}]/u;
 const TETE = 4;
 // Morceaux animés un à un, du milieu de la fenêtre vers ses bords
 const MORCEAUX =
-  'td,th,.outils>*,.confirmer,.etat-boite,.pagination,.vignette,.p-tete,.f-pied,.f-tete,.section-f>*,.bloc-f,' +
+  'td,th,.outils>*,.confirmer,.etat-boite,.pagination,.vignette,.grille-l>*,.p-tete,.f-pied,.f-tete,.section-f>*,.bloc-f,' +
   '.f-corps>:not(.section-f):not(.f-tete):not(.bloc-f),.detail-appel>*,.echos-tete>*,.tuiles-sortes>*,.fil-actions>li,.tete>*';
 // Textes jamais touchés : la valeur d'un champ et les dessins
 const HORS = 'textarea,select,option,svg,script,style';
@@ -137,10 +137,20 @@ function animer(cible: Element, sens: 'ecrire' | 'effacer', { duree, delai = 0, 
     // Écrit : style repris ; effacé : repliés jusqu'à l'annulation, fenêtre cachée
     if (ecrit || texte) anims.forEach((a) => a.cancel());
   });
+  // Contenu encore en lecture (aria-busy) : il s'écrit à son tour en arrivant
+  let suite: Controle | null = null;
+  const attente: MutationObserver | null = ecrit && !texte && cible.querySelector('[aria-busy="true"]') ? new MutationObserver(() => {
+    if (cible.querySelector('[aria-busy="true"]')) return;
+    attente?.disconnect();
+    suite = animer(cible, 'ecrire', { duree });
+  }) : null;
+  attente?.observe(cible, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-busy'] });
   return {
     fini,
     annuler: () => {
       annule = true;
+      attente?.disconnect();
+      suite?.annuler();
       cancelAnimationFrame(image);
       rendre();
       anims.forEach((a) => a.cancel());

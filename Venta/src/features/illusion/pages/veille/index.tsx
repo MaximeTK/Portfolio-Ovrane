@@ -7,7 +7,7 @@ import { appeler } from '../../api';
 import { Menu, OptionMenu } from '../../elements/Menu';
 
 import { Fenetre, usePanneau } from '../../dock/Dock';
-import { AuPied, MarqueAdmin, Panneau, type Onglet } from '../../dock/Panneau';
+import { AuPied, Panneau, type Onglet } from '../../dock/Panneau';
 import type { ProprietesPage } from '../liste';
 import { surEntree, useEtatVeille, useGestesStock, useParametresVeille, useProfilsVeille, type Cycle, type Jobboard, type Parametres } from '../offres/commun';
 import { useEchap } from '../commun';
@@ -125,10 +125,23 @@ function Veille() {
 
   // Les formulaires posent leurs boutons dans le pied : le pied rendu est vide
   const onglets: Onglet[] = [
-    { cle: 'reglages', titre: 'Réglages', label: 'Réglages · Veille', corps: reglages.corps, pied: reglages.pied },
+    // L'admin a son onglet, comme dans Offres : gestes sur le stock et modèle
+    { cle: 'admin', titre: 'Admin', label: 'Administration de la page Veille', admin: true, groupe: 'reglages', pied: reglages.admin.pied, corps: (
+      <>
+        {gestes.barre}
+        <div className="section-f">
+          <div className="gestes-admin" role="group" aria-label="Gestes sur le stock">
+            <Action icone={ICONES.tag} title={gestes.titreTri} onClick={gestes.etiquettes}>{gestes.libelleTri}</Action>
+            <Action icone={ICONES.vider} title="Efface le stock d'offres. Les fiches entreprises restent." aria-haspopup="dialog" aria-expanded={confirmer} onClick={gestes.ouvrirVider}>Vider les offres</Action>
+          </div>
+        </div>
+        {reglages.admin.corps}
+      </>
+    ) },
+    { cle: 'reglages', titre: 'Réglages · Veille', label: 'Réglages · Veille', groupe: 'reglages', corps: reglages.corps, pied: reglages.pied },
     ...(ajoutJb ? [{ cle: 'ajout-jobboard', titre: 'Nouveau jobboard', label: 'Nouveau jobboard',
       corps: <EditionJobboard origine={null} liste={jobboards} enregistrer={enregistrer} ajoute={() => setAjoutJb(false)} />, pied: true }] : []),
-    { cle: 'veilles', titre: 'Veilles', label: 'Profils de veille', corps: veilles.corps, pied: veilles.pied },
+    { cle: 'veilles', titre: 'Veilles', label: 'Profils de veille', groupe: 'veilles', corps: veilles.corps, pied: veilles.pied },
   ];
   // Une plateforme par son nom, un jobboard par son adresse ; saisie par fenêtre.
   const elements = {
@@ -164,20 +177,14 @@ function Veille() {
           </span>
           <span className="espace" />
           <div className="actions" role="group" aria-label="Actions">
-            <Action className="repli-2" icone={ICONES.tag} txt title={gestes.titreTri} onClick={gestes.etiquettes}>{gestes.libelleTri}
-            </Action>
-            <Action className="alerte repli-2" icone={ICONES.vider} txt title="Efface le stock d'offres. Les fiches entreprises restent." aria-haspopup="dialog" aria-expanded={confirmer} onClick={gestes.ouvrirVider}>Vider les offres
-            </Action>
             <ActionOnglet cle="veilles" className="repli-1" icone={ICONES.veilles} title="Profils de veille">Profils de veille
-            </ActionOnglet>
-            <ActionOnglet cle="reglages" className="repli-1" icone={ICONES.reglages} title="Réglages">Réglages
             </ActionOnglet>
             <Action plein iconeApres={etat?.rotation_armee ? ICONES.arret : ICONES.marche} txt title="Démarrer / Arrêter la veille" disabled={!etat} onClick={basculer}>
               {etat?.rotation_armee ? 'Arrêter la veille' : 'Démarrer la veille'}
             </Action>
+            <ActionOnglet cle="reglages" txt={false} icone={ICONES.reglages} title="Réglages" aria-label="Réglages" />
           </div>
         </div>
-        {gestes.barre}
         <div className="veille-corps">
           {cycle.ok === false && (
             <div className="bandeau-echec" role="status">
@@ -326,8 +333,12 @@ function useReglages(parametres: Parametres | null, enregistrer: (m: Partial<Par
   const [form, setForm] = useState<Form>(() => formDe(parametres));
   const reprendre = useCallback(() => setForm(formDe(parametres)), [parametres]);
   useEffect(() => reprendre(), [reprendre]);
-  const change = JSON.stringify(lireForm(form)) !== JSON.stringify(lireForm(formDe(parametres)));
-  const sauver = () => change && enregistrer(lireForm(form));
+  // Le modèle des étiquettes se règle dans l'onglet Admin ; chacun envoie les siens
+  const { veille_tri_modele: modele, ...saisi } = lireForm(form);
+  const { veille_tri_modele: modeleLu, ...lu } = lireForm(formDe(parametres));
+  const change = JSON.stringify(saisi) !== JSON.stringify(lu);
+  const changeModele = modele !== modeleLu;
+  const sauver = () => change && enregistrer(saisi);
   const champ = (c: keyof Omit<Form, 'departements'>) => ({ value: form[c], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [c]: e.target.value })) });
   const modeles = parametres?.modeles ?? [];
   const cycle = parseInt(form.jobboards_periode_heures, 10) || 0;
@@ -341,9 +352,6 @@ function useReglages(parametres: Parametres | null, enregistrer: (m: Partial<Par
           <ChampSaisie id="ve-rot" titre="Un cycle toutes les N minutes tant que le serveur tourne : il mène chaque veille active, l'une après l'autre. 0 : uniquement à la demande." libelle="Rotation automatique (min)" type="number" min={0} {...champ('veille_periode_minutes')} />
           <ChampSaisie id="ve-to" libelle="Timeout (s)" type="number" min={60} {...champ('veille_timeout_secondes')} />
           <ChampSaisie id="ve-socle" titre="Une offre publiée avant cette date entre en base et reste consultable, mais ne va jamais dans la file. Vide : tout ce qui arrive est postulable." libelle="Écouter à partir du" type="date" {...champ('veille_socle_avant')} />
-          <ChampListe id="ve-mod" titre="Il pose en coulisse la famille de métier de chaque recherche et de chaque offre de la liste globale, puis juge si un intitulé correspond à une recherche." libelle={<>Étiquettes — modèle<MarqueAdmin /></>} {...champ('veille_tri_modele')}>
-              <OptionsModele modeles={modeles} vide="Aucun" valeur={form.veille_tri_modele} />
-            </ChampListe>
         </div>
       </div>
       <SectionFiche titre="Jobboards">
@@ -361,7 +369,22 @@ function useReglages(parametres: Parametres | null, enregistrer: (m: Partial<Par
       <Action plein iconeApres={ICONES.fleche_pages} disabled={!change} onClick={sauver}>Enregistrer</Action>
     </>
   );
-  return { corps, pied };
+  const admin = {
+    corps: (
+      <SectionFiche titre="Serveur">
+        <ChampListe id="ve-mod" titre="Il pose en coulisse la famille de métier de chaque recherche et de chaque offre de la liste globale, puis juge si un intitulé correspond à une recherche." libelle="Étiquettes — modèle" {...champ('veille_tri_modele')}>
+          <OptionsModele modeles={modeles} vide="Aucun" valeur={form.veille_tri_modele} />
+        </ChampListe>
+      </SectionFiche>
+    ),
+    pied: (
+      <>
+        <Action className="gauche" disabled={!changeModele} onClick={() => setForm((f) => ({ ...f, veille_tri_modele: modeleLu ?? '' }))}>Annuler</Action>
+        <Action plein iconeApres={ICONES.fleche_pages} disabled={!changeModele} onClick={() => void enregistrer({ veille_tri_modele: modele })}>Enregistrer</Action>
+      </>
+    ),
+  };
+  return { corps, pied, admin };
 }
 
 // Sélecteur de catalogue : départements en puces, recherche dans le même champ.
@@ -450,7 +473,7 @@ function EditionJobboard({ origine, liste, enregistrer, ajoute }: { origine: Job
   };
   return (
     <div className="section-f" onKeyDown={surEntree(sauver, 'input:not([type=checkbox])')}>
-      <ChampSaisie id={`${id}-url`} libelle="URL" type="url" placeholder="https://…/offres" value={form.url} onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))} />
+      <ChampSaisie id={`${id}-url`} libelle="URL" type="url" required placeholder="https://…/offres" value={form.url} onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))} />
       <ChampSaisie id={`${id}-nom`} libelle="Nom" placeholder={form.siren ? 'fiche' : 'Nom'} value={form.nom} onChange={(e) => setForm((f) => ({ ...f, nom: e.target.value }))} />
       <Interrupteur libelle="Pendant la veille" title="Coché : récolté à chaque cycle de veille (un jobboard comme JobTeaser). Décoché : par le cycle des jobboards, à son heure (la page carrières d'un employeur)." checked={form.veille} onChange={(e) => setForm((f) => ({ ...f, veille: e.target.checked }))} />
       <Interrupteur libelle="Récolté" title="Décoché, le jobboard reste dans la liste sans être fouillé." checked={form.actif} onChange={(e) => setForm((f) => ({ ...f, actif: e.target.checked }))} />

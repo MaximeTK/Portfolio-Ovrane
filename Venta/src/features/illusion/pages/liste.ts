@@ -12,8 +12,7 @@ export const SLUG_LAPIS = NOM_LAPIS.toLowerCase();
 // Pages des canaux sans composants : l'en-tête les liste sans les charger
 export const MON_ESPACE: InfoPage[] = [
   { slug: 'offres', titre: 'Offres' },
-  { slug: 'ma-veille', titre: 'Ma veille' },
-  { slug: 'candidatures', titre: 'Candidatures' },
+  { slug: 'recherche', titre: 'Recherche' },
   { slug: 'documents', titre: 'Documents' },
   { slug: 'mails', titre: 'Mails' },
   { slug: 'adresses', titre: 'Adresses' },
@@ -34,10 +33,10 @@ export const ADMINISTRATION: InfoPage[] = [
   { slug: 'parametres-serveur', titre: 'Paramètres serveur' },
 ];
 
-export const PAGE_DEPART = 'candidatures';
+export const PAGE_DEPART = 'offres';
 
-// Anciennes adresses : vers Entreprises et le nouveau nom de LAPIS
-export const ALIAS_PAGES: Record<string, string> = { collecte: 'entreprises', parser: 'entreprises', audit: 'entreprises', lapis: SLUG_LAPIS };
+// Anciennes adresses : vers Entreprises, Offres, Recherche et le nouveau nom de LAPIS
+export const ALIAS_PAGES: Record<string, string> = { collecte: 'entreprises', parser: 'entreprises', audit: 'entreprises', candidatures: 'offres', 'ma-veille': 'recherche', lapis: SLUG_LAPIS };
 
 export const titreDe = (slug: string) => [...MON_ESPACE, ...ADMINISTRATION].find((p) => p.slug === slug)?.titre ?? 'Accueil';
 export const estAdmin = (slug: string) => ADMINISTRATION.some((p) => p.slug === slug);

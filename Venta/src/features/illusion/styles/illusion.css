@@ -30,11 +30,13 @@
 /* Verre de la Bande 16, celui d'Ovrane : seul l'arrondi suit le thème. */
 .ov .verre{border-radius:var(--verre-rayon,25px);overflow:clip}
 /* Flou et opacité réglables, 40 px et 70 % d'office, vers l'ancien opaque. */
-.ov .verre::before{backdrop-filter:blur(var(--verre-flou,40px)) saturate(1.6) contrast(.8394) brightness(.8299);background:linear-gradient(rgb(0 0 0 / calc(.4375 * var(--verre-plein,.7))) 0 0),linear-gradient(rgb(104 104 104 / calc(.1 * var(--verre-plein,.7))) 0 0),linear-gradient(180deg,rgb(from var(--fond-haut) r g b / var(--verre-plein,.7)),rgb(from var(--fond-bas) r g b / var(--verre-plein,.7)));background-attachment:fixed}
+.ov .verre::before{backdrop-filter:blur(var(--verre-flou,40px)) saturate(1.6) contrast(.8394) brightness(.8299);background:linear-gradient(rgb(0 0 0 / calc(.4375 * var(--verre-plein,.7))) 0 0),linear-gradient(rgb(104 104 104 / calc(.1 * var(--verre-plein,.7))) 0 0),linear-gradient(180deg,rgb(from var(--fond-haut) r g b / var(--verre-plein,.7)) var(--verre-de,0%),rgb(from var(--fond-bas) r g b / var(--verre-plein,.7)) var(--verre-a,100%));background-attachment:fixed}
 /* Tout à fait opaque, le flou caché dessous ne se calcule plus. */
 :root.verre-opaque .ov .verre::before{backdrop-filter:none}
 /* Matière « teinte » : le même verre, sans reflets. */
 .ov.mat-teinte .verre>.verre-halos{opacity:0;visibility:hidden}
+/* Fenêtres : un liseré d'un pixel et demi, comme celles d'Ovrane. */
+.ov [data-fen].verre::after{padding:1.5px}
 
 .ov .compteur{font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,10.5px);color:rgb(var(--encre) / .65)}
 .ov .badge{border-radius:999px;background:rgb(var(--cyan) / .16);color:var(--accent);padding:0 7px;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);font-weight:500;line-height:18px}
@@ -66,6 +68,8 @@
 /* Menus : colonne de choix dans la matière des fenêtres, courant allumé. */
 .ov .menu-hote{position:relative;display:inline-flex}
 .ov .menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;display:flex;flex-direction:column;min-width:210px;padding:6px 0}
+/* Un filtre au début de la barre ouvre son menu vers la droite, dans la fenêtre */
+.ov .outils>.menu-hote:not(.espace~.menu-hote) .menu{right:auto;left:0}
 /* Seule la liste défile : le verre du menu reste derrière toutes ses lignes */
 .ov .menu>.menu-liste{display:flex;flex-direction:column;min-height:0;overflow-y:auto;scrollbar-width:none}
 /* Ses lignes gardent leur hauteur : la liste défile au lieu de les tasser */
@@ -96,6 +100,11 @@
 .ov .action.plein .ico{background:rgb(var(--encre));color:rgb(var(--sombre-10));transition:box-shadow .2s}
 .ov .action.plein .ico svg{width:11px;height:11px}
 .ov .action.plein:hover .ico{box-shadow:0 0 10px rgb(var(--encre) / calc(.45 * var(--lueur)))}
+/* En-têtes de fenêtre : le texte, puis son icône au trait, jamais pleine. */
+.ov .outils .action>.ico:first-child{order:1}
+.ov.trame .outils .action.plein .ico{background:none;color:inherit;box-shadow:none}
+.ov.trame .outils .action .ico svg{width:18px;height:18px;stroke:currentColor;stroke-width:2}
+.ov.trame .outils .action .ico svg path{fill:none}
 .ov .action.rouge{color:rgb(var(--rouge))}
 .ov .action.rouge:hover{color:rgb(var(--rouge-2))}
 .ov .action.rouge-plein{color:rgb(var(--rouge));font-weight:700}
@@ -202,12 +211,12 @@
 .ov .choix:is(.actif,:has(:checked)){background:rgb(var(--encre) / .1);border-color:rgb(var(--encre) / .85);color:rgb(var(--encre));text-shadow:0 0 8px rgb(var(--encre) / .5);box-shadow:inset 0 0 14px rgb(var(--encre) / calc(.16 * var(--lueur)))}
 
 /* Activité : le bilan du jour filtre le fil ; le plus récent en bas. */
-.ov{--c-envoi:rgb(var(--vert));--c-reponse:rgb(var(--cyan));--c-entretien:rgb(var(--rose));--c-relance:rgb(var(--orange));--c-offres:rgb(var(--violet));--c-afaire:rgb(var(--jaune))}
+.ov{--c-envoi:rgb(var(--vert));--c-reponse:rgb(var(--cyan));--c-entretien:rgb(var(--rose));--c-relance:rgb(var(--orange));--c-offres:rgb(var(--violet));--c-afaire:rgb(var(--jaune));--c-echec:rgb(var(--rouge));--c-refus:rgb(255 77 77)}
 .ov .echos{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 10px 10px}
 .ov .echos-tete{flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 4px 8px}
 .ov .echos-tete :is(a,button){font-size:var(--t-petit,11.5px);color:rgb(var(--encre) / .65);text-decoration:underline;text-decoration-color:rgb(var(--encre) / .25);text-underline-offset:3px}
 .ov .liens-tete{display:flex;gap:12px;white-space:nowrap}
-.ov .tuiles-sortes{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:0 4px 6px}
+.ov .tuiles-sortes{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:0 4px 6px}
 .ov .tuile-sorte{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px;color:rgb(var(--encre));cursor:pointer}
 .ov .tuile-sorte .chiffre{display:flex;align-items:center;gap:5px}
 .ov .tuile-sorte svg{width:12px;height:12px}
@@ -226,22 +235,25 @@
 .ov .fil-actions .jour{padding:0;border:0;text-align:center;color:rgb(var(--encre) / .4)}
 /* La ligne « Maintenant » peut ouvrir un onglet : toute la ligne est bouton. */
 .ov .ouvre-li{position:absolute;inset:0;cursor:pointer}
+.ov .tuile-sorte.s-trouvees svg,.ov .fil-actions .trouvees .etiquette{color:rgb(var(--encre))}
 .ov .tuile-sorte.s-envoi svg,.ov .fil-actions .envoi .etiquette{color:var(--c-envoi)}
-.ov .tuile-sorte.s-reponse svg,.ov .fil-actions .reponse .etiquette{color:var(--c-reponse)}
-.ov .tuile-sorte.s-entretien svg,.ov .fil-actions .entretien .etiquette{color:var(--c-entretien)}
-.ov .tuile-sorte.s-relance svg,.ov .fil-actions .relance .etiquette{color:var(--c-relance)}
-.ov .tuile-sorte.s-offres svg,.ov .fil-actions .offres .etiquette{color:var(--c-offres)}
+.ov .tuile-sorte.s-echec svg,.ov .fil-actions .echec .etiquette{color:var(--c-echec)}
 .ov .tuile-sorte.s-afaire svg,.ov .fil-actions .afaire .etiquette{color:var(--c-afaire)}
-.ov .fil-actions .envoi{border-left-color:var(--c-envoi)}.ov .fil-actions .reponse{border-left-color:var(--c-reponse)}.ov .fil-actions .entretien{border-left-color:var(--c-entretien)}
-.ov .fil-actions .relance{border-left-color:var(--c-relance)}.ov .fil-actions .offres{border-left-color:var(--c-offres)}.ov .fil-actions .afaire{border-left-color:var(--c-afaire)}
+.ov .tuile-sorte.s-arepondre svg,.ov .fil-actions .arepondre .etiquette{color:var(--c-reponse)}
+.ov .tuile-sorte.s-entretien svg,.ov .fil-actions .entretien .etiquette{color:var(--c-entretien)}
+.ov .tuile-sorte.s-refus svg,.ov .fil-actions .refus .etiquette{color:var(--c-refus)}
+.ov .tuile-sorte.s-relance svg,.ov .fil-actions .relance .etiquette{color:var(--c-relance)}
+.ov .fil-actions .trouvees{border-left-color:rgb(var(--encre))}.ov .fil-actions .envoi{border-left-color:var(--c-envoi)}.ov .fil-actions .echec{border-left-color:var(--c-echec)}.ov .fil-actions .afaire{border-left-color:var(--c-afaire)}
+.ov .fil-actions .arepondre{border-left-color:var(--c-reponse)}.ov .fil-actions .entretien{border-left-color:var(--c-entretien)}.ov .fil-actions .refus{border-left-color:var(--c-refus)}.ov .fil-actions .relance{border-left-color:var(--c-relance)}
 /* Tuile allumée : teintée et bordée de sa couleur ; éteinte : contour seul. */
-.ov .tuile-sorte.s-envoi{--c:var(--c-envoi)}.ov .tuile-sorte.s-reponse{--c:var(--c-reponse)}.ov .tuile-sorte.s-entretien{--c:var(--c-entretien)}.ov .tuile-sorte.s-relance{--c:var(--c-relance)}.ov .tuile-sorte.s-offres{--c:var(--c-offres)}.ov .tuile-sorte.s-afaire{--c:var(--c-afaire)}
+.ov .tuile-sorte.s-trouvees{--c:rgb(var(--encre))}.ov .tuile-sorte.s-envoi{--c:var(--c-envoi)}.ov .tuile-sorte.s-echec{--c:var(--c-echec)}.ov .tuile-sorte.s-afaire{--c:var(--c-afaire)}
+.ov .tuile-sorte.s-arepondre{--c:var(--c-reponse)}.ov .tuile-sorte.s-entretien{--c:var(--c-entretien)}.ov .tuile-sorte.s-refus{--c:var(--c-refus)}.ov .tuile-sorte.s-relance{--c:var(--c-relance)}
 .ov .tuile-sorte.choix:has(:checked){background:color-mix(in srgb,var(--c) 16%,transparent);border-color:color-mix(in srgb,var(--c) 65%,transparent);box-shadow:none;text-shadow:none}
 .ov .tuile-sorte.choix:not(:has(:checked)){background:none;border-color:rgb(var(--encre) / .2)}
 .ov .tuile-sorte:not(:has(:checked)) :is(b,small){color:rgb(var(--encre) / .72)}
 .ov .tuile-sorte:not(:has(:checked)) svg{opacity:.6}
 /* Activité large : bilan à gauche, fil en grille, le plus récent en bas. */
-.ov .echos[data-forme=large]{display:grid;grid-template-columns:228px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:16px}
+.ov .echos[data-forme=large]{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:16px}
 .ov .echos[data-forme=large]>.echos-tete{grid-area:1/1}
 .ov .echos[data-forme=large]>.tuiles-sortes{grid-area:2/1;align-self:start}
 .ov .echos[data-forme=large]>.fil-actions{grid-area:1/2/3/3;flex-direction:row-reverse;flex-wrap:wrap-reverse;align-content:flex-start;gap:8px 16px}
@@ -269,6 +281,8 @@
 .ov .champ{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
 .ov .champ:last-child{margin-bottom:0}
 .ov .champ>label,.ov .lib-champ{font-size:var(--t-petit,9.5px);font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgb(var(--encre) / .62)}
+/* Champ obligatoire : un astérisque après son libellé, muet pour les lecteurs. */
+.ov .champ:has(:is(input,select,textarea)[required],[aria-required=true],[data-requis])>:is(label,.lib-champ)::after{content:" *" / "";color:rgb(var(--rouge))}
 .ov .saisie{width:100%;height:32px;padding:0 10px;border:1px solid rgb(var(--encre) / .16);background:rgb(var(--noir) / .25);font:inherit;font-size:var(--t-corps,12.5px);color:rgb(var(--encre))}
 .ov .saisie:focus{outline:none;border-color:rgb(var(--encre))}
 .ov textarea.saisie{height:auto;min-height:70px;padding:8px 10px;resize:vertical;line-height:1.45}
@@ -359,11 +373,14 @@
 .ov .dock [data-repli]>[data-figee]{position:fixed !important}
 /* Fenêtre flottante : au-dessus des autres, elle suit la main. */
 .ov .dock [data-flot]{transition:none}
+/* Flottante : fixed ne peint que l'écran, sa teinte suit donc --fy. */
+@property --fy{syntax:"<length>";inherits:false;initial-value:0px}
+.ov .dock [data-flot].verre::before{--fy:inherit;--verre-de:calc(-1 * var(--fy));--verre-a:calc(100vh - var(--fy));background-attachment:scroll}
 /* Arrivée : chaque fenêtre naît d'une ligne centrale qui s'ouvre en 0,3 s. */
 /* Même dessin que le liseré : ces lignes bordent la fenêtre en mouvement. */
 .ov .ouv-ligne{display:none;position:absolute;left:0;right:0;top:calc(50% - 1px);z-index:4;height:var(--trait,2px);pointer-events:none;background:#fff;mix-blend-mode:overlay}
-/* En verre, un pixel éclairci comme le liseré : même trait, même teinte. */
-.ov.th-verre .ouv-ligne{--trait:1px;background:none;mix-blend-mode:normal;backdrop-filter:brightness(2)}
+/* En verre, un pixel et demi éclairci comme le liseré : même trait, même teinte. */
+.ov.th-verre .ouv-ligne{--trait:1.5px;background:none;mix-blend-mode:normal;backdrop-filter:brightness(2)}
 .ov.ouverture .dock[data-pret] .ouv-ligne{display:block;animation:ov-ligne-haut .3s cubic-bezier(.6,0,.2,1) both,ov-eteint 1ms .3s both}
 .ov.ouverture .dock[data-pret] .ouv-ligne+.ouv-ligne{animation-name:ov-ligne-bas,ov-eteint}
 .ov.ouverture .dock[data-pret] [data-fen]{animation:ov-ouverture .3s cubic-bezier(.6,0,.2,1) backwards}
@@ -396,7 +413,7 @@
 .ov .place-entiere.vu{opacity:1}
 .ov .fentes{display:contents}
 /* Remise en place : à gauche des Réglages, de même taille qu'eux. */
-.ov .remise{position:absolute;top:16px;right:calc(9.4px + 92px + 4px);z-index:30;display:grid;place-items:center;width:44px;height:44px;color:rgb(var(--encre) / .6);opacity:0;pointer-events:none;transition:opacity .25s,color .2s,filter .2s}
+.ov .remise{position:absolute;top:8px;right:calc(9.4px + 92px + 4px);z-index:30;display:grid;place-items:center;width:44px;height:44px;color:rgb(var(--encre) / .6);opacity:0;pointer-events:none;transition:opacity .25s,color .2s,filter .2s}
 .ov .remise.vu{opacity:1;pointer-events:auto}
 .ov .remise:hover{color:rgb(var(--encre));filter:drop-shadow(0 0 4px rgb(var(--encre) / .6))}
 .ov .remise svg{width:20px;height:20px}
@@ -430,3 +447,19 @@
 .ov.th-verre *,.ov.th-verre *::before,.ov.th-verre *::after{border-radius:0 !important}
 /* Le bandeau du profil laisse la prise libre. */
 .ov [data-fen]>.prise+.bandeau{margin-left:48px}
+/* Gestes de l'onglet Admin des fenêtres Réglages, sur toutes les pages */
+.ov [data-fen^=panneau] .gestes-admin{display:flex;flex-wrap:wrap;gap:8px 20px}
+/* Choix à chercher : le champ porte la valeur, sa liste s'ouvre au-dessus de la page */
+.ov .choix-hote{position:relative;display:flex;align-items:center}
+:is(.ov,.ov.trame) .choix-hote>.saisie{flex:1;min-width:0;padding-right:36px;text-overflow:ellipsis;cursor:pointer}
+.ov .choix-hote>.saisie.ouvert{anchor-name:--choix;cursor:text}
+.ov .choix-hote>svg{position:absolute;right:12px;pointer-events:none;opacity:.7}
+.ov .menu-choix{position:fixed;position-anchor:--choix;inset:auto;top:anchor(bottom);left:anchor(left);width:anchor-size(width);margin:6px 0 0;border:0;max-height:min(320px,calc(100vh - 260px))}
+.ov .menu-choix .menu-option{flex:none;justify-content:space-between;gap:12px;min-width:0}
+.ov .menu-choix .nom{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov .menu-choix .compteur{flex:none}
+.ov .menu-choix .menu-option.vise{background:rgb(var(--encre) / .05);color:rgb(var(--encre))}
+.ov.trame .menu-choix .menu-option.vise{background:var(--surface-moyenne);color:var(--texte)}
+.ov.th-verre .menu-choix{background:none}
+/* Néons des tuiles en thème clair : les teintes du verre, sans assombrir */
+.ov.th-clair{--neon-orange:255 192 138;--neon-violet:185 168 255;--neon-jaune:255 245 141;--neon-rouge:255 176 176;--neon-vert:147 255 179;--neon-cyan:147 244 255;--neon-rose:255 158 219}

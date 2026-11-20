@@ -17,12 +17,14 @@ const TRAIT = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLine
 
 // Chaque sorte : sa tuile et son nom dans le fil
 const SORTES: { sorte: Sorte; classes: string; tuile: string; nom: string; icone: React.ReactNode }[] = [
+  { sorte: 'trouvees', classes: 's-trouvees', tuile: 'trouvées', nom: 'Trouvées', icone: <svg {...TRAIT}><rect x="3" y="7" width="18" height="13" /><path d="M9 7V3h6v4M3 13h18" /></svg> },
+  { sorte: 'echec', classes: 's-echec', tuile: 'échec', nom: 'Échec', icone: <svg {...TRAIT}><path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z" /><path d="m15 9-6 6M9 9l6 6" /></svg> },
   { sorte: 'envoi', classes: 's-envoi t-envoi', tuile: 'envois', nom: 'Envoi', icone: <svg {...TRAIT}><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4z" /></svg> },
-  { sorte: 'reponse', classes: 's-reponse t-rep', tuile: 'réponses', nom: 'Réponse', icone: <svg {...TRAIT}><rect x="3" y="5" width="18" height="14" /><path d="m3 7 9 6 9-6" /></svg> },
-  { sorte: 'entretien', classes: 's-entretien t-rep', tuile: 'entretien', nom: 'Entretien', icone: <svg {...TRAIT}><rect x="3" y="5" width="18" height="16" /><path d="M8 3v4M16 3v4M3 10h18" /></svg> },
-  { sorte: 'relance', classes: 's-relance', tuile: 'relance', nom: 'Relance', icone: <svg {...TRAIT}><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg> },
-  { sorte: 'offres', classes: 's-offres', tuile: 'offres', nom: 'Offres', icone: <svg {...TRAIT}><rect x="3" y="7" width="18" height="13" /><path d="M9 7V3h6v4M3 13h18" /></svg> },
   { sorte: 'afaire', classes: 's-afaire t-faire', tuile: 'à faire', nom: 'À faire', icone: <svg {...TRAIT}><path d="M12 9v4M12 17h.01" /><path d="M12 3 2 21h20z" /></svg> },
+  { sorte: 'entretien', classes: 's-entretien t-rep', tuile: 'entretien', nom: 'Entretien', icone: <svg {...TRAIT}><rect x="3" y="5" width="18" height="16" /><path d="M8 3v4M16 3v4M3 10h18" /></svg> },
+  { sorte: 'arepondre', classes: 's-arepondre t-rep', tuile: 'à répondre', nom: 'À répondre', icone: <svg {...TRAIT}><rect x="3" y="5" width="18" height="14" /><path d="m3 7 9 6 9-6" /></svg> },
+  { sorte: 'refus', classes: 's-refus', tuile: 'refus', nom: 'Refus', icone: <svg {...TRAIT}><circle cx="12" cy="12" r="9" /><path d="m5.6 5.6 12.8 12.8" /></svg> },
+  { sorte: 'relance', classes: 's-relance', tuile: 'relance', nom: 'Relance', icone: <svg {...TRAIT}><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg> },
 ];
 const NOMS = Object.fromEntries(SORTES.map((s) => [s.sorte, s.nom])) as Record<Sorte, string>;
 // Les périodes de l'historique, en jours avant aujourd'hui
@@ -117,7 +119,7 @@ export function Activite({ donnees, surMaintenant, liens, cachees = [] }: Propri
         {enCours && (
           <li className="encours">
             <button type="button" className={`ouvre-li${surMaintenant ? '' : ' admin-seul'}`} aria-label="Ouvrir En direct" title="En direct"
-              onClick={surMaintenant ?? (() => ouvrirIllusion('candidatures?panneau=direct'))} />
+              onClick={surMaintenant ?? (() => ouvrirIllusion('offres?panneau=direct'))} />
             <p className="etiquette">Maintenant</p>
             <p className="phrase">{enCours}</p>
           </li>

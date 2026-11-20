@@ -1,8 +1,123 @@
-/* Statistiques : cinq tuiles, quatre cartes en carré, sans aucun coût */
-.ov [data-fen=metriques].statistiques .tuiles-m{grid-template-columns:repeat(5,minmax(0,1fr))}
-.ov [data-fen=metriques].statistiques .cartes{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* Douze tuiles sur deux rangées ; les cartes défilent dessous */
+.ov [data-fen=metriques].statistiques .tuiles-m{grid-template-columns:repeat(6,minmax(0,1fr))}
+.ov [data-fen=metriques].statistiques .tuile-m:nth-child(6n+1){border-left:0}
+.ov [data-fen=metriques].statistiques .tuile-m:nth-child(n+7){border-top:1px solid rgb(var(--encre) / .08)}
+.ov.trame [data-fen=metriques].statistiques .tuile-m:nth-child(n+7){border-top-color:var(--filet)}
+.ov [data-fen=metriques].statistiques .tuile-m.c-echec{--c:var(--c-echec)}
+.ov [data-fen=metriques].statistiques .tuile-m.c-refus{--c:var(--c-refus)}
+.ov [data-fen=metriques].statistiques .tuile-m.c-relance{--c:var(--c-relance)}
+/* Thème clair : les néons des étapes d'Offres */
+.ov.th-clair [data-fen=metriques].statistiques .tuile-m.c-echec::before{--c:rgb(var(--neon-rouge))}
+.ov.th-clair [data-fen=metriques].statistiques .tuile-m.c-refus::before{--c:rgb(255 77 77)}
+.ov.th-clair [data-fen=metriques].statistiques .tuile-m.c-relance::before{--c:rgb(var(--neon-orange))}
+/* Tuiles qui montrent ou cachent leur courbe, avec son trait */
+.ov .statistiques button.tuile-m{margin:0;border:0;font:inherit;color:inherit;text-align:left;background:none;cursor:pointer}
+.ov .statistiques button.tuile-m:hover{background:var(--surface-basse)}
+.ov .statistiques button.tuile-m:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.ov [data-fen=metriques].statistiques :is(.tuile-m,.chiffre-s) .etiquette{display:block}
+.ov [data-fen=metriques].statistiques .tuile-m.tirets::before{background:repeating-linear-gradient(90deg,var(--c) 0 4px,transparent 4px 7px)}
+.ov [data-fen=metriques].statistiques .tuile-m.points::before{background:repeating-linear-gradient(90deg,var(--c) 0 2px,transparent 2px 4px)}
+.ov [data-fen=metriques].statistiques .tuile-m.eteinte>*,.ov [data-fen=metriques].statistiques .tuile-m.eteinte::before{opacity:.4}
+.ov [data-fen=metriques].statistiques .tuile-m.eteinte .etiquette{text-decoration:line-through}
+/* En haut à droite : réponses, entretiens et délai, de simples chiffres */
+.ov [data-fen=metriques].statistiques .resume-s{flex:none;display:flex;gap:2px;margin-left:auto}
+.ov [data-fen=metriques].statistiques .chiffre-s{display:flex;flex-direction:column;padding:2px 10px;white-space:nowrap}
+.ov [data-fen=metriques].statistiques .chiffre-s b{font-size:1.125rem;font-weight:500;line-height:1.5rem;font-variant-numeric:tabular-nums}
+/* Fenêtre étroite : chiffres resserrés, puis leur nom caché à l'œil */
+.ov [data-fen=metriques].statistiques:is([data-l=s],[data-l=xs]) .chiffre-s{padding-right:6px;padding-left:6px}
+.ov [data-fen=metriques].statistiques[data-l=xs] .chiffre-s .etiquette{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Cartes de 232 px sur deux colonnes, qui seules défilent */
+.ov [data-fen=metriques].statistiques .cartes{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:auto;align-content:start;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.ov [data-fen=metriques].statistiques .cartes>.carte{height:232px}
 .ov [data-fen=metriques].statistiques .outils>.raccourcis:first-child{margin-left:0;padding-left:0;border-left:0}
 /* Noms longs coupés : les chiffres gardent leur colonne */
 .ov [data-fen=metriques].statistiques .t-stats{width:100%}
+.ov [data-fen=metriques].statistiques .t-stats+.t-stats{margin-top:6px}
 .ov [data-fen=metriques].statistiques .t-stats td:first-child{max-width:0;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ov [data-fen=metriques].statistiques .t-stats :is(th,td):not(:first-child){white-space:nowrap}
+/* Cartes étroites : Envoyées part d'abord, le winrate la redit */
+@container carte (max-width:340px){.ov [data-fen=metriques].statistiques .t-stats [data-col=envoyees]{display:none}}
+@container carte (max-width:270px){.ov [data-fen=metriques].statistiques .t-stats [data-col=tendance]{display:none}}
+
+/* Lignes à croiser : un clic choisit la valeur, la choisie se teinte */
+.ov :is([data-fen=metriques],.metriques-f) .t-choix tbody tr{cursor:pointer}
+.ov :is([data-fen=metriques],.metriques-f) .t-choix td:first-child>button{display:block;width:100%;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;white-space:inherit;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.ov.trame :is([data-fen=metriques],.metriques-f) .t-choix tbody tr:hover td{background:var(--surface-basse)}
+.ov.trame :is([data-fen=metriques],.metriques-f) .t-choix tbody tr.choisie td{background:var(--selection);color:var(--texte)}
+.ov.trame :is([data-fen=metriques],.metriques-f) .t-choix td:first-child>button:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+/* Tendance des trouvées : montée en vert, baisse en rouge */
+.ov :is([data-fen=metriques],.metriques-f) .t-choix .hausse{color:var(--c-envoi)}
+.ov :is([data-fen=metriques],.metriques-f) .t-choix .baisse{color:var(--c-refus)}
+
+/* Recherche du détail : un champ arrondi sous l'intro, qui filtre les lignes */
+.ov .metriques-f .cherche-s{display:flex;align-items:center;gap:8px;min-height:40px;margin:0 0 12px;padding:0 12px;border:1px solid var(--contour);border-radius:20px;color:var(--texte-2);cursor:text}
+.ov .metriques-f .cherche-s svg{flex:none;width:16px;height:16px}
+.ov .metriques-f .cherche-s input{flex:1;min-width:0;height:38px;padding:0;border:0;background:none;font:inherit;font-size:.875rem;color:var(--texte)}
+.ov .metriques-f .cherche-s input::placeholder{color:var(--texte-2);opacity:1}
+.ov .metriques-f .cherche-s input:focus-visible{outline:none}
+.ov .metriques-f .cherche-s:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+
+/* Détail par jour : le jour en tête de groupe, chaque courbe avec sa clé */
+.ov .metriques-f .jours-s.compact tbody th{padding:8px 0 2px;text-align:left;font-weight:600;color:var(--texte)}
+.ov .metriques-f .jours-s.compact td:first-child{font-weight:400}
+.ov .metriques-f .jours-s td>i.cle-ligne{display:inline-block;width:12px;height:2px;margin-right:8px;border-radius:1px;vertical-align:middle}
+
+/* Éléments croisés : une puce chacun sur une ligne qui défile, puis tout effacer */
+.ov [data-fen=metriques].statistiques .selection-s{display:flex;align-items:center;gap:6px;flex:1 1 0;min-width:0;overflow-x:auto;scrollbar-width:none}
+.ov.trame [data-fen=metriques].statistiques .puce-s{flex:none;border-color:transparent;background:var(--primaire-doux);color:var(--sur-primaire-doux);cursor:pointer}
+.ov.trame [data-fen=metriques].statistiques .puce-s .d{color:inherit;opacity:.7}
+.ov.trame [data-fen=metriques].statistiques .selection-s .filtre{flex:none}
+
+/* Teintes des grilles jour × heure, pour le clair et le sombre */
+.ov .coquille:has(>.statistiques){--s-vert:#0ca30c;--s-bleu:#3987e5}
+.ov.th-clair .coquille:has(>.statistiques){--s-vert:#008300;--s-bleu:#2a78d6}
+/* Graphes en courbes : légende et graduation */
+.ov .statistiques .legende-s{flex:none;display:flex;flex-wrap:wrap;gap:2px 12px;margin-bottom:6px;font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov .statistiques .legende-s li{display:flex;align-items:center;gap:6px}
+.ov .statistiques .axe-s{flex:none;display:flex;flex-direction:column;justify-content:space-between;width:22px;margin:-6px 0;font-size:.6875rem;line-height:12px;text-align:right;font-variant-numeric:tabular-nums;color:var(--texte-2)}
+.ov .statistiques .axe-s i{font-style:normal}
+/* Jour et heure : 7 rangées de 24 heures, plus teintées là où il y en a plus */
+.ov .statistiques .chaleur-s{flex:1;min-height:0;display:grid;grid-template-columns:28px repeat(24,minmax(0,1fr));grid-template-rows:auto repeat(7,minmax(0,1fr));gap:2px;font-size:.6875rem;line-height:1rem;font-variant-numeric:tabular-nums}
+.ov .statistiques .chaleur-s button{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;padding:0;border:0;border-radius:4px;font:inherit;white-space:nowrap;overflow:hidden;color:var(--texte);background:var(--surface-basse);cursor:pointer}
+.ov .statistiques .chaleur-s button:hover{box-shadow:inset 0 0 0 1px var(--contour)}
+.ov .statistiques .chaleur-s button.choisie{box-shadow:inset 0 0 0 2px var(--texte)}
+.ov .statistiques .chaleur-s button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+/* Jours et heures : des intitulés qu'un clic choisit, sans fond */
+.ov .statistiques .chaleur-s button:is(.h-s,.j-s){background:none;color:var(--texte-2)}
+.ov .statistiques .chaleur-s button.j-s{justify-content:flex-start}
+/* Survol d'un jour ou d'une heure : le texte s'allume, sans cadre */
+.ov .statistiques .chaleur-s button:is(.h-s,.j-s):hover{box-shadow:none;color:var(--texte)}
+.ov .statistiques .chaleur-s button:is(.h-s,.j-s).choisie{box-shadow:none;font-weight:600;color:var(--texte);text-decoration:underline;text-underline-offset:3px}
+
+/* Courbes : 15 % plus basses que deux rangées de cartes (476 px) */
+.ov [data-fen=metriques].statistiques .cartes>.carte.courbes-s{height:405px}
+/* Une carte large garde toute la largeur, même dans une fenêtre étroite */
+.ov [data-fen=metriques].statistiques .carte.large{grid-column:1 / -1}
+.ov .statistiques .legende-s button{display:flex;align-items:center;gap:6px;padding:0;border:0;font:inherit;color:inherit;background:none;cursor:pointer}
+.ov .statistiques .legende-s button.eteinte{opacity:.45;text-decoration:line-through}
+.ov .statistiques .legende-s i.cle-ligne{width:12px;height:2px;border-radius:1px}
+/* Courbes : axe à gauche, tracé de 2 px à toute taille, viseur au survol */
+.ov .statistiques .lignes-s{flex:1;min-height:0;display:grid;grid-template-columns:30px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;column-gap:6px}
+.ov .statistiques .lignes-s .axe-s{position:relative;display:block;width:auto;margin:0}
+.ov .statistiques .lignes-s .axe-s i{position:absolute;right:0;transform:translateY(-50%)}
+.ov .statistiques .plan-s{position:relative;min-height:0;border-bottom:1px solid var(--contour)}
+/* Graduations : une ligne fine par valeur ronde, un repère par date montrée */
+.ov .statistiques .grille-y{position:absolute;left:0;right:0;height:1px;background:var(--filet);pointer-events:none}
+.ov .statistiques .grille-x{position:absolute;top:0;bottom:0;width:1px;background:var(--filet);opacity:.6;pointer-events:none}
+.ov .statistiques .plan-s.choix{cursor:pointer}
+.ov .statistiques .plan-s svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.ov .statistiques .plan-s path{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.ov .statistiques .point-s{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;box-shadow:0 0 0 2px var(--surface);pointer-events:none}
+.ov .statistiques .choisi-s{position:absolute;top:0;bottom:0;transform:translateX(-50%);background:var(--selection);pointer-events:none}
+.ov .statistiques .viseur-s{position:absolute;top:0;bottom:0;width:1px;background:var(--contour);pointer-events:none}
+.ov .statistiques .bulle-s{position:absolute;top:4px;z-index:2;display:flex;flex-direction:column;gap:2px;padding:6px 8px;border:1px solid var(--filet);border-radius:8px;transform:translateX(8px);font-size:.75rem;line-height:1rem;white-space:nowrap;color:var(--texte-2);background:var(--surface);box-shadow:0 4px 12px rgb(0 0 0 / .25);pointer-events:none}
+.ov.th-verre .statistiques .bulle-s{background:rgb(var(--sombre-10) / .94)}
+.ov .statistiques .bulle-s.gauche{transform:translateX(calc(-100% - 8px))}
+.ov .statistiques .bulle-s>b{color:var(--texte)}
+.ov .statistiques .bulle-s span{display:flex;align-items:center;gap:6px}
+.ov .statistiques .bulle-s span b{min-width:28px;text-align:right;font-variant-numeric:tabular-nums;color:var(--texte)}
+.ov .statistiques .bulle-s i{width:10px;height:2px;border-radius:1px}
+.ov .statistiques .x-s{grid-column:2;position:relative;height:18px;font-size:.6875rem;line-height:1rem;color:var(--texte-2)}
+.ov .statistiques .x-s span{position:absolute;top:3px;transform:translateX(-50%);white-space:nowrap}
+.ov .statistiques .x-s span.debut{transform:none}
+.ov .statistiques .x-s span.fin{transform:translateX(-100%)}

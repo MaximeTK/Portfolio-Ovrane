@@ -108,7 +108,7 @@ export function SiteHeader() {
       {/* Hors de la bascule des canaux ; sur mobile, une icône à chaque bout */}
       <div className="coin-site pointer-events-none absolute inset-x-2 top-2 flex justify-between gap-1 sm:left-auto sm:right-[9.4px] sm:justify-end">
         <IconeCoin page={compteIllusion ? 'illusion/reglages' : 'reglages'} label="Réglages" icone={ICONE_REGLAGES} />
-        <IconeCoin page={compteIllusion ? 'illusion/profil' : 'connexion'} label={compteIllusion ? 'Profil' : 'Compte'} icone={ICONE_COMPTE} />
+        <IconeCoin page="connexion" label="Compte" icone={ICONE_COMPTE} />
       </div>
     </header>
   );

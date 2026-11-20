@@ -103,9 +103,9 @@
 .ov.trame [data-fen=serveur] .aide-groupe{padding:8px 16px;font-size:.75rem;line-height:1rem;color:var(--texte-2)}
 .ov.trame [data-fen=serveur] .aide-groupe.erreur{color:var(--erreur)}
 .ov.trame [data-fen=serveur] .pied-groupe{height:auto;min-height:60px;padding:8px 12px 8px 16px;border-top-color:var(--filet);font-size:.875rem;line-height:1.25rem;color:var(--texte-2)}
-.ov.trame [data-fen=serveur] .action:disabled,.ov.trame [data-fen=serveur]~[data-fen=panneau] .action:disabled{opacity:1;color:rgb(var(--encre) / .62)}
-.ov.trame [data-fen=serveur]~[data-fen=panneau] .p-onglets{flex-wrap:wrap}
-.ov.trame [data-fen=serveur]~[data-fen=panneau] .p-onglet{flex:none}
+.ov.trame [data-fen=serveur] .action:disabled,.ov.trame [data-fen=serveur]~[data-fen^=panneau] .action:disabled{opacity:1;color:rgb(var(--encre) / .62)}
+.ov.trame [data-fen=serveur]~[data-fen^=panneau] .p-onglets{flex-wrap:wrap}
+.ov.trame [data-fen=serveur]~[data-fen^=panneau] .p-onglet{flex:none}
 .ov.trame [data-fen=serveur] .form-colonnes{gap:4px 24px;padding:8px 16px 16px}
 .ov.trame :is([data-fen=serveur],.serveur-f) .effacer{min-height:44px;font-size:.875rem;font-weight:500;color:var(--primaire);text-decoration-color:currentColor}
 /* Catalogue : colonnes pour 14 px, Nom et Modèle se partagent ce qui reste. */

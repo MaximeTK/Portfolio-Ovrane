@@ -1,9 +1,13 @@
 /* Page Appels : la liste à gauche, le détail de l'appel choisi à droite. */
 
-/* La liste du rappel passe à la ligne plutôt que d'être coupée. */
 .ov [data-fen=appels]{--ligne:46px}
-.ov [data-fen=appels] .outils{height:auto;min-height:36px}
-.ov [data-fen=appels] .note-outils{min-width:0;font-size:var(--t-petit,11.5px);line-height:1.3;color:rgb(var(--encre) / .55)}
+/* Recherche libre : loupe et champ nus, en tête de rangée, sans repli. */
+.ov [data-fen=appels] .recherche{display:inline-flex;align-items:center;gap:8px;flex:0 1 340px;min-width:220px;height:34px;margin-right:18px;color:rgb(var(--encre) / .6);cursor:text}
+.ov [data-fen=appels] .recherche svg{flex:none;width:13px;height:13px}
+.ov [data-fen=appels] .recherche input{flex:1;width:auto;min-width:0;height:28px;padding:0;border:0;background:none;font:inherit;font-size:var(--t-corps,12.5px);color:rgb(var(--encre))}
+.ov [data-fen=appels] .recherche input::placeholder{color:rgb(var(--encre) / .6)}
+.ov [data-fen=appels] .recherche input:focus{outline:none}
+.ov [data-fen=appels] .recherche:focus-within{color:rgb(var(--encre))}
 /* Un appel : titre puis offre ; l'appel choisi s'allume. */
 .ov [data-fen=appels] thead th:nth-child(1){width:calc(98px + (100cqw - 466px) / 4)}
 .ov [data-fen=appels] thead th:nth-child(2){width:calc(188px + (100cqw - 466px) / 4)}
@@ -24,11 +28,17 @@
 .ov [data-fen=appels] .direct-c::before,.ov .ruby-f .voyant-live{content:"";flex:none;width:6px;height:6px;background:var(--accent);box-shadow:0 0 6px var(--accent);animation:ov-pouls 1.4s infinite}
 .ov [data-fen=appels] tr.vide-f td{height:auto;padding:16px 20px;white-space:normal;color:rgb(var(--encre) / .6);cursor:default}
 .ov [data-fen=appels] tr.vide-f:hover td{background:none}
+/* Défilement : espaceurs nus, lignes d'une tranche attendue sans survol. */
+.ov [data-fen=appels] tr.espaceur td{height:auto;padding:0;border:0}
+.ov [data-fen=appels] tr:is(.espaceur,.attente) td{cursor:default}
+.ov [data-fen=appels] tr:is(.espaceur,.attente):hover td{background:none}
 /* L'avis d'un geste, en bas à droite ; un clic le ferme. */
 @media (max-height:780px){.ov [data-fen=appels]{--ligne:42px}}
 
 /* Détail : titre, méta, offre et voix, puis la conversation qui défile. */
 .ov [data-fen=appel]{display:flex;flex-direction:column;padding:14px 20px 12px}
+/* La croix du détail, en haut à droite, en miroir de la prise. */
+.ov [data-fen=appel]>.f-btn{position:absolute;top:8px;right:4px;z-index:3}
 .ov .appel-d{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
 /* Dans sa fenêtre, seule la conversation défile. */
 .ov .p-vue>.f-corps:has(>.appel-d){display:flex;flex-direction:column}
@@ -72,6 +82,8 @@
 .ov .ruby-f .lieu-f:has(:focus-visible){outline:1px solid rgb(var(--encre));outline-offset:2px}
 .ov .ruby-f .champ>label .marque-admin{vertical-align:1px}
 .ov .ruby-f .avis-f{margin:0 0 12px !important;padding-left:10px;border-left:2px solid rgb(var(--encre) / .5);font-size:var(--t-corps,12px);line-height:1.4;color:rgb(var(--encre) / .88)}
+/* Nouvel appel : le rappel de la transcription, puis l'aide du partage. */
+.ov .ruby-f .aide-champ+.aide-champ{margin-top:8px}
 /* Appel en cours : voyant et durée, puis la transcription qui arrive. */
 .ov .ruby-f .live-tete{display:flex;align-items:center;gap:9px;font-size:var(--t-corps,13px);font-weight:600}
 .ov .ruby-f .live-titre{flex:1;min-width:0}
@@ -88,11 +100,15 @@
 
 /* Thèmes plats : liste et détail aux valeurs de la planche, verre intact. */
 .ov.trame [data-fen=appels]{--ligne:56px}
-.ov.trame [data-fen=appels] .outils{flex-wrap:nowrap}
-.ov.trame [data-fen=appels] .note-outils{flex:1 1 0;font-size:.75rem;line-height:1rem;color:var(--texte-2)}
-.ov.trame [data-fen=appels] .outils .espace{flex:none;width:8px}
-.ov.trame [data-fen=appels] .outils .actions{flex:none}
 .ov.trame [data-fen=appels]>.prise+.outils~.confirmer{padding-left:52px}
+/* Recherche en pilule de 44 px, même géométrie dans les trois thèmes. */
+.ov.trame [data-fen=appels] .recherche{min-height:44px;height:auto;margin-right:8px;padding:0 12px;border:1px solid var(--contour);border-radius:22px;color:var(--texte-2)}
+.ov.trame [data-fen=appels] .recherche svg{width:18px;height:18px}
+.ov.trame [data-fen=appels] .recherche input{height:auto;min-height:40px;font-size:.875rem;color:var(--texte)}
+.ov.trame [data-fen=appels] .recherche input::placeholder{color:var(--texte-2);opacity:1}
+.ov.trame [data-fen=appels] .recherche:focus-within{color:var(--texte)}
+.ov.trame [data-fen=appels] .recherche:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.ov.trame [data-fen=appels] .recherche input:focus-visible{outline:none}
 /* Colonnes reprises pour 14 px ; l'appel prend ce qui reste. */
 .ov.trame [data-fen=appels] thead th:nth-child(1){width:104px}
 .ov.trame [data-fen=appels] thead th:nth-child(2){width:auto}
@@ -112,10 +128,10 @@
 .ov.trame [data-fen=appels] .direct-c::before,.ov.trame .ruby-f .voyant-live{width:8px;height:8px;border-radius:50%;background:var(--ok)}
 .ov.th-plein [data-fen=appels] .direct-c::before,.ov.th-plein .ruby-f .voyant-live{box-shadow:none}
 .ov.trame [data-fen=appels] tr.vide-f td{color:var(--texte-2)}
-/* Détail : le titre commence après la prise, à 52 px du bord. */
+/* Détail : le titre entre la prise et la croix, à 52 px de chaque bord. */
 .ov.trame [data-fen=appel]{padding:8px 16px 12px}
 .ov.trame .appel-d{gap:10px}
-.ov.trame [data-fen=appel] .appel-d .titre-appel{width:calc(100% - 36px);margin-left:36px}
+.ov.trame [data-fen=appel] .appel-d .titre-appel{width:calc(100% - 72px);margin-left:36px}
 .ov.trame .appel-d .titre-appel{height:auto;min-height:44px;border-bottom:1px solid var(--contour);font-size:1.125rem;font-weight:500;color:var(--texte)}
 .ov.trame .appel-d .titre-appel:hover{border-bottom-color:var(--texte)}
 .ov.trame .appel-d .titre-appel:focus{border-bottom-color:var(--primaire)}

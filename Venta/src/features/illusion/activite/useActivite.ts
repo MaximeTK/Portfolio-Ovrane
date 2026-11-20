@@ -7,7 +7,7 @@ import { useSondage } from './sondage';
 import { heure, MOTIFS } from '../elements/format';
 
 // Données de l'Activité, lues sur /vues/activite d'Illusion
-export type Sorte = 'envoi' | 'reponse' | 'entretien' | 'relance' | 'offres' | 'afaire';
+export type Sorte = 'trouvees' | 'envoi' | 'echec' | 'afaire' | 'arepondre' | 'entretien' | 'refus' | 'relance';
 
 // Du plus récent au plus ancien, un séparateur après le dernier de chaque jour
 type ElementFil = { id: string; sorte: Sorte; heure: string; phrase: string } | { id: string; jour: string };
@@ -29,7 +29,7 @@ export type DonneesActivite = {
 export type Evenement = { id: string; sorte: Sorte; quand: string; nombre: number; entreprise: string; offre_cle: string; motif: string };
 export type ReponseActivite = { bilan: Record<Sorte, number>; fil: Evenement[]; en_cours: { entreprise: string; phase: string } | null };
 
-const VIDE: DonneesActivite = { bilan: { envoi: 0, reponse: 0, entretien: 0, relance: 0, offres: 0, afaire: 0 }, fil: [], enCours: null };
+const VIDE: DonneesActivite = { bilan: { trouvees: 0, envoi: 0, echec: 0, afaire: 0, arepondre: 0, entretien: 0, refus: 0, relance: 0 }, fil: [], enCours: null };
 
 // Ce que fait la candidature menée, selon sa phase dans Code Candidature
 const PHASES: Record<string, string> = { offre: "l'annonce se lit", acces: "l'accès au formulaire s'ouvre", formulaire: 'le formulaire se remplit' };
@@ -37,12 +37,15 @@ const PHASES: Record<string, string> = { offre: "l'annonce se lit", acces: "l'ac
 export function phrase(e: Evenement): string {
   const qui = e.entreprise || "l'employeur";
   switch (e.sorte) {
+    case 'trouvees': return e.nombre > 1 ? `${e.nombre} nouvelles offres trouvées lors de ce passage.` : '1 nouvelle offre trouvée lors de ce passage.';
     case 'envoi': return `Candidature envoyée chez ${qui}.`;
-    case 'reponse': return `${e.entreprise || "L'employeur"} a répondu.`;
-    case 'entretien': return `Entretien proposé chez ${qui}.`;
-    case 'relance': return `Relance envoyée à ${qui}.`;
-    case 'offres': return e.nombre > 1 ? `${e.nombre} nouvelles offres.` : '1 nouvelle offre.';
+    case 'echec': return `Candidature en échec chez ${qui}.`;
     case 'afaire': return `${e.entreprise || 'Candidature'} : ${MOTIFS[e.motif] ? `${MOTIFS[e.motif]}, ` : ''}à finir à la main.`;
+    case 'arepondre': return `${e.entreprise || "L'employeur"} attend une réponse.`;
+    case 'entretien': return `Entretien confirmé avec ${qui}.`;
+    // « de » s'élide devant une voyelle : « Refus d'Aleysia »
+    case 'refus': return `Refus ${/^[aeiouàâäéèêëîïôöùûü]/i.test(qui) ? "d'" : 'de '}${qui}.`;
+    case 'relance': return `Relance envoyée à ${qui}.`;
   }
 }
 

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { appeler } from '../../api';
 import { ecrireBrouillon, lireBrouillon, repris, useGarder } from '../../stockage';
 import { useSondage } from '../../activite/sondage';
-import { Dock, Fenetre, usePanneau, useVues, type ArbreDepart } from '../../dock/Dock';
+import { Dock, Fenetre, LARGEUR_ACTIVITE, usePanneau, useVues, type ArbreDepart } from '../../dock/Dock';
 import { useAvis, type Avis, type Dire } from '../../elements/Avis';
 import { ECART } from '../../dock/moteur';
 import { Confirmer, MarqueAdmin, Panneau, type Onglet } from '../../dock/Panneau';
@@ -18,6 +18,7 @@ import { Action } from '../../elements/Action';
 import { Case } from '../../elements/Case';
 import { Champ, Interrupteur, ChampSaisie, SectionFiche, LibelleValeur, OptionsModele } from '../../elements/Champ';
 import { ICONES } from '../../elements/icones';
+import { ChampRecherche } from '../../elements/ChampRecherche';
 import { ouvrable } from '../../elements/Case';
 import { lienSur, message, parVirgules, quand } from '../../elements/format';
 import { PageDock } from '../../activite/PageDock';
@@ -27,8 +28,8 @@ const BARRES = <span className="barres vivant" aria-hidden="true"><i /><i /><i /
 // Fiches et panneau partagent leur rangée : l'Activité garde sa largeur
 export const arbreFiches = (panneau: (largeurEcran: number) => number | null): ArbreDepart => (zone, style) => {
   const lp = panneau(window.innerWidth) ?? (parseFloat(style.getPropertyValue('--panneau')) || 440);
-  const reste = zone.w - 228 - ECART;
-  return { dir: 'row', enfants: [{ id: 'activite' }, { dir: 'row', enfants: [{ id: 'fiches' }, { id: 'panneau' }], parts: [Math.max(reste - lp - ECART, 470), lp] }], parts: [228, reste] };
+  const reste = zone.w - LARGEUR_ACTIVITE - ECART;
+  return { dir: 'row', enfants: [{ id: 'activite' }, { dir: 'row', enfants: [{ id: 'fiches' }, { id: 'panneau' }], parts: [Math.max(reste - lp - ECART, 470), lp] }], parts: [LARGEUR_ACTIVITE, reste] };
 };
 
 // Briques qui tournent au nom du compte, relues toutes les 5 s
@@ -104,7 +105,7 @@ export function TableauFiches({ section, titre, actions, confirmation, annuler, 
       setPage(1);
     }, 250);
     return () => clearTimeout(minuteur);
-  }, [saisie, cherche]);
+  }, [saisie, cherche, setPage]);
 
   // « auto » : lignes selon la hauteur de la fenêtre, dix au moins
   useLignesAuto(defile, setAuto, donnees, 10);
@@ -121,7 +122,7 @@ export function TableauFiches({ section, titre, actions, confirmation, annuler, 
     } catch (e) {
       if (n === rang.current) setErreur(message(e));
     }
-  }, [adresse, page]);
+  }, [adresse, page, setPage]);
   useSondage(lire, 8000, true, `${adresse}|${version}|${versionFiche}`);
 
   // Échap referme la confirmation d'abord, puis le panneau
@@ -131,6 +132,8 @@ export function TableauFiches({ section, titre, actions, confirmation, annuler, 
 
   const lignes = donnees?.lignes ?? [];
   const comptes = donnees?.comptes ?? {};
+  // Suggestions de la recherche : noms, SIREN, lieux et sites des fiches lues
+  const suggestions = lignes.flatMap((l) => [l.nom, l.siren, l.localisation ?? '', l.site ?? '']);
   const { toutes, cocher } = useCoches(selection, choisir, lignes.map((l) => l.siren));
   const choixEtat: Choix[] = [{ valeur: '', libelle: 'Total', compte: donnees?.total ?? 0 }, ...ETATS.map((e) => ({ valeur: e.code, libelle: e.libelle, compte: comptes[e.code] ?? 0 }))];
   const etatChoisi = choixEtat.find((c) => c.valeur === etat) ?? choixEtat[0];
@@ -151,7 +154,7 @@ export function TableauFiches({ section, titre, actions, confirmation, annuler, 
           }} />
         <label className="cherche">
           <span className="ico-cherche">{ICONES.loupe}</span>
-          <input type="search" placeholder="Nom, SIREN, ville, site…" aria-label="Chercher une fiche" value={saisie} onChange={(e) => setSaisie(e.target.value)} />
+          <ChampRecherche section={garde} suggestions={suggestions} valeur={saisie} changer={setSaisie} placeholder="Nom, SIREN, ville, site…" aria-label="Chercher une fiche" />
         </label>
         <span className="espace" />
         <div className="actions" role="group" aria-label="Actions">{actions}</div>
@@ -217,7 +220,7 @@ const OUVERTS_PAR_UN_GESTE = new Set(['fiche-entreprise', 'deja-audit', 'fiche-o
 
 // Après un geste, un onglet d'action ne reste que s'il est ouvert
 export function PanneauFiches({ avant = [], apres = [] }: { avant?: Onglet[]; apres?: Onglet[] }) {
-  const { onglet, ouvrir } = usePanneau();
+  const { ouvrir, estOuvert } = usePanneau();
   const objets = useVues().vues[0].objets;
   const deja = useFicheEntreprise((s) => s.deja);
   const elements = {
@@ -227,7 +230,7 @@ export function PanneauFiches({ avant = [], apres = [] }: { avant?: Onglet[]; ap
   // « Voir l'audit » rouvre la fiche sans objet : celle de l'audit passe après
   const onglets = [...avant, ...(deja ? [ongletDejaAudite()] : []), ...apres];
   const parGeste = Object.keys(elements).some((cle) => objets[cle] !== undefined) || onglets.some((o) => OUVERTS_PAR_UN_GESTE.has(o.cle));
-  return <Panneau elements={elements} onglets={onglets.filter((o) => !parGeste || OUVERTS_PAR_UN_GESTE.has(o.cle) || o.cle === onglet)} />;
+  return <Panneau elements={elements} onglets={onglets.filter((o) => !parGeste || OUVERTS_PAR_UN_GESTE.has(o.cle) || estOuvert(o.cle))} />;
 }
 
 // État commun d'une page de fiches : avis, sélection, confirmation, relecture

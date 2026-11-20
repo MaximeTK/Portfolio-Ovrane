@@ -2,8 +2,7 @@ import type { ComponentType } from 'react';
 import { SLUG_LAPIS, type ProprietesPage } from './liste';
 import Accueil from './accueil';
 import Offres from './offres';
-import MaVeille from './ma-veille';
-import Candidatures from './candidatures';
+import Recherche from './recherche';
 import Documents from './documents';
 import Mails from './mails';
 import Adresses from './adresses';
@@ -17,8 +16,7 @@ import Reglages from './reglages';
 export const REGISTRE: Record<string, ComponentType<ProprietesPage>> = {
   accueil: Accueil,
   offres: Offres,
-  'ma-veille': MaVeille,
-  candidatures: Candidatures,
+  recherche: Recherche,
   documents: Documents,
   mails: Mails,
   adresses: Adresses,

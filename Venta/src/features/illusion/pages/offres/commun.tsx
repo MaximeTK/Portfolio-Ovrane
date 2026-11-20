@@ -6,7 +6,6 @@ import { repris, useGarder } from '../../stockage';
 import { useSondage } from '../../activite/sondage';
 import { Confirmer } from '../../dock/Panneau';
 
-import { MenuFiltre as Filtre } from '../../elements/Menu';
 import { Action } from '../../elements/Action';
 import type { Dire } from '../../elements/Avis';
 import { Champ, Interrupteur, ChampSaisie } from '../../elements/Champ';
@@ -24,7 +23,7 @@ type EtatVeille = {
 };
 export type Plateforme = { nom: string; actif: boolean };
 type ProfilVeille = { nom: string; langue: string; actif: boolean; plateformes: Plateforme[]; depuis_jours: number; par_source: number; max_fiches: number; titre_exact: boolean };
-export type ProfilRecherche = { nom: string; actif: boolean; langue: string; mots_cles: string[]; mots_bannis: string[]; departements: string[]; profils_candidature: string[] };
+export type ProfilRecherche = { nom: string; actif: boolean; langue: string; mots_cles: string[]; mots_bannis: string[]; pays: string; lieux: string[]; profils_candidature: string[] };
 export type Jobboard = { url: string; nom: string; actif: boolean; veille: boolean; siren: string; utilisateurs?: string[]; illusion?: boolean };
 export type Parametres = {
   departements: string[]; profils_recherche: ProfilRecherche[]; profils_veille: ProfilVeille[]; jobboards: Jobboard[];
@@ -99,15 +98,6 @@ export function useGestesStock(etat: EtatVeille | null, relire: () => void, dire
     ? 'Arrête le tri en cours : le paquet commencé se termine.'
     : "Rejuge par le modèle les intitulés de tout le stock (hors offres déjà traitées et ajoutées à la main), paquet par paquet jusqu'au bout : les hors métier passent en « Tri par IA ». Puis chaque offre gardée, envoyées comprises, est rangée dans les métiers de son profil de recherche.";
   return { etiquettes, libelleTri: etat?.tri_en_cours ? 'Arrêter les étiquettes' : 'Rejouer les étiquettes', titreTri, ouvrirVider: () => setConfirmer(true), confirmer, fermerVider: () => setConfirmer(false), barre };
-}
-
-// « auto » tient la hauteur, puis 25 ou 50
-export type Taille = 'auto' | 25 | 50;
-
-// Menu d'un filtre : choix courant allumé ; clic ailleurs ou Échap le ferme
-export type Choix = { cle: string; libelle: string; n?: number };
-export function MenuFiltre(p: { lib: string; valeur: string; actif: boolean; choix: Choix[]; courant: string; choisir: (cle: string) => void }) {
-  return <Filtre {...p} classeHote="menu-filtre" />;
 }
 
 // Réglages gardés d'une visite à l'autre, relus à l'arrivée

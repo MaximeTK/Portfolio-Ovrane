@@ -254,9 +254,9 @@ body {
     radial-gradient(22.9% 195.9% at calc(100% - 1px) 100%, var(--palier-doux));
 }
 
-/* Liseré d'un pixel : clarté doublée ; seul le bord reste sous le masque */
+/* Liseré d'un pixel et demi : clarté doublée ; seul le bord reste sous le masque */
 .verre-flottant::after {
-  padding: 1px;
+  padding: 1.5px;
   backdrop-filter: brightness(2);
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }

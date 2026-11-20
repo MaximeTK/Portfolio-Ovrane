@@ -9,8 +9,10 @@ import { AuPied, Confirmer, Panneau, type Elements, type Onglet } from '../../do
 import type { ProprietesPage } from '../liste';
 import { useEchap, useGeste } from '../commun';
 import { Action } from '../../elements/Action';
+import { useOuvreur } from '../../elements/Groupes';
 import { Champ, Interrupteur, SectionFiche } from '../../elements/Champ';
 import { ICONES } from '../../elements/icones';
+import { ChampRecherche } from '../../elements/ChampRecherche';
 import { useAvis, type Dire } from '../../elements/Avis';
 import { jourMois, message, parVirgules, quand } from '../../elements/format';
 import { PageDock } from '../../activite/PageDock';
@@ -94,7 +96,8 @@ export default function PageRelations(_: ProprietesPage) {
 type ProprietesNuage = { donnees: Donnees | null; avis: React.ReactNode; dire: Dire; relire: () => Promise<void> };
 
 function Nuage({ donnees, avis, dire, relire }: ProprietesNuage) {
-  const { onglet, objet, ouvrir, fermer } = usePanneau();
+  const { onglet, objet, ouvrir, estOuvert, fermer } = usePanneau();
+  const ouvreur = useOuvreur();
   // La recherche, le zoom et le déplacement restent d'une visite à l'autre
   const [recherche, setRecherche] = useState(() => repris('relations:recherche', ''));
   const [vue, setVue] = useState(() => repris<Vue | null>('relations:vue', null));
@@ -111,6 +114,8 @@ function Nuage({ donnees, avis, dire, relire }: ProprietesNuage) {
   const { positions, groupes } = useMemo(() => disposer(personnes), [personnes]);
   const cherche = recherche.trim().toLowerCase();
   const trouvees = cherche ? personnes.filter((p) => [p.nom, p.entreprise, p.poste, ...(p.etiquettes ?? [])].join(' ').toLowerCase().includes(cherche)) : [];
+  // Suggestions de la recherche : noms, entreprises, postes et étiquettes du réseau
+  const suggestions = personnes.flatMap((p) => [p.nom, p.entreprise ?? '', p.poste ?? '', ...(p.etiquettes ?? [])]);
   const allumee = onglet === 'fiche' && objet !== null ? Number(objet) : null;
 
   // Échap ferme le panneau, sauf celui qu'une confirmation garde pour elle
@@ -247,7 +252,7 @@ function Nuage({ donnees, avis, dire, relire }: ProprietesNuage) {
     <Fenetre id="nuage" as="main" className="tableau nuage-relations" aria-label="Relations" titrePrise="Glisser pour détacher le nuage des relations">
       <div className="outils">
         <label className="recherche">{ICONES.loupe}
-          <input type="search" placeholder="Nom, entreprise, étiquette…" aria-label="Rechercher une relation" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
+          <ChampRecherche section="relations" suggestions={suggestions} valeur={recherche} changer={setRecherche} placeholder="Nom, entreprise, étiquette…" aria-label="Rechercher une relation" />
         </label>
         <span className="espace" />
         <div className="actions" role="group" aria-label="Actions">
@@ -268,7 +273,7 @@ function Nuage({ donnees, avis, dire, relire }: ProprietesNuage) {
           }} />
           <Action icone={ICONES.contacts} txt title="Les personnes que LAPIS a trouvées chez les employeurs visés" disabled={occupe} onClick={() => void importer(() => appeler('/relations/importer/lapis', { methode: 'POST' }), 'LAPIS')}>Importer depuis LAPIS
           </Action>
-          <Action plein iconeApres={ICONES.plus_pages} aria-haspopup="dialog" aria-expanded={onglet === 'neuve'} onClick={() => ouvrir('neuve')}>
+          <Action plein iconeApres={ICONES.plus_pages} aria-haspopup="dialog" aria-expanded={estOuvert('neuve')} {...ouvreur('neuve')}>
             Nouvelle personne
           </Action>
         </div>
@@ -344,7 +349,7 @@ type ProprietesPanneau = { donnees: Donnees | null; dire: Dire; relire: () => Pr
 
 // Panneau : une fiche par personne ouverte, ou une fiche vierge à créer
 function PanneauRelations({ donnees, dire, relire }: ProprietesPanneau) {
-  const { onglet, ouvrir, fermer } = usePanneau();
+  const { ouvrir, estOuvert, fermer } = usePanneau();
   const { occupe, geste } = useGeste((t) => dire(t, true));
   const creer = (champs: Record<string, unknown>) => geste(async () => {
     const lu = await appeler<Fiche>('/relations', { methode: 'POST', corps: champs });
@@ -364,7 +369,7 @@ function PanneauRelations({ donnees, dire, relire }: ProprietesPanneau) {
       };
     },
   };
-  const onglets: Onglet[] = onglet === 'neuve' ? [{
+  const onglets: Onglet[] = estOuvert('neuve') ? [{
     cle: 'neuve', titre: 'Nouvelle personne',
     corps: <Formulaire id="relation-neuve" fiche={null} envoyer={(c) => void creer(c)} />,
     pied: (
@@ -434,7 +439,7 @@ function FicheRelation({ numero, donnees, dire, relire }: ProprietesFicheRelatio
   };
 
   if (erreur) return <p className="texte-f" role="alert">{erreur}</p>;
-  if (!fiche) return <p className="texte-f">Lecture de la fiche…</p>;
+  if (!fiche) return <p className="texte-f" aria-busy>Lecture de la fiche…</p>;
   return (
     <>
       {confirmer && (

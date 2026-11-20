@@ -22,6 +22,8 @@ export type Onglet = {
   corps: React.ReactNode;
   // `true` : un pied vide que le corps remplit par <AuPied>
   pied?: React.ReactNode;
+  // Fenêtre de l'onglet : seuls ceux du même groupe partagent sa barre
+  groupe?: string;
 };
 
 
@@ -67,7 +69,8 @@ export function Panneau({ onglets = [], elements, label = 'Panneau de la page', 
   const { onglet, ouvrir, fermer: fermerPanneau } = usePanneau();
   const { vues, focaliser, fermerVue, ailleurs } = useVues();
   const objets = (vue ?? vues[0]).objets;
-  const seul = vue ? element(elements, vue.cle, objets) : null;
+  // Une fenêtre en plus montre un élément, ou un onglet ouvert par son bouton
+  const seul = vue ? element(elements, vue.cle, objets) ?? onglets.find((o) => o.cle === vue.cle && !elements?.[o.cle]) ?? null : null;
   const liste = vue ? (seul ? [seul] : []) : [
     ...Object.keys(elements ?? {}).map((cle) => element(elements, cle, objets)).filter((o): o is Onglet => !!o),
     ...onglets.filter((o) => !elements?.[o.cle]),
@@ -79,6 +82,9 @@ export function Panneau({ onglets = [], elements, label = 'Panneau de la page', 
   const [derniere, setDerniere] = useState(onglet);
   if (!vue && ouvert && derniere !== onglet) setDerniere(onglet);
   const montree = vue ? seul?.cle : ouvert ? onglet : derniere;
+  const groupe = liste.find((o) => o.cle === montree)?.groupe;
+  // Un onglet déjà montré par une fenêtre en plus n'a pas d'onglet en double ici
+  const ailleursMontre = (cle: string) => vues.slice(1).some((v) => v.cle === cle && !v.ferme);
   // Un autre élément ouvert dans une fenêtre du clic droit s'y écrit
   const contenu = useRef<HTMLElement>(null);
   const serie = useRef(vue?.serie);
@@ -98,11 +104,11 @@ export function Panneau({ onglets = [], elements, label = 'Panneau de la page', 
           <Focus id={id} />
           {vue ? (
             <div className="p-onglets">
-              <span className="p-onglet actif">{seul?.titre}</span>
+              <span className="p-onglet actif">{seul?.titre}{seul?.admin && <MarqueAdmin />}</span>
             </div>
           ) : (
             <div className="p-onglets" role="tablist" aria-label="Sous-fenêtres">
-              {liste.map((o) => (
+              {liste.filter((o) => o.groupe === groupe && (o.cle === montree || !ailleursMontre(o.cle))).map((o) => (
                 <button
                   key={o.cle}
                   type="button"
@@ -138,7 +144,7 @@ export function Panneau({ onglets = [], elements, label = 'Panneau de la page', 
           </section>
         ))}
       </Fenetre>
-      {!vue && vues.slice(1).map((v) => <Panneau key={v.id} vue={v} elements={elements} />)}
+      {!vue && vues.slice(1).map((v) => <Panneau key={v.id} vue={v} elements={elements} onglets={onglets} />)}
     </>
   );
 }

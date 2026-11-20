@@ -5,8 +5,6 @@
 .ov :is(.docs-galerie,.docs-f,.docs-constructeur) .avis-doc.erreur{border-left-color:rgb(var(--rouge-3));color:rgb(var(--rouge-2))}
 
 /* Menus des filtres posés sous leur filtre, à gauche, dans le verre */
-.ov :is(.docs-galerie,.docs-f,.docs-constructeur) .filtre-doc .menu{left:0;right:auto;max-height:min(360px,calc(100vh - 260px))}
-.ov :is(.docs-galerie,.docs-f,.docs-constructeur) .menu-date{display:flex;flex-direction:column;gap:6px;padding:8px 16px 10px;font-size:var(--t-petit,9.5px);font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgb(var(--encre) / .62)}
 
 /* Couleurs : quatre pastilles au plus, croix au survol */
 .ov :is(.docs-galerie,.docs-f,.docs-constructeur) :is(.couleurs,.pastilles){display:flex;align-items:center;gap:8px;min-height:32px}
@@ -59,7 +57,6 @@
 /* Thèmes plats : l'avis inversé, couleurs et fichiers en surfaces pleines. */
 .ov.trame :is(.docs-galerie,.docs-f,.docs-constructeur) .avis-doc{bottom:68px;padding:10px 16px;border-left:0;border-radius:8px;background:var(--texte);box-shadow:var(--ombre-3);font-size:.875rem;line-height:1.25rem;color:var(--surface)}
 .ov.trame :is(.docs-galerie,.docs-f,.docs-constructeur) .avis-doc.erreur{background:var(--erreur-douce);color:var(--sur-erreur-douce)}
-.ov.trame :is(.docs-galerie,.docs-f,.docs-constructeur) .menu-date{font-size:.75rem;font-weight:400;line-height:1rem;color:var(--texte-2)}
 .ov.trame :is(.docs-galerie,.docs-f,.docs-constructeur) .pastille-c .pastille{border-color:var(--contour);border-radius:6px;overflow:hidden}
 .ov.trame :is(.docs-galerie,.docs-f,.docs-constructeur) .retirer-c{width:18px;height:18px;border-color:var(--contour);border-radius:50%;background:var(--surface);font-size:.75rem;color:var(--texte)}
 .ov.trame :is(.docs-galerie,.docs-f,.docs-constructeur) .ajout-c{min-height:44px;padding:0 8px;border-radius:8px;font-size:.875rem;font-weight:500;color:var(--primaire)}

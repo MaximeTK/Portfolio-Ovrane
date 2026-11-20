@@ -110,7 +110,7 @@ export default function PageReglages({ compte, recherche }: ProprietesPage) {
 }
 
 function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
-  const { onglet, ouvrir, fermer } = usePanneau();
+  const { onglet, ouvrir, estOuvert, fermer } = usePanneau();
   // Réglages, groupe, filtre, tests et pièces gardés d'une visite à l'autre.
   const depart = repris<Parametres | null>('reglages:lus', null);
   const { dire, vue } = useAvis('avis', true);
@@ -325,10 +325,10 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
   const garde = FILTRES.find((f) => f.cle === filtre)!;
   const ligneTestee = lignes.find((l) => l.site === teste);
   const apparence = useApparenceReglages({ actif: groupe === 'apparence', dire });
-  const ajout = useOngletAjout({ actif: onglet === 'ajout', lignes, ajouter: (l) => setLignes((ls) => [...ls, l]), fermer, dire });
+  const ajout = useOngletAjout({ actif: estOuvert('ajout'), lignes, ajouter: (l) => setLignes((ls) => [...ls, l]), fermer, dire });
   // Seul l'onglet ouvert se montre ; deux ouvreurs ne tiennent pas dans 400 px.
   const onglets: Onglet[] = [...(teste ? [ongletTester({ site: teste, essai: essais[teste], ligne: ligneTestee, occupe: testEnCours !== '', tester, fermer })] : []), ajout]
-    .filter((o) => o.cle === onglet);
+    .filter((o) => estOuvert(o.cle));
 
   return (
     <>

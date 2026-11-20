@@ -1,7 +1,7 @@
 'use client';
 
 import './groupes.css';
-import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from 'react';
+import type { ComponentProps, ComponentPropsWithoutRef, MouseEvent, ReactNode } from 'react';
 import { usePanneau } from '../dock/Dock';
 import { Action } from './Action';
 import { ICONES } from './icones';
@@ -27,10 +27,28 @@ export function RubriqueOnglet({ cle, ...bouton }: ComponentPropsWithoutRef<'but
   return <Rubrique allume={onglet === cle} aria-expanded={onglet === cle} onClick={() => (onglet === cle ? fermer() : ouvrir(cle))} {...bouton} />;
 }
 
-// Action de rangée qui ouvre un onglet du panneau, allumée tant qu'il l'est
+// Comme une fiche : gauche, la fenêtre choisie ; droit, une nouvelle fenêtre
+// `avant` prépare l'onglet, quel que soit le clic
+export function useOuvreur() {
+  const { ouvrir, ouvrirFenetre } = usePanneau();
+  return (cle: string, avant?: () => void) => ({
+    onClick: () => {
+      avant?.();
+      ouvrir(cle);
+    },
+    onContextMenu: (e: MouseEvent) => {
+      e.preventDefault();
+      avant?.();
+      ouvrirFenetre(cle);
+    },
+  });
+}
+
+// Bouton qui ouvre un onglet, allumé tant qu'une fenêtre le montre
 export function ActionOnglet({ cle, ...action }: ComponentProps<typeof Action> & { cle: string }) {
-  const { onglet, ouvrir } = usePanneau();
-  return <Action allume={onglet === cle} txt aria-haspopup="dialog" aria-expanded={onglet === cle} onClick={() => ouvrir(cle)} {...action} />;
+  const { estOuvert } = usePanneau();
+  const ouvreur = useOuvreur();
+  return <Action allume={estOuvert(cle)} txt aria-haspopup="dialog" aria-expanded={estOuvert(cle)} {...ouvreur(cle)} {...action} />;
 }
 
 // Le pied d'un groupe : ce qui attend, sinon `repos`, et son bouton

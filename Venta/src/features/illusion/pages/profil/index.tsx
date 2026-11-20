@@ -15,7 +15,7 @@ import { useEchap, useGeste } from '../commun';
 import { Action } from '../../elements/Action';
 import { ICONES } from '../../elements/icones';
 import { useAvis, type Dire } from '../../elements/Avis';
-import { message, nomFichier } from '../../elements/format';
+import { message, nomProfil, sansJson } from '../../elements/format';
 import { CHAMP_VIERGE, ChampsDuProfil, champVersEnvoi, useFormChamp } from './FormChampProfil';
 import { PageDock } from '../../activite/PageDock';
 
@@ -51,7 +51,9 @@ function Profils({ admin, depart, fiche, champ, libelle }: { admin: boolean; dep
   const [choisi, setChoisi] = useState(() => repris('profil:choisi', ''));
   const [origine, setOrigine] = useState(() => repris<Profil>('profil:origine', {}));
   const [etat, setEtat] = useState(() => repris<EtatProfil>('profil:etat', SANS_ETAT));
-  useGarder('profil', { profils, incomplets, schema, choisi, origine, etat });
+  // Profils déjà lus : en changer ne relit rien, un geste les relit
+  const [lus] = useState(() => repris<Record<string, { origine: Profil; etat: EtatProfil }>>('profil:lus', {}));
+  useGarder('profil', { profils, incomplets, schema, choisi, origine, etat, lus });
   const { dire, vue } = useAvis('avis', true);
   const [confirmation, setConfirmation] = useState<'supprimer' | 'dupliquer' | null>(null);
   const [nomCopie, setNomCopie] = useState('');
@@ -72,27 +74,40 @@ function Profils({ admin, depart, fiche, champ, libelle }: { admin: boolean; dep
     return liste;
   }, []);
 
-  const ouvrirProfil = useCallback(async (nom: string) => {
+  const ouvrirProfil = useCallback(async (nom: string, relire = false) => {
+    const garde = lus[nom];
+    if (garde && !relire) {
+      setOrigine(garde.origine);
+      setEtat(garde.etat);
+      setChoisi(nom);
+      return;
+    }
     try {
-      const lu = await appeler<{ contenu: string }>(`/profils-candidature/${encodeURIComponent(nom)}`);
-      const etatLu = await appeler<EtatProfil>(`/profils-candidature/${encodeURIComponent(nom)}/etat`).catch(() => SANS_ETAT);
-      setOrigine(JSON.parse(lu.contenu));
+      const [lu, etatLu] = await Promise.all([
+        appeler<{ contenu: string }>(`/profils-candidature/${encodeURIComponent(nom)}`),
+        appeler<EtatProfil>(`/profils-candidature/${encodeURIComponent(nom)}/etat`).catch(() => SANS_ETAT),
+      ]);
+      const origineLue: Profil = JSON.parse(lu.contenu);
+      lus[nom] = { origine: origineLue, etat: etatLu };
+      setOrigine(origineLue);
       setEtat(etatLu);
       setChoisi(nom);
     } catch (e) {
       dire(message(e), true);
     }
-  }, [dire]);
+  }, [dire, lus]);
 
   // Le profil demandé par l'adresse, sinon l'ouvert gardé, sinon le premier
   useEffect(() => {
     let vivant = true;
     relireListe().then((liste) => {
       if (!vivant) return;
-      const voulu = fiche ? nomFichier(fiche) : '';
+      // Un lien d'avant porte encore « .json » : le nom nu désigne le profil
+      const voulu = fiche ? nomProfil(fiche) : '';
       if (voulu && !liste.some((p) => p.nom === voulu)) dire(`${voulu} : introuvable.`, true);
-      const nom = [voulu, repris('profil:choisi', '')].find((n) => n && liste.some((p) => p.nom === n)) ?? liste[0]?.nom;
-      if (nom) void ouvrirProfil(nom);
+      const nom = [voulu, nomProfil(repris('profil:choisi', ''))].find((n) => n && liste.some((p) => p.nom === n)) ?? liste[0]?.nom;
+      // Chaque visite relit le profil ouvert ; changer de profil, non
+      if (nom) void ouvrirProfil(nom, true);
     }).catch((e) => vivant && dire(message(e), true));
     return () => {
       vivant = false;
@@ -111,9 +126,9 @@ function Profils({ admin, depart, fiche, champ, libelle }: { admin: boolean; dep
       const r = await appeler<{ workflows: number }>(`/profils-candidature/${encodeURIComponent(choisi)}`,
         { methode: 'PUT', corps: { contenu: JSON.stringify(editeur.lire(), null, 2) } });
       // Les réponses que le changement remet en cause seront refaites
-      dire(r.workflows ? `${choisi} enregistré — ${r.workflows} réponse(s) du workflow des sites marquée(s) à refaire ou rétablie(s).` : `${choisi} enregistré.`);
+      dire(r.workflows ? `${titreProfil(choisi)} enregistré — ${r.workflows} réponse(s) du workflow des sites marquée(s) à refaire ou rétablie(s).` : `${titreProfil(choisi)} enregistré.`);
       await relireListe();
-      await ouvrirProfil(choisi);
+      await ouvrirProfil(choisi, true);
     } catch (e) {
       dire(`Enregistrement refusé : ${message(e)}`, true);
     }
@@ -121,7 +136,8 @@ function Profils({ admin, depart, fiche, champ, libelle }: { admin: boolean; dep
 
   const supprimer = () => geste(async () => {
     await appeler(`/profils-candidature/${encodeURIComponent(choisi)}`, { methode: 'DELETE' });
-    dire(`${choisi} supprimé.`);
+    delete lus[choisi];
+    dire(`${titreProfil(choisi)} supprimé.`);
     setConfirmation(null);
     const liste = await relireListe();
     if (liste[0]) await ouvrirProfil(liste[0].nom);
@@ -137,11 +153,11 @@ function Profils({ admin, depart, fiche, champ, libelle }: { admin: boolean; dep
     return geste(async () => {
       const copie = await appeler<ProfilDispo & { workflows: number }>(`/profils-candidature/${encodeURIComponent(choisi)}/dupliquer`,
         { methode: 'POST', corps: { nom: nomCopie.trim() } });
-      dire(`${copie.nom} créé depuis ${choisi}${copie.workflows ? ` — ${copie.workflows} réponse(s) du workflow des sites reprise(s)` : ''}.`);
+      dire(`${titreProfil(copie.nom)} créé depuis ${titreProfil(choisi)}${copie.workflows ? ` — ${copie.workflows} réponse(s) du workflow des sites reprise(s)` : ''}.`);
       setNomCopie('');
       setConfirmation(null);
       await relireListe();
-      await ouvrirProfil(copie.nom);
+      await ouvrirProfil(copie.nom, true);
     });
   };
 
@@ -153,9 +169,9 @@ function Profils({ admin, depart, fiche, champ, libelle }: { admin: boolean; dep
     }
     try {
       await appeler(`/profils-candidature/${encodeURIComponent(choisi)}/donnee`, { methode: 'POST', corps: { cle, valeur } });
-      dire(`${libelleDonnee(cle, schema)} rangé dans ${choisi}.`);
+      dire(`${libelleDonnee(cle, schema)} rangé dans ${titreProfil(choisi)}.`);
       await relireListe();
-      await ouvrirProfil(choisi);
+      await ouvrirProfil(choisi, true);
       return true;
     } catch (e) {
       dire(message(e), true);
@@ -165,11 +181,11 @@ function Profils({ admin, depart, fiche, champ, libelle }: { admin: boolean; dep
 
   const nouveau = useNouveau({ schema, dire, apres: async (nom) => {
     await relireListe();
-    await ouvrirProfil(nom);
+    await ouvrirProfil(nom, true);
   } });
   const nouveauChamp = useNouveauChamp({ admin, champ, libelle, schema, dire, apres: async () => {
     await relireListe();
-    if (choisi) await ouvrirProfil(choisi);
+    if (choisi) await ouvrirProfil(choisi, true);
   } });
 
   const onglets: Onglet[] = [
@@ -227,13 +243,13 @@ function Profils({ admin, depart, fiche, champ, libelle }: { admin: boolean; dep
         <div className="corps-p">
           <div className="profils" aria-label="Profils de candidature">
             {profils?.map((p) => (
-              <button key={p.nom} type="button" className={`choix profil${p.nom === choisi ? ' actif' : ''}`} title={p.nom}
+              <button key={p.nom} type="button" className={`choix profil${p.nom === choisi ? ' actif' : ''}`} title={sansJson(p.nom)}
                 aria-current={p.nom === choisi} onClick={() => {
                   setConfirmation(null);
                   void ouvrirProfil(p.nom);
                 }}>
                 <span className="l1"><span className="nom-p">{titreProfil(p.nom)}</span>{incomplets[p.nom] && <span className="eo ech">non exploitable</span>}</span>
-                <span className="chemin">{p.nom}</span>
+                <span className="chemin">{sansJson(p.nom)}</span>
               </button>
             ))}
             <button type="button" className={`profil neuf${onglet === 'nouveau' ? ' allume' : ''}`} title="Créer un profil de candidature" onClick={() => ouvrir('nouveau')}>

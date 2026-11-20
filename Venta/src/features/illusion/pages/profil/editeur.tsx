@@ -11,6 +11,7 @@ import { Action } from '../../elements/Action';
 import { Champ as ChampFormulaire, ChampSaisie, LibelleValeur } from '../../elements/Champ';
 import { Poignee, deplacer, moitieAvant } from '../../elements/glisser';
 import { ICONES } from '../../elements/icones';
+import { sansJson } from '../../elements/format';
 
 export type Profil = Record<string, unknown>;
 export type EtatProfil = { manquants: { cle: string; libelle: string }[]; a_completer: { cle: string; valeur: unknown; sorte: string; sites: string[] }[] };
@@ -560,12 +561,12 @@ export function EditeurProfil({ e, nom, nomNeuf, setNomNeuf, etat, completer, ou
 
   const [premiere, ...suite] = saisie.ordre;
   return (
-    <section ref={racine} className="editeur ed-profil" aria-label={nom ? `Profil · ${nom}` : 'Nouveau profil de candidature'}>
+    <section ref={racine} className="editeur ed-profil" aria-label={nom ? `Profil · ${sansJson(nom)}` : 'Nouveau profil de candidature'}>
       <div className="f-corps">
         {nom ? (
-          <ul className="liste-f nom-profil"><LibelleValeur as="li" libelle="Nom du profil"><span className="d mono">{nom}</span></LibelleValeur></ul>
+          <ul className="liste-f nom-profil"><LibelleValeur as="li" libelle="Nom du profil"><span className="d mono">{sansJson(nom)}</span></LibelleValeur></ul>
         ) : (
-          <ChampSaisie id={`${base}-nom`} libelle="Nom du profil" aide="Un identifiant sera ajouté : « Dev » donne « Dev-1561.json »." classeChamp="nom-profil" type="text" placeholder="Dev" value={nomNeuf ?? ''} onChange={(ev) => setNomNeuf?.(ev.target.value)} />
+          <ChampSaisie id={`${base}-nom`} libelle="Nom du profil" aide="Un identifiant sera ajouté : « Dev » donne « Dev-1561 »." classeChamp="nom-profil" type="text" placeholder="Dev" value={nomNeuf ?? ''} onChange={(ev) => setNomNeuf?.(ev.target.value)} />
         )}
         {colonnes ? (
           <div className="colonnes-p">

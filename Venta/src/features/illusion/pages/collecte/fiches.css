@@ -146,7 +146,7 @@
 /* Menus, lots et gestes éteints : lisibles sans changer de place. */
 .ov.trame [data-fen=fiches] .menu-option .compte{color:var(--texte-2)}
 .ov.trame [data-fen=fiches] .etat-a{font-size:.75rem;color:var(--primaire)}
-.ov.trame [data-fen=fiches] .action:disabled,.ov.trame [data-fen=fiches]~[data-fen=panneau] .action:disabled{opacity:1;color:rgb(var(--encre) / .62)}
+.ov.trame [data-fen=fiches] .action:disabled,.ov.trame [data-fen=fiches]~[data-fen^=panneau] .action:disabled{opacity:1;color:rgb(var(--encre) / .62)}
 .ov.trame [data-fen=fiches] .pl:disabled{opacity:1;color:rgb(var(--encre) / .62)}
 .ov.trame [data-fen=fiches] .note-bas{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
 .ov.trame [data-fen=fiches] .note-bas b{color:var(--texte)}
@@ -154,8 +154,8 @@
 .ov.trame [data-fen=fiches] .note-bas.erreur{color:var(--erreur)}
 
 /* Panneau des trois pages : catalogue à contour, propositions pleines. */
-.ov.trame [data-fen=fiches]~[data-fen=panneau] .p-onglets{flex-wrap:wrap}
-.ov.trame [data-fen=fiches]~[data-fen=panneau] .p-onglet{flex:none}
+.ov.trame [data-fen=fiches]~[data-fen^=panneau] .p-onglets{flex-wrap:wrap}
+.ov.trame [data-fen=fiches]~[data-fen^=panneau] .p-onglet{flex:none}
 .ov.trame .pf .catalogue{gap:6px;min-height:48px;padding:7px 8px;border-color:var(--contour);border-radius:8px;background:var(--surface)}
 .ov.trame .pf .catalogue:hover{border-color:var(--texte)}
 .ov.trame .pf .catalogue:focus-within{border-color:var(--primaire)}

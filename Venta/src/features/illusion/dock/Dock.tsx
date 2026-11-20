@@ -9,10 +9,10 @@ import { DUREE_FLOTTANTE, DUREE_RANGEMENT, ECART, LENTEUR_FLOTTANTE, MARGE_GLISS
 export type { ArbreDepart } from './moteur';
 
 // Tailles minimales, bande de bord d'écran et premier détachement des fenêtres
-const TAILLES_ACTIVITE: DefFenetre = { mini: [200, 170], pref: [228, 240], flot: [300, 520] };
+const TAILLES_ACTIVITE: DefFenetre = { mini: [200, 170], pref: [251, 240], flot: [300, 520] };
 const TAILLES_PANNEAU: DefFenetre = { mini: [360, 220], pref: [440, 320], flot: [460, 560] };
 const TAILLES_PRINCIPALE: DefFenetre = { mini: [470, 220], pref: [620, 360], flot: [760, 480] };
-const LARGEUR_ACTIVITE = 228;
+export const LARGEUR_ACTIVITE = 251;
 
 // Rangée de départ : Activité | fenêtre principale | panneau (--panneau)
 const arbreDePage = (principal: string, miniPrincipal = TAILLES_PRINCIPALE.mini![0]): ArbreDepart => (zone, style) => {
@@ -46,8 +46,12 @@ type ContexteDock = {
   onglet: string | null;
   // L'objet de l'élément montré par le panneau
   objet: string | null;
-  // Un élément va dans la fenêtre en plus qui a le focus, sinon dans le panneau
+  // Un onglet va dans la fenêtre en plus qui a le focus, sinon dans le panneau
   ouvrir: (cle: string, objet?: string) => void;
+  // Bouton d'en-tête : sa fenêtre passe devant, sinon il en ouvre une nouvelle
+  ouvrirFenetre: (cle: string) => void;
+  // Onglets montrés dans une fenêtre, panneau compris
+  ouverts: string[];
   fermer: () => void;
   // La fenêtre qui a le focus reçoit le clic gauche ; un clic lui donne le focus
   vues: Vue[];
@@ -180,8 +184,10 @@ function useContexte() {
 
 // Onglet ouvert du panneau et son objet ; ouvrir choisit l'élément et le montre
 export function usePanneau() {
-  const { onglet, objet, ouvrir, fermer } = useContexte();
-  return { onglet, objet, ouvrir, fermer };
+  const { onglet, objet, ouvrir, ouvrirFenetre, ouverts, fermer } = useContexte();
+  // Vrai si l'onglet est montré dans une fenêtre, le panneau ou une en plus
+  const estOuvert = useCallback((cle: string) => ouverts.includes(cle), [ouverts]);
+  return { onglet, objet, ouvrir, ouvrirFenetre, estOuvert, fermer };
 }
 
 // Pour le panneau : ses fenêtres d'éléments et leur focus
@@ -220,6 +226,7 @@ export function Dock({ id, principal = 'principal', arbre, fenetres, prises = PR
   const [focus, setFocus] = useState(() => (gardees && vues.some((v) => v.id === gardees.focus) ? gardees.focus : 'panneau'));
   const onglet = vues[0].cle;
   const objet = (onglet && vues[0].objets[onglet]) ?? null;
+  const ouverts = useMemo(() => vues.flatMap((v) => (v.cle && !v.ferme ? [v.cle] : [])), [vues]);
   const etat = useRef({ vues, focus });
   useLayoutEffect(() => {
     etat.current = { vues, focus };
@@ -326,12 +333,13 @@ export function Dock({ id, principal = 'principal', arbre, fenetres, prises = PR
     }, DUREES.effacer);
   }, [arreterEchange, setOnglet]);
 
-  // Un élément dans une fenêtre en plus, nouvelle ou existante : elle a le focus
-  const poserVue = useCallback((cible: string, cle: string, objet: string) => {
+  // Un onglet dans une fenêtre en plus, nouvelle ou existante : elle a le focus
+  const poserVue = useCallback((cible: string, cle: string, objet?: string) => {
     setFocus(cible);
     setVues((v) => {
       const avantCible = v.find((x) => x.id === cible);
-      const nouvelle = { id: cible, cle, objets: { ...avantCible?.objets, [cle]: objet }, serie: (avantCible?.serie ?? 0) + 1 };
+      const objets = objet === undefined ? { ...avantCible?.objets } : { ...avantCible?.objets, [cle]: objet };
+      const nouvelle = { id: cible, cle, objets, serie: (avantCible?.serie ?? 0) + 1 };
       return avantCible ? v.map((x) => (x.id === cible ? nouvelle : x)) : [...v, nouvelle];
     });
   }, []);
@@ -344,8 +352,18 @@ export function Dock({ id, principal = 'principal', arbre, fenetres, prises = PR
   const ouvrir = useCallback((cle: string, objet?: string) => {
     const { vues: v, focus: f } = etat.current;
     const enFocus = v.find((x) => x.id === f && x.id !== 'panneau' && !x.ferme)?.id;
-    if (objet !== undefined && enFocus) poserVue(enFocus, cle, objet);
+    if (enFocus) poserVue(enFocus, cle, objet);
     else ouvrirPanneau(cle, objet);
+  }, [ouvrirPanneau, poserVue]);
+
+  // Déjà montré : sa fenêtre prend le focus ; panneau fermé : il s'ouvre dessus
+  const ouvrirFenetre = useCallback((cle: string) => {
+    const { vues: v } = etat.current;
+    const deja = v.find((x) => x.cle === cle && !x.ferme);
+    if (deja) return setFocus(deja.id);
+    const cible = v[0].cle === null ? null : EN_PLUS.find((x) => !v.some((y) => y.id === x));
+    if (cible) poserVue(cible, cle);
+    else ouvrirPanneau(cle);
   }, [ouvrirPanneau, poserVue]);
 
   const ailleurs = useCallback((cle: string, objet: string) => {
@@ -396,8 +414,8 @@ export function Dock({ id, principal = 'principal', arbre, fenetres, prises = PR
   const prevue = useCallback((cle: string) => ({ mode: prevu.current.modes.get(cle) }), []);
   const posee = useCallback(() => pose.current, []);
   const valeur = useMemo(
-    () => ({ ranger, quandPose, avant, prevue, onglet, objet, ouvrir, fermer, vues, focus, focaliser: setFocus, fermerVue, ailleurs, posee }),
-    [ranger, quandPose, avant, prevue, onglet, objet, ouvrir, fermer, vues, focus, fermerVue, ailleurs, posee],
+    () => ({ ranger, quandPose, avant, prevue, onglet, objet, ouvrir, ouvrirFenetre, ouverts, fermer, vues, focus, focaliser: setFocus, fermerVue, ailleurs, posee }),
+    [ranger, quandPose, avant, prevue, onglet, objet, ouvrir, ouvrirFenetre, ouverts, fermer, vues, focus, fermerVue, ailleurs, posee],
   );
 
   return (
@@ -560,7 +578,7 @@ export function Fenetre({ id, as: Balise = 'section', className, titrePrise = 'G
     delete DOCK.visibles[id];
   }, [arreter, id]);
 
-  const aidePrise = `${titrePrise ?? 'Glisser pour détacher'} · clic : détacher ou remettre en place`;
+  const aidePrise = `${titrePrise ?? 'Glisser pour détacher'} · double clic : détacher ou remettre en place`;
   return (
     <Verre as={Balise} ref={poserEl} data-fen={id} data-passage={passage} data-fermee={hidden || undefined} className={className} hidden={cachee} {...reste}>
       <button type="button" className="prise" title={aidePrise} aria-label={aidePrise}>

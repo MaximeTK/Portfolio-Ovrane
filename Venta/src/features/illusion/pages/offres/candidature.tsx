@@ -5,8 +5,9 @@ import { useEffect, useState } from 'react';
 import { appeler, televerser } from '../../api';
 import { useSondage } from '../../activite/sondage';
 import { MarqueAdmin, type Onglet } from '../../dock/Panneau';
+import type { ReactNode } from 'react';
 import { useGeste, useParametresOuverts, duree } from '../commun';
-import { avisAjout, posterOffre, urlOffreValide } from '../offres/commun';
+import { avisAjout, posterOffre, urlOffreValide } from './commun';
 import { Action } from '../../elements/Action';
 import type { Dire } from '../../elements/Avis';
 import { Champ, Interrupteur, ChampSaisie, ChampListe, OptionsModele, SectionFiche } from '../../elements/Champ';
@@ -16,7 +17,7 @@ import { message, nomProfil } from '../../elements/format';
 // Refus d'un lancement faute de profil complet : chaque profil et ce qui manque
 export type Incomplet = { message: string; profils: { nom: string; manquants: { cle: string; libelle: string }[] }[] };
 
-// Réglages : compte, puis serveur pour l'admin ; seuls les changés partent
+// Réglages du compte, et du serveur pour l'onglet Admin ; seuls les changés partent
 type Parametres = Record<string, unknown> & { modeles: { nom: string; modele?: string }[] };
 type Champ = { cle: string; libelle: string; sorte: 'nombre' | 'inter' | 'modele'; min?: number; max?: number; vide?: string };
 const DU_COMPTE: Champ[] = [
@@ -35,7 +36,7 @@ const DU_SERVEUR: Champ[] = [
   { cle: 'jade_modele', libelle: 'Modèle de JADE', sorte: 'modele', vide: '— celui de la candidature —' },
 ];
 
-export function useOngletReglages({ admin, actif, fermer, dire }: { admin: boolean; actif: boolean; fermer: () => void; dire: Dire }): Onglet {
+export function useOngletReglages({ admin, actif, fermer, dire }: { admin: boolean; actif: boolean; fermer: () => void; dire: Dire }): { onglet: Onglet; serveur: { corps: ReactNode; pied: ReactNode } } {
   const [lus, setLus] = useState<Parametres | null>(null);
   const [valeurs, setValeurs] = useState<Record<string, unknown>>({});
   const [erreur, setErreur] = useState('');
@@ -46,28 +47,31 @@ export function useOngletReglages({ admin, actif, fermer, dire }: { admin: boole
     setValeurs(p);
   }, setErreur);
   const changes = lus ? champs.filter((c) => valeurs[c.cle] !== lus[c.cle]) : [];
-  const enregistrer = (e: React.FormEvent) => {
+  const changesDe = (liste: Champ[]) => changes.filter((c) => liste.includes(c));
+  // Chaque formulaire envoie ses champs ; ceux de l'autre gardent leur saisie
+  const reprendre = (liste: Champ[], de: Parametres) => setValeurs((v) => ({ ...v, ...Object.fromEntries(liste.map((c) => [c.cle, de[c.cle]])) }));
+  const enregistrer = (liste: Champ[]) => (e: React.FormEvent) => {
     e.preventDefault();
-    if (!changes.length) return;
+    const envoi = changesDe(liste);
+    if (!envoi.length) return;
     return geste(async () => {
-      const r = await appeler<Parametres>('/parametres', { methode: 'PUT', corps: Object.fromEntries(changes.map((c) => [c.cle, valeurs[c.cle]])) });
+      const r = await appeler<Parametres>('/parametres', { methode: 'PUT', corps: Object.fromEntries(envoi.map((c) => [c.cle, valeurs[c.cle]])) });
       setLus(r);
-      setValeurs(r);
+      reprendre(liste, r);
       setErreur('');
       dire('Réglages enregistrés : le prochain lancement les prendra.');
     });
   };
   const champ = (c: Champ) => {
-    const marque = DU_SERVEUR.includes(c) && <MarqueAdmin />;
     if (c.sorte === 'inter') {
       return (
-        <Interrupteur key={c.cle} libelle={<>{c.libelle}{marque}</>} checked={!!valeurs[c.cle]} onChange={(e) => setValeurs((v) => ({ ...v, [c.cle]: e.target.checked }))} />
+        <Interrupteur key={c.cle} libelle={c.libelle} checked={!!valeurs[c.cle]} onChange={(e) => setValeurs((v) => ({ ...v, [c.cle]: e.target.checked }))} />
       );
     }
     if (c.sorte === 'modele') {
       const courant = String(valeurs[c.cle] ?? '');
       return (
-        <label key={c.cle} className="reglage"><span>{c.libelle}{marque}</span>
+        <label key={c.cle} className="reglage"><span>{c.libelle}</span>
           <select className="saisie" value={courant} onChange={(e) => setValeurs((v) => ({ ...v, [c.cle]: e.target.value }))}>
             <OptionsModele modeles={lus?.modeles ?? []} vide={c.vide ?? ''} valeur={courant} />
           </select>
@@ -75,28 +79,44 @@ export function useOngletReglages({ admin, actif, fermer, dire }: { admin: boole
       );
     }
     return (
-      <label key={c.cle} className="reglage"><span>{c.libelle}{marque}</span>
+      <label key={c.cle} className="reglage"><span>{c.libelle}</span>
         <input className="saisie" type="number" min={c.min} max={c.max} value={String(valeurs[c.cle] ?? '')}
           onChange={(e) => setValeurs((v) => ({ ...v, [c.cle]: e.target.value === '' ? '' : Number(e.target.value) }))} />
       </label>
     );
   };
+  const etat = (
+    <>
+      {erreur && <p className="avis-fiche erreur" role="alert">{erreur}</p>}
+      {!lus && !erreur && <p className="texte-f">Lecture des réglages…</p>}
+    </>
+  );
+  const pied = (liste: Champ[], form: string) => (
+    <>
+      <Action onClick={() => { if (lus) reprendre(liste, lus); fermer(); }}>Annuler</Action>
+      <Action plein iconeApres={ICONES.fleche} type="submit" form={form} disabled={!changesDe(liste).length || occupe}>Enregistrer</Action>
+    </>
+  );
   return {
-    cle: 'reglages', titre: 'Réglages', label: 'Réglages · Candidatures',
-    corps: (
-      <form id="reglages-candidatures" onSubmit={enregistrer} aria-label="Réglages · Candidatures">
-        {erreur && <p className="avis-fiche erreur" role="alert">{erreur}</p>}
-        {!lus && !erreur && <p className="texte-f">Lecture des réglages…</p>}
-        {lus && <div className="section-f">{DU_COMPTE.map(champ)}</div>}
-        {lus && admin && <SectionFiche titre="Serveur">{DU_SERVEUR.map(champ)}</SectionFiche>}
-      </form>
-    ),
-    pied: (
-      <>
-        <Action onClick={() => { if (lus) setValeurs(lus); fermer(); }}>Annuler</Action>
-        <Action plein iconeApres={ICONES.fleche} type="submit" form="reglages-candidatures" disabled={!changes.length || occupe}>Enregistrer</Action>
-      </>
-    ),
+    onglet: {
+      cle: 'reglages', titre: 'Réglages · Candidatures', label: 'Réglages · Candidatures', groupe: 'reglages',
+      corps: (
+        <form id="reglages-candidatures" onSubmit={enregistrer(DU_COMPTE)} aria-label="Réglages · Candidatures">
+          {etat}
+          {lus && <div className="section-f">{DU_COMPTE.map(champ)}</div>}
+        </form>
+      ),
+      pied: pied(DU_COMPTE, 'reglages-candidatures'),
+    },
+    serveur: {
+      corps: (
+        <form id="reglages-serveur" onSubmit={enregistrer(DU_SERVEUR)} aria-label="Réglages du serveur">
+          {etat}
+          {lus && <SectionFiche titre="Serveur">{DU_SERVEUR.map(champ)}</SectionFiche>}
+        </form>
+      ),
+      pied: pied(DU_SERVEUR, 'reglages-serveur'),
+    },
   };
 }
 
@@ -187,7 +207,7 @@ export function useOngletAjout({ admin, actif, dire, relire, montrerIncomplet }:
       : atelier.ok ? { texte: `Dernière candidature terminée en ${duree(atelier.duree_s)}.` }
         : { texte: `Dernière candidature en échec : ${atelier.erreur || 'voir le journal du serveur'}.`, erreur: true };
   return {
-    cle: 'ajout', titre: 'Ajouter', label: 'Ajouter une offre',
+    cle: 'ajout', titre: 'Ajouter', label: 'Ajouter une offre', groupe: 'ajout',
     corps: (
       <form id="ajout-offre" onSubmit={ajouterALaFile} aria-label="Ajouter une offre">
         {erreur && <p className="avis-fiche erreur" role="alert">{erreur}</p>}
@@ -226,7 +246,7 @@ export function useOngletAjout({ admin, actif, dire, relire, montrerIncomplet }:
 // Profil incomplet : aucune candidature ne part ; de quoi le compléter
 export function ongletProfilIncomplet(incomplet: Incomplet | null, fermer: () => void): Onglet {
   return {
-    cle: 'profil-incomplet', titre: 'Profil incomplet', label: 'Profil incomplet : aucune candidature ne part',
+    cle: 'profil-incomplet', titre: 'Profil incomplet', label: 'Profil incomplet : aucune candidature ne part', groupe: 'ajout',
     corps: incomplet ? (
       <SectionFiche titre="Aucune candidature ne part">
         <p className="texte-f">{incomplet.message}</p>
@@ -240,7 +260,7 @@ export function ongletProfilIncomplet(incomplet: Incomplet | null, fermer: () =>
       <>
         <Action onClick={fermer}>Fermer</Action>
         {incomplet?.profils.map((p) => (
-          <LienIllusion key={p.nom} vers={`profil?fiche=${encodeURIComponent(`${nomProfil(p.nom)}.json`)}`} className="action plein">Compléter {nomProfil(p.nom)}<span className="ico">{ICONES.fleche}</span></LienIllusion>
+          <LienIllusion key={p.nom} vers={`profil?fiche=${encodeURIComponent(nomProfil(p.nom))}`} className="action plein">Compléter {nomProfil(p.nom)}<span className="ico">{ICONES.fleche}</span></LienIllusion>
         ))}
       </>
     ),
@@ -272,7 +292,7 @@ export function useOngletDirect({ actif, ouvrirFiche }: { actif: boolean; ouvrir
   const courante = lues?.find((c) => c.id === choisi) ?? lues?.find((c) => !c.fini) ?? lues?.[0];
   const etat = (c: EnDirect) => (c.fini ? (c.abouti ? 'finie' : 'arrêtée') : 'en cours');
   return {
-    cle: 'direct', titre: 'En direct', label: 'En direct', admin: true,
+    cle: 'direct', titre: 'En direct', label: 'En direct', admin: true, groupe: 'direct',
     corps: (
       <>
         {erreur && <p className="avis-fiche erreur" role="alert">{erreur}</p>}

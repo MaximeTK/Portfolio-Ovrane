@@ -1,6 +1,6 @@
 /* Trois thèmes, une seule disposition : seuls couleurs et dessin changent. */
-.ov.th-clair{color-scheme:light;--surface:#fff;--surface-basse:#f7f4f7;--surface-moyenne:#eeeaef;--texte:#1c1b1f;--texte-2:#49454f;--contour:#79747e;--filet:#d8d3dc;--primaire:#8a2e5a;--sur-primaire:#fff;--primaire-doux:#ffe0ea;--sur-primaire-doux:#4a0d2d;--selection:#fbeef3;--erreur:#b3261e;--erreur-douce:#fbe4e2;--sur-erreur-douce:#5c130e;--ok:#1e6b36;--ok-doux:#def3e3;--attente:#774700;--attente-doux:#ffeccb;--info:#0b57a4;--info-doux:#dfeafb;--neutre:#49454f;--neutre-doux:#ece9ee;--focus:#0b57d0;--ombre-1:0 1px 2px rgb(0 0 0 / .3),0 1px 3px 1px rgb(0 0 0 / .15);--ombre-3:0 8px 12px 6px rgb(0 0 0 / .15),0 4px 4px rgb(0 0 0 / .3);--encre:28 27 31;--noir:255 255 255;--sombre-10:255 255 255;--sombre-14:255 255 255;--sombre-8:255 255 255;--sombre-12:255 255 255;--rouge:179 38 30;--rouge-2:140 29 24;--rouge-3:179 38 30;--vert:30 107 54;--jaune:119 71 0;--orange:154 74 0;--violet:91 63 181;--cyan:0 103 122;--bleu:11 87 164;--rose:168 31 120;--c-envoi:#1b6e3c;--c-reponse:#00677a;--c-entretien:#a81f78;--c-relance:#9a4a00;--c-offres:#5b3fb5;--c-afaire:#7a5f00}
-.ov.th-sombre{color-scheme:dark;--surface:#211f26;--surface-basse:#2b2930;--surface-moyenne:#36343b;--texte:#e6e1e5;--texte-2:#cac4d0;--contour:#938f99;--filet:#49454f;--primaire:#ffb0cf;--sur-primaire:#5c1136;--primaire-doux:#6f1d45;--sur-primaire-doux:#ffd9e6;--selection:#3a2530;--erreur:#f2b8b5;--erreur-douce:#601410;--sur-erreur-douce:#f9dedc;--ok:#7fdc9a;--ok-doux:#0f3d1f;--attente:#f5c16c;--attente-doux:#4a3200;--info:#a8c7fa;--info-doux:#0a3a6b;--neutre:#cac4d0;--neutre-doux:#36343b;--focus:#a8c7fa;--ombre-1:0 1px 2px rgb(0 0 0 / .6),0 1px 3px 1px rgb(0 0 0 / .4);--ombre-3:0 8px 12px 6px rgb(0 0 0 / .4),0 4px 4px rgb(0 0 0 / .6);--encre:230 225 229;--sombre-10:33 31 38;--sombre-14:33 31 38;--sombre-8:33 31 38;--sombre-12:33 31 38;--c-envoi:#7fdc9a;--c-reponse:#7fd6ea;--c-entretien:#f4a8d6;--c-relance:#f5b98a;--c-offres:#c4b5ff;--c-afaire:#ecd36e}
+.ov.th-clair{color-scheme:light;--surface:#fff;--surface-basse:#f7f4f7;--surface-moyenne:#eeeaef;--texte:#1c1b1f;--texte-2:#49454f;--contour:#79747e;--filet:#d8d3dc;--primaire:#8a2e5a;--sur-primaire:#fff;--primaire-doux:#ffe0ea;--sur-primaire-doux:#4a0d2d;--selection:#fbeef3;--erreur:#b3261e;--erreur-douce:#fbe4e2;--sur-erreur-douce:#5c130e;--ok:#1e6b36;--ok-doux:#def3e3;--attente:#774700;--attente-doux:#ffeccb;--info:#0b57a4;--info-doux:#dfeafb;--neutre:#49454f;--neutre-doux:#ece9ee;--focus:#0b57d0;--ombre-1:0 1px 2px rgb(0 0 0 / .3),0 1px 3px 1px rgb(0 0 0 / .15);--ombre-3:0 8px 12px 6px rgb(0 0 0 / .15),0 4px 4px rgb(0 0 0 / .3);--encre:28 27 31;--noir:255 255 255;--sombre-10:255 255 255;--sombre-14:255 255 255;--sombre-8:255 255 255;--sombre-12:255 255 255;--rouge:179 38 30;--rouge-2:140 29 24;--rouge-3:179 38 30;--vert:30 107 54;--jaune:119 71 0;--orange:154 74 0;--violet:91 63 181;--cyan:0 103 122;--bleu:11 87 164;--rose:168 31 120;--c-envoi:#1b6e3c;--c-reponse:#00677a;--c-entretien:#a81f78;--c-relance:#9a4a00;--c-offres:#5b3fb5;--c-afaire:#7a5f00;--c-refus:#d32f2f}
+.ov.th-sombre{color-scheme:dark;--surface:#211f26;--surface-basse:#2b2930;--surface-moyenne:#36343b;--texte:#e6e1e5;--texte-2:#cac4d0;--contour:#938f99;--filet:#49454f;--primaire:#ffb0cf;--sur-primaire:#5c1136;--primaire-doux:#6f1d45;--sur-primaire-doux:#ffd9e6;--selection:#3a2530;--erreur:#f2b8b5;--erreur-douce:#601410;--sur-erreur-douce:#f9dedc;--ok:#7fdc9a;--ok-doux:#0f3d1f;--attente:#f5c16c;--attente-doux:#4a3200;--info:#a8c7fa;--info-doux:#0a3a6b;--neutre:#cac4d0;--neutre-doux:#36343b;--focus:#a8c7fa;--ombre-1:0 1px 2px rgb(0 0 0 / .6),0 1px 3px 1px rgb(0 0 0 / .4);--ombre-3:0 8px 12px 6px rgb(0 0 0 / .4),0 4px 4px rgb(0 0 0 / .6);--encre:230 225 229;--sombre-10:33 31 38;--sombre-14:33 31 38;--sombre-8:33 31 38;--sombre-12:33 31 38;--c-envoi:#7fdc9a;--c-reponse:#7fd6ea;--c-entretien:#f4a8d6;--c-relance:#f5b98a;--c-offres:#c4b5ff;--c-afaire:#ecd36e;--c-refus:#ff7b7b}
 .ov.th-plein{--lueur:0;--accent:var(--primaire);--boite:var(--surface);color:var(--texte)}
 .ov.trame{--t-petit:.75rem;--t-corps:.875rem;--ligne:48px;--courbe:cubic-bezier(.2,0,0,1);font-family:var(--font-roboto),system-ui,-apple-system,"Segoe UI",sans-serif;font-size:.875rem;line-height:1.25rem;font-variant-numeric:tabular-nums}
 /* Partout : pas de capitales espacées, pas de chasse fixe hors du code. */
@@ -68,7 +68,7 @@
 .ov.trame .confirmer .action:not(.rouge-plein){color:var(--sur-erreur-douce)}
 
 /* Tableau : lignes de 48 px, en-tête collé, séparateurs fins. */
-.ov.trame .tableau{padding:0}
+.ov.trame :is(.tableau,.docs-galerie,.docs-constructeur){padding:0}
 .ov.trame .defile{border-top:1px solid var(--filet)}
 .ov.trame table{border-collapse:separate;border-spacing:0;font-size:.875rem}
 .ov.trame th{position:sticky;top:0;z-index:2;height:44px;padding:0 8px;background:var(--surface);border-bottom:1px solid var(--filet);font-size:.875rem;font-weight:500;color:var(--texte-2);overflow:hidden;text-overflow:ellipsis}
@@ -124,17 +124,26 @@
 .ov.trame .echos-tete{min-height:56px;padding:4px 8px 4px 16px;border-bottom:1px solid var(--filet)}
 .ov.trame .echos-tete .etiquette{font-size:1rem;line-height:1.5rem;font-weight:500;color:var(--texte)}
 .ov.trame .echos-tete :is(a,button){display:inline-flex;align-items:center;min-height:44px;padding:0 8px;font-size:.875rem;font-weight:500;color:var(--primaire);text-decoration:underline;text-decoration-color:currentColor;text-underline-offset:2px}
-.ov.trame .tuiles-sortes{gap:8px;padding:12px}
-.ov.trame .tuile-sorte{justify-content:center;gap:2px;min-height:60px;padding:6px;border-radius:12px;color:var(--texte-2)}
+.ov.trame .tuiles-sortes{gap:8px;padding:12px;container-type:inline-size}
+.ov.trame .tuile-sorte{justify-content:center;gap:2px;min-height:60px;padding:6px 2px;border-radius:12px;color:var(--texte-2)}
 .ov.trame .tuile-sorte svg{flex:none;width:14px;height:14px;color:var(--c)}
 .ov.trame .tuile-sorte b{font-size:1.125rem;font-weight:500;line-height:1.5rem;color:var(--texte)}
-.ov.trame .tuile-sorte small{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+/* Quatre colonnes : le nom rétrécit avec la fenêtre, jamais sous 9 px. */
+.ov.trame .tuile-sorte small{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:clamp(9px,5.3cqi - 2.8px,.75rem);line-height:1rem;color:var(--texte-2)}
 .ov.trame .tuile-sorte.choix:not(:has(:checked)){background:none;border-color:var(--filet)}
 .ov.trame .tuile-sorte.choix:not(:has(:checked)):hover{background:var(--surface-basse)}
 .ov.trame .tuile-sorte:not(:has(:checked)) :is(b,small){color:var(--texte-2)}
 .ov.trame .tuile-sorte.choix:has(:checked){background:color-mix(in srgb,var(--c) 11%,var(--surface));border-color:color-mix(in srgb,var(--c) 40%,var(--surface));color:var(--c)}
 .ov.trame .tuile-sorte:has(:checked) :is(b,small){color:var(--c)}
 .ov.trame .tuile-sorte:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+/* Tuiles : un trait de 1,5 px ; au survol, leur couleur s'avive. */
+.ov.trame .tuile-sorte.choix{border-width:1.5px;transition:background-color .15s var(--courbe),border-color .15s var(--courbe),box-shadow .15s var(--courbe)}
+.ov.trame .tuile-sorte.choix:hover{border-color:var(--c)}
+.ov.trame .tuile-sorte.choix:has(:checked):hover{background:color-mix(in srgb,var(--c) 18%,var(--surface))}
+/* Verre : au survol, une lueur de sa couleur ; éteinte, la tuile se teinte. */
+.ov.th-verre .tuile-sorte.choix:hover{box-shadow:0 0 10px color-mix(in srgb,var(--c) 35%,transparent),inset 0 0 12px color-mix(in srgb,var(--c) 14%,transparent)}
+.ov.th-verre .tuile-sorte.choix:not(:has(:checked)):hover{background:color-mix(in srgb,var(--c) 8%,transparent)}
+.ov.th-verre .tuile-sorte:not(:has(:checked)):hover svg{opacity:1}
 .ov.trame .fil-actions{gap:0;padding:0;border-top:1px solid var(--filet);scrollbar-width:auto;-webkit-mask-image:linear-gradient(transparent,#000 28px);mask-image:linear-gradient(transparent,#000 28px)}
 .ov.trame .fil-actions li{padding:8px 16px;border-top:1px solid var(--surface-moyenne);border-left:3px solid transparent}
 .ov.trame .fil-actions .etiquette{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
@@ -143,18 +152,22 @@
 .ov.trame .fil-actions .encours .etiquette{color:var(--primaire)}
 .ov.trame .fil-actions .encours .phrase::after{width:8px;height:8px;background:var(--primaire);box-shadow:none}
 .ov.trame .fil-actions .jour{padding:10px 16px 6px;border:0;font-weight:700;text-align:left;color:var(--texte-2)}
+.ov.trame .fil-actions .trouvees{border-left-color:rgb(var(--encre))}
 .ov.trame .fil-actions .envoi{border-left-color:var(--c-envoi)}
-.ov.trame .fil-actions .reponse{border-left-color:var(--c-reponse)}
-.ov.trame .fil-actions .entretien{border-left-color:var(--c-entretien)}
-.ov.trame .fil-actions .relance{border-left-color:var(--c-relance)}
-.ov.trame .fil-actions .offres{border-left-color:var(--c-offres)}
+.ov.trame .fil-actions .echec{border-left-color:var(--c-echec)}
 .ov.trame .fil-actions .afaire{border-left-color:var(--c-afaire)}
+.ov.trame .fil-actions .arepondre{border-left-color:var(--c-reponse)}
+.ov.trame .fil-actions .entretien{border-left-color:var(--c-entretien)}
+.ov.trame .fil-actions .refus{border-left-color:var(--c-refus)}
+.ov.trame .fil-actions .relance{border-left-color:var(--c-relance)}
+.ov.trame .fil-actions .trouvees .etiquette{color:rgb(var(--encre))}
 .ov.trame .fil-actions .envoi .etiquette{color:var(--c-envoi)}
-.ov.trame .fil-actions .reponse .etiquette{color:var(--c-reponse)}
-.ov.trame .fil-actions .entretien .etiquette{color:var(--c-entretien)}
-.ov.trame .fil-actions .relance .etiquette{color:var(--c-relance)}
-.ov.trame .fil-actions .offres .etiquette{color:var(--c-offres)}
+.ov.trame .fil-actions .echec .etiquette{color:var(--c-echec)}
 .ov.trame .fil-actions .afaire .etiquette{color:var(--c-afaire)}
+.ov.trame .fil-actions .arepondre .etiquette{color:var(--c-reponse)}
+.ov.trame .fil-actions .entretien .etiquette{color:var(--c-entretien)}
+.ov.trame .fil-actions .refus .etiquette{color:var(--c-refus)}
+.ov.trame .fil-actions .relance .etiquette{color:var(--c-relance)}
 
 /* Panneau : onglets soulignés, croix ronde, corps aéré. */
 .ov.trame .p-tete{gap:4px;height:auto;min-height:56px;padding:4px 6px 4px 8px;border-bottom:1px solid var(--filet)}
@@ -180,6 +193,7 @@
 .ov.trame .champ{gap:4px}
 .ov.trame .champ>label{font-size:.875rem;font-weight:500;color:var(--texte)}
 .ov.trame .lib-champ{font-size:.75rem;line-height:1rem;font-weight:400;color:var(--texte-2)}
+.ov.trame .champ:has(:is(input,select,textarea)[required],[aria-required=true],[data-requis])>:is(label,.lib-champ)::after{color:var(--erreur)}
 .ov.trame .saisie{height:auto;min-height:48px;padding:0 12px;border:1px solid var(--contour);border-radius:8px;background:var(--surface);font-size:.875rem;color:var(--texte)}
 .ov.trame .saisie:hover{border-color:var(--texte)}
 .ov.trame .saisie:focus{border-color:var(--primaire)}
@@ -237,6 +251,8 @@
 .ov.trame .prise+.outils{padding-left:52px}
 .ov.trame .prise+.confirmer,.ov.trame .prise+.outils~.confirmer{padding-left:52px}
 .ov.trame .prise+.p-tete,.ov.trame .prise+.echos-tete{padding-left:52px}
+/* En-têtes de 56 px : la prise se centre sur leur rangée, comme sur les outils */
+.ov.trame .prise:has(+:is(.p-tete,.echos-tete)){top:6px}
 .ov.th-plein .place-entiere{border:2px solid #fff;border-radius:16px;background:rgb(255 255 255 / .16);box-shadow:none}
 .ov.th-plein .remise{border-radius:24px;color:#fff}
 .ov.th-plein .remise:hover{background:rgb(255 255 255 / .16);color:#fff}

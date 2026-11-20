@@ -23,7 +23,7 @@ import { SaisieSecrete } from '../../elements/Champ';
 import { useAvis } from '../../elements/Avis';
 import { TitreGroupe } from '../../elements/Menu';
 import { avecAbsent, heure, message, optionsModele } from '../../elements/format';
-import { ActionOnglet, CorpsGroupes, PiedGroupe, Rubrique, RubriqueOnglet } from '../../elements/Groupes';
+import { ActionOnglet, CorpsGroupes, PiedGroupe, Rubrique, RubriqueOnglet, useOuvreur } from '../../elements/Groupes';
 import { PageDock } from '../../activite/PageDock';
 
 type Parametres = Record<string, unknown> & { modeles: Modele[]; fournisseurs: Record<string, Fournisseur> };
@@ -85,7 +85,8 @@ export default function PageParametresServeur(_: ProprietesPage) {
 }
 
 function Serveur() {
-  const { onglet, objet, ouvrir, fermer } = usePanneau();
+  const { onglet, objet, ouvrir, estOuvert, fermer } = usePanneau();
+  const ouvreur = useOuvreur();
   const { fermerVue } = useVues();
   // Paramètres, groupe, filtre et derniers essais gardés d'une visite à l'autre.
   const [erreurLecture, setErreurLecture] = useState('');
@@ -115,9 +116,10 @@ function Serveur() {
       setErreurApercu('');
     }).catch((e) => setErreurApercu(message(e)));
   }, []);
+  const effacerVu = estOuvert('effacer');
   useEffect(() => {
-    if (onglet === 'effacer') compter();
-  }, [onglet, compter]);
+    if (effacerVu) compter();
+  }, [effacerVu, compter]);
 
   // Échap ferme la confirmation, sinon le panneau
   useEchap(() => {
@@ -180,9 +182,9 @@ function Serveur() {
   const { toutes, cocher } = useCoches(selection, setSelection, visibles.map((m) => m.nom));
   const briquesDe = (noms: string[]) => BRIQUES.filter(([cle]) => noms.includes(String(valeurs[cle] ?? ''))).map(([, lib]) => lib);
 
+  // Un ajout neuf, sauf s'il est déjà montré quelque part
   const ajouter = () => {
-    if (onglet !== 'ajout') setAjout((n) => n + 1);
-    ouvrir('ajout');
+    if (!estOuvert('ajout')) setAjout((n) => n + 1);
   };
   const supprimer = async () => {
     const partants = coches.map((m) => m.nom);
@@ -263,7 +265,7 @@ function Serveur() {
               {coches.length > 0 && (
                 <ActionSupprimer n={coches.length} title={`Supprimer ${coches.length} modèle(s)`} onClick={() => setConfirmation(true)} />
               )}
-              <ActionOnglet cle="ajout" iconeApres={ICONES.plus_pages} plein onClick={ajouter}>
+              <ActionOnglet cle="ajout" iconeApres={ICONES.plus_pages} plein {...ouvreur('ajout', ajouter)}>
                 Ajouter un modèle
               </ActionOnglet>
             </div>

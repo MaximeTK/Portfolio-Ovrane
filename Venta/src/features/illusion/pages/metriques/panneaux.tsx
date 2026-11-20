@@ -188,10 +188,10 @@ export function CorpsMetiers({ page }: { page: Pick<PageMetriques, 'metiers' | '
   );
 }
 
-export function CorpsFantomes({ page, fantomes, erreur, voir }: { page: Pick<PageMetriques, 'fantomes'>; fantomes: Fantome[] | null; erreur: string; voir: (cle: string) => void }) {
+// Les offres fantômes de la période, chacune ouvrant sa fiche
+export function ListeFantomes({ fantomes, erreur, voir }: { fantomes: Fantome[] | null; erreur: string; voir: (cle: string) => void }) {
   return (
-    <CorpsMetrique intro="Une offre FANTÔME est un poste que l&apos;employeur avait déjà publié dans les 90 jours : republié en boucle, répond-il moins qu&apos;un poste neuf ?">
-      <TableBilans titre="Publication" lignes={page.fantomes} nom={(b) => b.publication} />
+    <>
       <p className="sous-carte">Offres fantômes de la période</p>
       {erreur ? <p className="alerte-f">{erreur}</p> : fantomes === null ? <p className="texte-f">Lecture…</p> : fantomes.length ? (
         <TableListe colonnes={['Offre', 'Republiée', 'Candidature']}>
@@ -202,6 +202,15 @@ export function CorpsFantomes({ page, fantomes, erreur, voir }: { page: Pick<Pag
             ))}
           </TableListe>
       ) : <p className="texte-f">Aucune offre fantôme dans la période.</p>}
+    </>
+  );
+}
+
+export function CorpsFantomes({ page, fantomes, erreur, voir }: { page: Pick<PageMetriques, 'fantomes'>; fantomes: Fantome[] | null; erreur: string; voir: (cle: string) => void }) {
+  return (
+    <CorpsMetrique intro="Une offre FANTÔME est un poste que l&apos;employeur avait déjà publié dans les 90 jours : republié en boucle, répond-il moins qu&apos;un poste neuf ?">
+      <TableBilans titre="Publication" lignes={page.fantomes} nom={(b) => b.publication} />
+      <ListeFantomes fantomes={fantomes} erreur={erreur} voir={voir} />
     </CorpsMetrique>
   );
 }

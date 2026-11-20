@@ -60,9 +60,8 @@ export const libelleSource = (s: string) => SOURCES[s] ?? (s || '—');
 // Langues proposées ; un code posé hors liste reste proposé tel quel
 export const LANGUES: Record<string, string> = { fr: 'Français', en: 'Anglais', de: 'Allemand', es: 'Espagnol', it: 'Italien', pt: 'Portugais', nl: 'Néerlandais' };
 export const nomLangue = (v: string) => (v === '-' ? 'sans langue' : LANGUES[v] ?? v);
-export const nomMetier = (v: string) => (v === '-' ? 'sans métier' : v);
 
-// Un filtre par métier ou langue : le choix courant reste, « sans » en dernier
+// Les choix d'un menu de filtre : le courant reste, « sans » en dernier
 export function optionsGroupe(comptes: Record<string, number> | undefined, choisi: string, nom: (v: string) => string) {
   const tous = { ...(comptes ?? {}) };
   if (choisi && !(choisi in tous)) tous[choisi] = 0;

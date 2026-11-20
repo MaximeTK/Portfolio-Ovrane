@@ -319,7 +319,7 @@ function CorpsFiche({ siren, ouvrirOffre, dejaEnOnglet }: { siren: string | null
   }, [siren]);
 
   if (!siren) return <p className="texte-f">Aucune entreprise choisie.</p>;
-  if (!donnees) return <div className="fiche-ent"><p className={`avis-f${erreur ? ' erreur' : ''}`} role="status">{erreur || 'Chargement de la fiche…'}</p></div>;
+  if (!donnees) return <div className="fiche-ent"><p className={`avis-f${erreur ? ' erreur' : ''}`} role="status" aria-busy={!erreur || undefined}>{erreur || 'Chargement de la fiche…'}</p></div>;
   const { e, blocs, offres, historique } = donnees;
   const parser = blocs.find((b) => b.brique === 'parser');
   const audit = blocs.find((b) => b.brique === 'audit');

@@ -330,11 +330,12 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     return { res, fentes };
   }
 
-  // Place et taille ; --fw et --fh donnent sa mesure à la coupe d'ouverture
+  // Place et taille ; --fw, --fh pour la coupe d'ouverture, --fy pour le verre
   const placer = (el: HTMLElement, r: Zone) => {
     Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px', right: 'auto', bottom: 'auto' });
     el.style.setProperty('--fw', r.w + 'px');
     el.style.setProperty('--fh', r.h + 'px');
+    el.style.setProperty('--fy', origine.y + r.y + 'px');
   };
   // Bords sur des pixels entiers de l'écran : bordure égale sur les quatre côtés
   const surPixels = (r: Zone): Zone => {
@@ -743,8 +744,17 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
   let glisse = false;
   const cliquer = (e: MouseEvent) => {
     const el = (e.target as HTMLElement).closest('.prise')?.closest<HTMLElement>('[data-fen]');
-    if (el && !glisse) basculer(el.dataset.fen!);
+    // À la souris, le double clic bascule ; au clavier, Entrée ou Espace
+    if (el && !glisse && e.detail === 0) basculer(el.dataset.fen!);
     glisse = false;
+  };
+  // Double clic sur la prise ou sur une tête qui en sert : détachée ou remise
+  const doubler = (e: MouseEvent) => {
+    const cible = e.target as HTMLElement;
+    const el = cible.closest<HTMLElement>('[data-fen]');
+    if (!el) return;
+    const prise = cible.closest('.prise, ' + (o.tailles()[el.dataset.fen!]?.prises ?? o.prises()));
+    if (prise && el.contains(prise) && (cible.closest('.prise') || !cible.closest(INTERACTIF))) basculer(el.dataset.fen!);
   };
 
   const presser = (e: PointerEvent) => {
@@ -779,6 +789,8 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     action = { type: 'fenetre', id, el, x0: e.clientX, y0: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, actif: false,
       depuis: { x: e.clientX - c.r.left, y: e.clientY - c.r.top }, cible: null, cle: '', minuteur: 0, bouges: false, arme: false };
     e.preventDefault();
+    // Sans geste par défaut, le champ garderait le focus : il le rend comme ailleurs
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   };
 
   const bouger = (e: PointerEvent) => {
@@ -912,10 +924,17 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
 
   coq.addEventListener('pointerdown', presser);
   coq.addEventListener('click', cliquer);
+  coq.addEventListener('dblclick', doubler);
   window.addEventListener('pointermove', bouger);
   window.addEventListener('pointerup', lacher);
   window.addEventListener('pointercancel', lacher);
   remise.addEventListener('click', remettre);
+  // Un parent défile : le verre des flottantes se recale sur l'écran
+  const recaler = (e: Event) => {
+    if (!(e.target as Node).contains(coq)) return;
+    coq.querySelectorAll<HTMLElement>(':scope>[data-flot]').forEach((el) => el.style.setProperty('--fy', el.getBoundingClientRect().top + 'px'));
+  };
+  document.addEventListener('scroll', recaler, true);
   // Page redimensionnée : tout se range de nouveau, sauf à la première mesure
   let mesure = `${coq.clientWidth}x${coq.clientHeight}`;
   const observateur = new ResizeObserver(() => {
@@ -954,10 +973,12 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
       action = null;
       coq.removeEventListener('pointerdown', presser);
       coq.removeEventListener('click', cliquer);
+      coq.removeEventListener('dblclick', doubler);
       window.removeEventListener('pointermove', bouger);
       window.removeEventListener('pointerup', lacher);
       window.removeEventListener('pointercancel', lacher);
       remise.removeEventListener('click', remettre);
+      document.removeEventListener('scroll', recaler, true);
       observateur.disconnect();
       // Glissements en cours finis : leur minuteur rend la transition au dock remonté
       sepEls.forEach((s) => s.remove());

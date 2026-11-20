@@ -17,12 +17,14 @@
 .ov .liste-histo .h{font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);color:rgb(var(--encre) / .62)}
 .ov .liste-histo .s{font-size:var(--t-petit,9px);font-weight:700;letter-spacing:.16em;text-transform:uppercase;line-height:16px}
 .ov .liste-histo .p{color:rgb(var(--encre));overflow-wrap:anywhere}
+.ov .liste-histo .trouvees{border-left-color:rgb(var(--encre))}.ov .liste-histo .trouvees .s{color:rgb(var(--encre))}
 .ov .liste-histo .envoi{border-left-color:var(--c-envoi)}.ov .liste-histo .envoi .s{color:var(--c-envoi)}
-.ov .liste-histo .reponse{border-left-color:var(--c-reponse)}.ov .liste-histo .reponse .s{color:var(--c-reponse)}
-.ov .liste-histo .entretien{border-left-color:var(--c-entretien)}.ov .liste-histo .entretien .s{color:var(--c-entretien)}
-.ov .liste-histo .relance{border-left-color:var(--c-relance)}.ov .liste-histo .relance .s{color:var(--c-relance)}
-.ov .liste-histo .offres{border-left-color:var(--c-offres)}.ov .liste-histo .offres .s{color:var(--c-offres)}
+.ov .liste-histo .echec{border-left-color:var(--c-echec)}.ov .liste-histo .echec .s{color:var(--c-echec)}
 .ov .liste-histo .afaire{border-left-color:var(--c-afaire)}.ov .liste-histo .afaire .s{color:var(--c-afaire)}
+.ov .liste-histo .arepondre{border-left-color:var(--c-reponse)}.ov .liste-histo .arepondre .s{color:var(--c-reponse)}
+.ov .liste-histo .entretien{border-left-color:var(--c-entretien)}.ov .liste-histo .entretien .s{color:var(--c-entretien)}
+.ov .liste-histo .refus{border-left-color:var(--c-refus)}.ov .liste-histo .refus .s{color:var(--c-refus)}
+.ov .liste-histo .relance{border-left-color:var(--c-relance)}.ov .liste-histo .relance .s{color:var(--c-relance)}
 
 /* Journal technique : une ligne par événement, en chasse fixe. */
 .ov .journal-lignes{font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);line-height:1.5;color:rgb(var(--encre) / .82);overflow-wrap:anywhere}

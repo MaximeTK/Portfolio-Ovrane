@@ -10,9 +10,9 @@ import { jourEtHeure } from '../../elements/format';
 import { Poignee, deplacer, moitieAvant } from '../../elements/glisser';
 import { ICONES } from '../../elements/icones';
 
-// Compte d'une plateforme : le mot de passe dit s'il est enregistré.
-export type Identifiant = { site: string; identifiant: string; secret: boolean; actif: boolean };
-export type Ligne = { uid: number; site: string; identifiant: string; actif: boolean; enregistre: boolean; effacer: boolean };
+// Compte d'une plateforme : mot de passe dans Ovrane, ou encore au serveur.
+export type Identifiant = { site: string; identifiant: string; secret: boolean; actif: boolean; au_poste?: boolean };
+export type Ligne = { uid: number; site: string; identifiant: string; actif: boolean; enregistre: boolean; au_poste: boolean; effacer: boolean };
 export type Essai = { site: string; en_cours: boolean; ok: boolean | null; detail: string; identifiant: string; depuis_s: number; duree_s: number; teste_le: string };
 
 const AIDE_ORDRE = "Glisser pour changer l'ordre : une candidature essaie les plateformes dans cet ordre, puis le CV";
@@ -22,9 +22,13 @@ const AIDE_POSTE = "Se saisit dans le logiciel Ovrane, Réglages → Mots de pas
 
 let uid = 0;
 export const lignesDe = (comptes: Identifiant[]): Ligne[] =>
-  comptes.map((c) => ({ uid: ++uid, site: c.site, identifiant: c.identifiant ?? '', actif: c.actif !== false, enregistre: !!c.secret, effacer: false }));
+  comptes.map((c) => ({ uid: ++uid, site: c.site, identifiant: c.identifiant ?? '', actif: c.actif !== false, enregistre: !!c.secret,
+    au_poste: !!c.au_poste, effacer: false }));
 const ligneNeuve = (site: string, identifiant: string, actif: boolean): Ligne =>
-  ({ uid: ++uid, site, identifiant, actif, enregistre: false, effacer: false });
+  ({ uid: ++uid, site, identifiant, actif, enregistre: false, au_poste: false, effacer: false });
+// Au serveur : versé à Ovrane au lancement ; sinon dans Ovrane, ou à saisir.
+const motDePasse = (l: Ligne) => (l.effacer ? "effacé à l'enregistrement" : l.enregistre ? 'versé dans Ovrane à son lancement'
+  : l.au_poste ? 'dans Ovrane' : 'à saisir dans Ovrane');
 
 // Le serveur garde celui de son coffre ; effacé, vide.
 export const versEnvoi = (lignes: Ligne[]) => lignes.filter((l) => l.site.trim()).map((l) => ({
@@ -111,7 +115,7 @@ export function TableComptes({ lignes, setLignes, essais, filtre, selection, set
                   onChange={(e) => poser(l.uid, { identifiant: e.target.value })} /></td>
                 <td>
                   <span className="secret" title={AIDE_POSTE}>
-                    {l.effacer ? "effacé à l'enregistrement" : l.enregistre ? 'enregistrée' : 'dans Ovrane'}
+                    {motDePasse(l)}
                     {l.enregistre && !l.effacer && (
                       <button type="button" className="effacer" title="Retire ce mot de passe du coffre à l'enregistrement." onClick={() => poser(l.uid, { effacer: true })}>Effacer</button>
                     )}
@@ -142,7 +146,7 @@ export function ongletTester({ site, essai, ligne, occupe, tester, fermer }: {
         <ul className="liste-f">
           <li>Site<span className="d">{site}</span></li>
           <li>Identifiant / e-mail<span className="d">{essai?.identifiant || ligne?.identifiant || '—'}</span></li>
-          <li>Mot de passe<span className="d">{ligne?.enregistre ? 'enregistrée' : 'dans Ovrane'}</span></li>
+          <li>Mot de passe<span className="d">{ligne ? motDePasse(ligne) : '—'}</span></li>
           <li>Durée du test<span className="d">{essai && !essai.en_cours && essai.ok !== null ? `${essai.duree_s} s` : '—'}</span></li>
           <li>Testé le<span className="d">{jourEtHeure(essai?.teste_le)}</span></li>
         </ul>

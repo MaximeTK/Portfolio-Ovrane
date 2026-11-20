@@ -1,6 +1,6 @@
 'use client';
 
-import '../pages/candidatures/fiche-offre.css';
+import './fiche-offre.css';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { appeler, telecharger, televerser } from '../api';
 import type { Onglet } from '../dock/Panneau';
@@ -180,7 +180,7 @@ function CorpsFiche({ cle, ajouterAuProfil }: { cle: string; ajouterAuProfil?: (
     void charger(cle);
   }, [cle]);
 
-  if (!lu?.dossier) return <p className="texte-f" role={lu?.erreur ? 'alert' : undefined}>{lu?.erreur ?? 'Lecture du dossier…'}</p>;
+  if (!lu?.dossier) return <p className="texte-f" role={lu?.erreur ? 'alert' : undefined} aria-busy={!lu?.erreur || undefined}>{lu?.erreur ?? 'Lecture du dossier…'}</p>;
   const d = lu.dossier, o = d.offre, envoi = d.candidature;
   if (ajout?.cle === cle) return <AjoutCompetence demande={ajout} fini={(texte) => { setAjout(null); setAvis(texte ? { texte } : null); }} />;
 

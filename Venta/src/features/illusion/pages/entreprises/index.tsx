@@ -175,25 +175,31 @@ export default function PageEntreprises(_: ProprietesPage) {
     <PageFiches section="entreprises" etat={etat} arbre={ARBRE} fenetres={{ panneau: { pref: [560, 320], flot: [560, 600] } }} panneau="reglages" note={prochaine}
       actions={(
           <>
-            <ActionOnglet cle="reglages" icone={ICONES.reglages} title="Réglages de la collecte, du parser et de l'audit">Réglages</ActionOnglet>
             <ActionOnglet cle="importer" icone={ICONES.importer} title="Crée la fiche d'une société nommément, sans passer par les filtres de la collecte.">Importer</ActionOnglet>
             <ActionOnglet cle="executer" icone={ICONES.executer} title="Lance le parser ou l'audit à la main sur une entreprise.">Exécuter</ActionOnglet>
-            <Action icone={ICONES.reparer} txt aria-haspopup="dialog" title="Re-résout le site officiel de chaque fiche, puis redresse les liens qui ne répondent qu'en « www. »." onClick={reparer}>Réparer Sites
-            </Action>
             <Lots lots={LOTS} actives={briques.actives} selection={selection} dire={dire} relire={briques.lire} demander={setConfirmation} />
             <Action plein title="Interroge Sirene selon les secteurs réglés." onClick={collecter}><span className="txt">Collecter</span>{FLECHE}</Action>
+            <ActionOnglet cle="reglages" txt={false} icone={ICONES.reglages} title="Réglages de la collecte, du parser et de l'audit" aria-label="Réglages de la collecte, du parser et de l'audit" />
           </>
       )}
       avant={[
-        { cle: 'reglages', titre: 'Réglages', label: 'Réglages · Entreprises', pied: <PiedReglages r={reglages} />, corps: (
+        // L'admin a son onglet, comme dans Offres : les gestes sur les fiches
+        { cle: 'admin', titre: 'Admin', label: 'Administration de la page Entreprises', admin: true, groupe: 'reglages', corps: (
+          <div className="section-f">
+            <div className="gestes-admin" role="group" aria-label="Gestes sur les fiches">
+              <Action icone={ICONES.reparer} aria-haspopup="dialog" title="Re-résout le site officiel de chaque fiche, puis redresse les liens qui ne répondent qu'en « www. »." onClick={reparer}>Réparer Sites</Action>
+            </div>
+          </div>
+        ) },
+        { cle: 'reglages', titre: 'Réglages · Entreprises', label: 'Réglages · Entreprises', groupe: 'reglages', pied: <PiedReglages r={reglages} />, corps: (
           <>
             <SectionFiche titre="Collecte Sirene"><CorpsReglages champs={COLLECTE} r={reglages} aide={prochaine} /></SectionFiche>
             <SectionFiche titre="Parser"><CorpsReglages champs={PARSER} r={reglages} /></SectionFiche>
             <SectionFiche titre="Audit"><CorpsReglages champs={AUDIT} r={reglages} /></SectionFiche>
           </>
         ) },
-        { cle: 'importer', titre: 'Importer', label: 'Importer une société', corps: <CorpsImport i={imp} />, pied: <PiedImport i={imp} /> },
-        { cle: 'executer', titre: 'Exécuter', label: `Exécuter · ${execute === 'parser' ? 'parser' : 'audit'}`, pied: <PiedAtelier at={atelier} />, corps: (
+        { cle: 'importer', titre: 'Importer', label: 'Importer une société', groupe: 'importer', corps: <CorpsImport i={imp} />, pied: <PiedImport i={imp} /> },
+        { cle: 'executer', titre: 'Exécuter', label: `Exécuter · ${execute === 'parser' ? 'parser' : 'audit'}`, groupe: 'executer', pied: <PiedAtelier at={atelier} />, corps: (
           <>
             <div className="pf"><div className="section-f">
               <ChampListe id="ex-brique" libelle="Brique" value={execute} onChange={(e) => setExecute(e.target.value as 'parser' | 'audit')}>

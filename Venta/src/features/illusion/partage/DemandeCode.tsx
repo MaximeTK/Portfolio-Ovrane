@@ -49,7 +49,7 @@ export function DemandeCode() {
     <section className="demande-code" aria-label="Code de validation attendu">
       <p className="texte-f"><b>{demande.site}</b> attend un code ou un lien de validation. S&apos;il est arrivé dans votre boîte, collez-le ici.</p>
       <div className="demande-champs">
-        <ChampSaisie id="demande-valeur" libelle="Code ou lien" autoComplete="off" value={valeur} onChange={(e) => setValeur(e.target.value)} onKeyDown={entree} />
+        <ChampSaisie id="demande-valeur" libelle="Code ou lien" required autoComplete="off" value={valeur} onChange={(e) => setValeur(e.target.value)} onKeyDown={entree} />
         <ChampSaisie id="demande-expediteur" libelle="Adresse de l'expéditeur (facultatif)" autoComplete="off" value={expediteur} placeholder="no-reply@site.fr" onChange={(e) => setExpediteur(e.target.value)} onKeyDown={entree} />
         <Action plein disabled={occupe || !valeur.trim()} onClick={() => void envoyer()}>Envoyer</Action>
       </div>

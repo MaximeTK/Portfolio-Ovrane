@@ -2,62 +2,71 @@
 
 .ov .docs-galerie{display:flex;flex-direction:column;padding:2px 0 0}
 
-/* Filtres en texte seul ; trop à l'étroit, la rangée se replie par paliers */
-.ov .docs-galerie .filtre-doc+.filtre-doc{margin-left:18px}
-.ov .docs-galerie .tout-voir{flex:none;margin-left:14px;white-space:nowrap}
-.ov .docs-galerie .outils:not([data-repli="0"]) .filtre-doc+.filtre-doc{margin-left:12px}
-.ov .docs-galerie .outils:not([data-repli="0"]) .filtre .lib{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* Trop à l'étroit, la rangée se replie par paliers */
 .ov .docs-galerie .outils:not([data-repli="0"]) .actions{gap:14px}
 .ov .docs-galerie .outils:is([data-repli="2"],[data-repli="3"]) .action:not(.plein) .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.ov .docs-galerie .outils[data-repli="3"] .filtre-doc+.filtre-doc{margin-left:8px}
-.ov .docs-galerie .outils[data-repli="3"] .tout-voir{display:none}
 .ov .docs-galerie .outils[data-repli="3"] .actions{gap:10px}
 .ov .docs-galerie .outils[data-repli="3"] .action.plein .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
-/* Galerie : colonnes selon la largeur, deux rangées, la suite défile */
-.ov .docs-galerie .galerie{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--cols,6),minmax(0,1fr));grid-auto-rows:var(--haut,240px);gap:14px;align-content:start;padding:6px 14px 14px;overflow-y:auto;scrollbar-width:none}
+/* Recherche comme dans Offres : 340 px, jamais sous 220 px */
+.ov .docs-galerie .recherche{display:inline-flex;align-items:center;gap:8px;flex:0 1 340px;min-width:220px;height:34px;margin-right:18px;color:rgb(var(--encre) / .6);cursor:text}
+.ov .docs-galerie .recherche svg{flex:none;width:13px;height:13px}
+.ov .docs-galerie .recherche input{flex:1;width:auto;min-width:0;height:28px;padding:0;border:0;background:none;font:inherit;font-size:var(--t-corps,12.5px);color:rgb(var(--encre))}
+.ov .docs-galerie .recherche input::placeholder{color:rgb(var(--encre) / .6)}
+.ov .docs-galerie .recherche input:focus{outline:none}
+.ov .docs-galerie .recherche:focus-within{color:rgb(var(--encre))}
+
+/* Galerie : colonnes selon la largeur, la hauteur suit la page A4, la suite défile */
+.ov .docs-galerie .galerie{flex:1;min-height:0;padding:6px 14px 14px;overflow-y:auto;scrollbar-width:none}
+/* Grille virtuelle : ses marges haute et basse tiennent la place des rangées absentes */
+.ov .docs-galerie .grille-g{display:grid;grid-template-columns:repeat(var(--cols,6),minmax(0,1fr));grid-auto-rows:var(--haut,auto);gap:14px;align-content:start}
 .ov .docs-galerie .galerie::-webkit-scrollbar{display:none}
 .ov .docs-galerie .vide-g{grid-column:1/-1;padding:10px 4px;font-size:var(--t-corps,12.5px);color:rgb(var(--encre) / .6)}
+/* La suite à charger : une mini icône centrée après la dernière case */
+.ov .docs-galerie .suite-g{place-self:center}
 
-/* Vignette : tuile pleine, allumée en blanc si cochée ou ouverte */
-.ov .docs-galerie .vignette{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;gap:7px;padding:8px 9px 9px}
+/* Vignette : la page entière au format A4, sans recadrage, puis sa bande */
+.ov .docs-galerie .vignette{position:relative;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:0}
 .ov .docs-galerie .v-ouvrir{position:absolute;inset:0;z-index:0;cursor:pointer}
 .ov .docs-galerie .v-ouvrir:focus-visible{outline:1px solid rgb(var(--encre));outline-offset:-3px}
-.ov .docs-galerie :is(.v-tete,.v-apercu,.v-texte){position:relative;z-index:1;pointer-events:none}
-.ov .docs-galerie .v-tete>*{pointer-events:auto}
-.ov .docs-galerie .v-tete{flex:none;display:flex;align-items:center;gap:8px;height:16px}
-.ov .docs-galerie .v-oeil{display:grid;place-items:center;width:18px;height:16px;margin-left:auto;color:rgb(var(--encre) / .6);transition:color .2s}
+.ov .docs-galerie :is(.v-apercu,.v-bande){pointer-events:none}
+.ov .docs-galerie .v-bande>:is(.case,a){pointer-events:auto}
+.ov .docs-galerie .v-apercu{position:relative;z-index:1;flex:none;aspect-ratio:210/297;display:grid;place-items:center}
+.ov .docs-galerie .v-apercu :is(.page-img,.page){width:100%;height:100%;aspect-ratio:auto;border:0}
+.ov .docs-galerie .v-apercu .page-img{object-fit:contain}
+/* La bande : case à gauche, poste et entreprise, œil à droite, centrés en hauteur */
+.ov .docs-galerie .v-bande{position:relative;z-index:1;flex:1;min-height:42px;display:flex;align-items:center;gap:10px;padding:8px 10px;background:rgb(var(--sombre-10) / .8);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.ov .docs-galerie .v-oeil{flex:none;display:grid;place-items:center;width:22px;height:22px;margin-left:auto;color:rgb(var(--encre) / .7);transition:color .2s}
 .ov .docs-galerie .v-oeil:hover{color:rgb(var(--encre))}
-.ov .docs-galerie .v-oeil svg{width:13px;height:13px}
-.ov .docs-galerie .essai,.ov .docs-galerie .etat-m{padding:0 5px;border:1px dashed rgb(var(--encre) / .45);font-size:var(--t-petit,8.5px);font-weight:700;line-height:13px;letter-spacing:.16em;text-transform:uppercase;color:rgb(var(--encre) / .78)}
+.ov .docs-galerie .v-oeil svg{width:15px;height:15px}
+.ov .docs-galerie .essai,.ov .docs-galerie .etat-m{display:inline-block;margin-left:6px;padding:0 5px;border:1px dashed rgb(var(--encre) / .45);font-size:var(--t-petit,8.5px);font-weight:700;line-height:13px;letter-spacing:.16em;text-transform:uppercase;color:rgb(var(--encre) / .78)}
 .ov .docs-galerie .etat-m{border-style:solid;border-color:rgb(var(--encre) / .25);color:rgb(var(--encre) / .6)}
-.ov .docs-galerie .v-apercu{flex:1;min-height:0;display:grid;place-items:center;container-type:size}
-.ov .docs-galerie .v-texte{flex:none;display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
-.ov .docs-galerie .v-texte strong{font-size:var(--t-corps,12.5px);font-weight:600;line-height:1.35}
-.ov .docs-galerie .v-texte span{font-size:var(--t-petit,11.5px);line-height:1.35;color:rgb(var(--encre) / .72)}
-.ov .docs-galerie .v-texte .prof{font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,10.5px);color:rgb(var(--encre) / .55)}
-.ov .docs-galerie .modele .v-texte span:not(.prof){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.ov .docs-galerie .v-texte{flex:1;display:flex;flex-direction:column;min-width:0}
+/* L'offre puis l'entreprise, une ligne chacune, finies par « … » si elles dépassent. */
+.ov .docs-galerie .v-texte strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-corps,12.5px);font-weight:600;line-height:1.35}
+.ov .docs-galerie .v-texte>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-petit,11.5px);line-height:1.35;color:rgb(var(--encre) / .72)}
 .ov .docs-galerie .choix.vignette.ouverte{background:rgb(var(--encre) / .1);border-color:rgb(var(--encre) / .85);color:rgb(var(--encre));text-shadow:0 0 8px rgb(var(--encre) / .5);box-shadow:inset 0 0 14px rgb(var(--encre) / calc(.16 * var(--lueur)))}
 
 /* Aperçu : première page au format A4 ; sans capture, une page sombre */
 .ov :is(.docs-galerie,.docs-f) .page-img{display:block;aspect-ratio:210/297;height:min(100cqh,141.4cqw);width:auto;max-width:100%;object-fit:contain;border:1px solid rgb(var(--encre) / .14);background:rgb(var(--sombre-8) / .72)}
+.ov .docs-f .grande{display:grid;place-items:center}
+.ov :is(.docs-galerie .v-apercu,.docs-f .grande)>*{grid-area:1/1}
+.ov :is(.docs-galerie,.docs-f) .charge-apercu{height:16px;gap:2px;color:rgb(var(--encre) / .7)}
+.ov :is(.docs-galerie,.docs-f) .charge-apercu i{width:3px}
+.ov.trame :is(.docs-galerie,.docs-f) .charge-apercu{color:var(--texte-2)}
 .ov :is(.docs-galerie,.docs-f) .page{--t:#6E8FFE;--bloc:0 0/32% 100%;position:relative;flex:none;display:grid;place-items:end center;aspect-ratio:210/297;height:min(100cqh,141.4cqw);border:1px solid rgb(var(--encre) / .14);background:linear-gradient(rgb(var(--encre) / .78) 0 0) 88% 8%/50% 6px no-repeat,linear-gradient(rgb(var(--encre) / .42) 0 0) 74% 13%/34% 3px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 92% 24%/56% 2px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 92% 28%/56% 2px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 86% 32%/48% 2px no-repeat,linear-gradient(rgb(var(--encre) / .5) 0 0) 70% 42%/26% 3px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 92% 47%/56% 2px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 92% 51%/56% 2px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 88% 55%/50% 2px no-repeat,linear-gradient(rgb(var(--encre) / .36) 0 0) 6% 7%/20% 14% no-repeat,linear-gradient(rgb(var(--encre) / .34) 0 0) 6% 30%/20% 2px no-repeat,linear-gradient(rgb(var(--encre) / .34) 0 0) 6% 34%/15% 2px no-repeat,linear-gradient(color-mix(in srgb,var(--t) 32%,transparent) 0 0) var(--bloc) no-repeat,rgb(var(--sombre-8) / .72)}
 .ov :is(.docs-galerie,.docs-f) .page.lettre{background:linear-gradient(rgb(var(--encre) / .55) 0 0) 9% 6%/34% 3px no-repeat,linear-gradient(rgb(var(--encre) / .3) 0 0) 9% 9%/26% 2px no-repeat,linear-gradient(rgb(var(--encre) / .3) 0 0) 91% 17%/30% 2px no-repeat,linear-gradient(color-mix(in srgb,var(--t) 75%,transparent) 0 0) 9% 25%/42% 2px no-repeat,linear-gradient(rgb(var(--encre) / .22) 0 0) 50% 34%/82% 2px no-repeat,linear-gradient(rgb(var(--encre) / .22) 0 0) 50% 38%/82% 2px no-repeat,linear-gradient(rgb(var(--encre) / .22) 0 0) 50% 42%/82% 2px no-repeat,linear-gradient(rgb(var(--encre) / .22) 0 0) 41% 46%/64% 2px no-repeat,rgb(var(--sombre-8) / .72)}
 .ov :is(.docs-galerie,.docs-f) .page.a-batir{background:repeating-linear-gradient(135deg,rgb(var(--encre) / .04) 0 6px,transparent 6px 12px),rgb(var(--sombre-8) / .55);border-style:dashed;place-items:center}
 .ov :is(.docs-galerie,.docs-f) .page .format{margin-bottom:8%;font-size:var(--t-petit,9.5px);font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgb(var(--encre) / .6)}
 .ov .docs-galerie .page.a-batir .format{margin:0}
 
-/* Pied de la galerie : tout sélectionner et le compte, « Charger la suite » */
-.ov .docs-galerie .tout{display:inline-flex;align-items:center;gap:10px;font-size:var(--t-corps,12.5px);color:rgb(var(--encre) / .82);white-space:nowrap;cursor:pointer}
-.ov .docs-galerie .compte{color:rgb(var(--encre) / .55);white-space:nowrap}
-
 /* Les onglets du panneau passent à la ligne plutôt que de se couper */
-.ov:has(.docs-galerie) [data-fen=panneau] .p-tete{height:auto;min-height:44px;align-items:flex-start}
-.ov:has(.docs-galerie) [data-fen=panneau] .p-onglets{flex-wrap:wrap;column-gap:16px;row-gap:0}
-.ov:has(.docs-galerie) [data-fen=panneau] .p-onglet{flex:none;height:42px}
-.ov:has(.docs-galerie) [data-fen=panneau] .p-tete .f-btn{margin-top:7px}
+.ov:has(.docs-galerie) [data-fen^=panneau] .p-tete{height:auto;min-height:44px;align-items:flex-start}
+.ov:has(.docs-galerie) [data-fen^=panneau] .p-onglets{flex-wrap:wrap;column-gap:16px;row-gap:0}
+.ov:has(.docs-galerie) [data-fen^=panneau] .p-onglet{flex:none;height:42px}
+.ov:has(.docs-galerie) [data-fen^=panneau] .p-tete .f-btn{margin-top:7px}
 /* Sous 1700 px, Exporter les paramètres se replie sur son icône */
-@media (max-width:1699px){.ov:has(.docs-galerie) [data-fen=panneau] .f-pied .action:not(.plein,.rouge) .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+@media (max-width:1699px){.ov:has(.docs-galerie) [data-fen^=panneau] .f-pied .action:not(.plein,.rouge) .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 
 /* Fiche de fabrication : la page en grand, ce qui l'a faite dessous */
 .ov .docs-f .confirmer{margin:0 0 12px}
@@ -97,42 +106,51 @@
 /* Thèmes plats : une rangée d'outils, repliée par paliers si elle déborde. */
 .ov.trame .docs-galerie .outils{flex-wrap:nowrap}
 .ov.trame .docs-galerie .outils[data-repli="3"]{flex-wrap:wrap}
-.ov.trame .docs-galerie .filtre-doc+.filtre-doc,.ov.trame .docs-galerie .outils:not([data-repli="0"]) .filtre-doc+.filtre-doc,.ov.trame .docs-galerie .outils[data-repli="3"] .filtre-doc+.filtre-doc{margin-left:0}
 .ov.trame .docs-galerie .outils:not([data-repli="0"]){gap:4px;padding-right:8px}
-.ov.trame .docs-galerie .outils:not([data-repli="0"]) .filtre{padding:0 2px 0 8px}
 .ov.trame .docs-galerie .outils:not([data-repli="0"]) .actions,.ov.trame .docs-galerie .outils[data-repli="3"] .actions{gap:4px}
-.ov.trame .docs-galerie .tout-voir{margin-left:4px}
+/* Tout sélectionner : la case garde sa cible ronde, sans fond de geste. */
+.ov.trame .docs-galerie .tout,.ov.trame .docs-galerie .tout:hover{gap:4px;padding:0;background:none}
+.ov.trame .docs-galerie .recherche{min-height:44px;height:auto;margin-right:8px;padding:0 12px;border:1px solid var(--contour);border-radius:22px;color:var(--texte-2)}
+.ov.trame .docs-galerie .recherche svg{width:18px;height:18px}
+.ov.trame .docs-galerie .recherche input{height:auto;min-height:40px;font-size:.875rem;color:var(--texte)}
+.ov.trame .docs-galerie .recherche input::placeholder{color:var(--texte-2);opacity:1}
+.ov.trame .docs-galerie .recherche:focus-within{color:var(--texte)}
+.ov.trame .docs-galerie .recherche:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.ov.trame .docs-galerie .recherche input:focus-visible{outline:none}
 /* Galerie : vignettes à filet, tête de 44 px, choix et ouverture primaires. */
 .ov.trame .docs-galerie .galerie{padding:12px 14px 14px;border-top:1px solid var(--filet)}
 .ov.trame .docs-galerie .vide-g{font-size:.875rem;color:var(--texte-2)}
-.ov.trame .docs-galerie .vignette{gap:4px;padding:0 8px 8px;border-color:var(--filet);border-radius:12px}
+.ov.trame .docs-galerie .vignette{padding:0;border-color:var(--filet);border-radius:12px}
+/* La bande a la même géométrie partout ; seul son fond suit le thème. */
+.ov.trame .docs-galerie .v-bande{gap:6px;padding:4px 4px 4px 6px}
+.ov.trame .docs-galerie .v-bande :is(.case,.v-oeil){width:24px;height:24px}
+.ov.th-plein .docs-galerie .v-bande{background:color-mix(in srgb,var(--surface) 90%,transparent)}
+.ov.th-plein .docs-galerie .v-bande .case::before{inset:3px}
+.ov.th-plein .docs-galerie .v-bande .case:checked::after{top:6px;left:5px}
 .ov.trame .docs-galerie .vignette:hover{border-color:var(--filet);background:var(--surface-basse)}
 .ov.trame .docs-galerie .vignette:has(.case:checked){background:var(--selection);border-color:var(--primaire);color:var(--texte)}
 .ov.trame .docs-galerie .choix.vignette.ouverte{background:var(--surface-moyenne);border-color:var(--primaire);box-shadow:inset 0 0 0 1px var(--primaire);color:var(--texte)}
 .ov.trame .docs-galerie .v-ouvrir{border-radius:12px}
 .ov.trame .docs-galerie .v-ouvrir:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
-.ov.trame .docs-galerie .v-tete{gap:4px;height:44px;margin:0 -8px}
 .ov.trame .docs-galerie .v-oeil{width:44px;height:44px;border-radius:50%;color:var(--texte-2);transition:background-color .15s var(--courbe)}
 .ov.trame .docs-galerie .v-oeil:hover{background:var(--surface-moyenne);color:var(--texte-2)}
 .ov.trame .docs-galerie .v-oeil svg{width:18px;height:18px}
 .ov.trame .docs-galerie :is(.essai,.etat-m){padding:0 6px;border-color:var(--contour);border-radius:6px;font-size:.75rem;font-weight:400;line-height:1.125rem;color:var(--texte-2)}
 .ov.trame .docs-galerie .etat-m{margin-left:8px}
-.ov.trame .docs-galerie .v-texte strong{font-size:.875rem;font-weight:500;line-height:1.25rem}
-.ov.trame .docs-galerie .v-texte span,.ov.trame .docs-galerie .v-texte .prof{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov.trame .docs-galerie .v-texte strong{font-size:.8125rem;font-weight:500;line-height:1.0625rem}
+.ov.trame .docs-galerie .v-texte span{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
 /* Feuilles : papier blanc dans les deux thèmes, encre fixe comme la planche. */
 .ov.trame :is(.docs-galerie,.docs-f) .page-img{border-color:var(--filet);border-radius:2px;background:#fff}
 .ov.trame :is(.docs-galerie,.docs-f) .page{--l1:rgb(28 27 31 / .72);--l2:rgb(28 27 31 / .4);--l3:rgb(28 27 31 / .24);border-color:var(--filet);border-radius:2px;background:linear-gradient(var(--l1) 0 0) 88% 8%/50% 6px no-repeat,linear-gradient(var(--l2) 0 0) 74% 13%/34% 3px no-repeat,linear-gradient(var(--l3) 0 0) 92% 24%/56% 2px no-repeat,linear-gradient(var(--l3) 0 0) 92% 28%/56% 2px no-repeat,linear-gradient(var(--l3) 0 0) 86% 32%/48% 2px no-repeat,linear-gradient(var(--l2) 0 0) 70% 42%/26% 3px no-repeat,linear-gradient(var(--l3) 0 0) 92% 47%/56% 2px no-repeat,linear-gradient(var(--l3) 0 0) 92% 51%/56% 2px no-repeat,linear-gradient(var(--l3) 0 0) 88% 55%/50% 2px no-repeat,linear-gradient(var(--l2) 0 0) 70% 65%/26% 3px no-repeat,linear-gradient(var(--l3) 0 0) 92% 70%/56% 2px no-repeat,linear-gradient(var(--l3) 0 0) 92% 74%/56% 2px no-repeat,linear-gradient(var(--l3) 0 0) 84% 78%/46% 2px no-repeat,linear-gradient(color-mix(in srgb,var(--t) 28%,#fff) 0 0) var(--bloc) no-repeat,#fff}
 .ov.trame :is(.docs-galerie,.docs-f) .page.lettre{background:linear-gradient(var(--l2) 0 0) 9% 6%/34% 3px no-repeat,linear-gradient(var(--l3) 0 0) 9% 9%/26% 2px no-repeat,linear-gradient(var(--l3) 0 0) 91% 17%/30% 2px no-repeat,linear-gradient(color-mix(in srgb,var(--t) 75%,#fff) 0 0) 9% 25%/42% 2px no-repeat,linear-gradient(var(--l3) 0 0) 50% 34%/82% 2px no-repeat,linear-gradient(var(--l3) 0 0) 50% 38%/82% 2px no-repeat,linear-gradient(var(--l3) 0 0) 50% 42%/82% 2px no-repeat,linear-gradient(var(--l3) 0 0) 41% 46%/64% 2px no-repeat,#fff}
 .ov.trame :is(.docs-galerie,.docs-f) .page.a-batir{border-color:var(--contour);background:repeating-linear-gradient(135deg,rgb(28 27 31 / .05) 0 6px,transparent 6px 12px),#fff}
 .ov.trame :is(.docs-galerie,.docs-f) .page .format{font-size:.75rem;font-weight:500;color:#49454f}
-/* Pied de la galerie et onglets du panneau, jointifs comme la planche. */
-.ov.trame .docs-galerie .tout{gap:4px;min-height:44px;font-size:.875rem;color:var(--texte)}
-.ov.trame .docs-galerie .compte{color:var(--texte-2)}
-.ov.trame:has(.docs-galerie) [data-fen=panneau] .p-onglets{column-gap:0}
-.ov.trame:has(.docs-galerie) [data-fen=panneau] .p-onglet{padding:0 8px}
-.ov.trame:has(.docs-galerie) [data-fen=panneau] .p-onglet.actif::after{left:8px;right:8px}
-.ov.trame:has(.docs-galerie) [data-fen=panneau] .p-tete .f-btn{margin-top:2px}
-.ov.trame:has(.docs-galerie) [data-fen=panneau] .action:disabled{opacity:1;color:var(--contour)}
+/* Onglets du panneau, jointifs comme la planche. */
+.ov.trame:has(.docs-galerie) [data-fen^=panneau] .p-onglets{column-gap:0}
+.ov.trame:has(.docs-galerie) [data-fen^=panneau] .p-onglet{padding:0 8px}
+.ov.trame:has(.docs-galerie) [data-fen^=panneau] .p-onglet.actif::after{left:8px;right:8px}
+.ov.trame:has(.docs-galerie) [data-fen^=panneau] .p-tete .f-btn{margin-top:2px}
+.ov.trame:has(.docs-galerie) [data-fen^=panneau] .action:disabled{opacity:1;color:var(--contour)}
 /* Fiche de fabrication et formulaires : puces et états par jetons. */
 .ov.trame .docs-f .fiche .liste-f>li{min-height:44px}
 .ov.trame .docs-f button.d.lien{font-size:.875rem;font-weight:500;color:var(--primaire)}
@@ -147,6 +165,9 @@
 .ov.trame .docs-f .puce.ajoutee b{color:inherit}
 .ov.trame .docs-f .inter.inactif{opacity:1;color:var(--contour)}
 .ov.trame .docs-f .inter.inactif input{opacity:.6}
+/* Filtres des pièces sous CV spontanés : grisés comme un geste éteint. */
+.ov.trame .docs-f .champ:has(>.saisie:disabled)>:is(label,.saisie){color:var(--contour);cursor:default}
+.ov.th-plein .docs-f .saisie:disabled:hover{border-color:var(--contour)}
 .ov.trame .docs-f .etat-l{font-size:.875rem;color:var(--texte-2)}
 .ov.trame .docs-f .etat-l.cours{color:var(--primaire)}
 .ov.trame .docs-f .etat-l.echec{color:var(--erreur)}

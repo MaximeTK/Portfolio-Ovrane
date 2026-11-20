@@ -1,16 +1,16 @@
 'use client';
-/* eslint-disable @next/next/no-img-element -- les aperçus viennent d'Illusion par le relais, avec la session : l'optimiseur de next/image ne les atteint pas */
 
 import { useEffect, useId, useState } from 'react';
 import { appeler, telecharger } from '../../api';
 import { usePanneau, useVues } from '../../dock/Dock';
 import { AuPied, Confirmer, MarqueAdmin, Panneau, type Elements, type Onglet } from '../../dock/Panneau';
 import { ongletAjoutCompetence, ongletFicheOffre, type DemandeAjout } from '../../partage/FicheOffre';
-import { Couleurs, FONDS, ListeFichiers, RELAIS, court, poids, useFichiers, type Fichier } from './commun';
-import { MODELE_VIDE, type Documents, type Formulaire, type Genre, type Modele, type NomAtelier, type Parametres, type Production } from './index';
+import { ApercuPage, Couleurs, FONDS, ListeFichiers, RELAIS, court, poids, useFichiers, type Fichier } from './commun';
+import { MODELE_VIDE, VIDES, type Documents, type Filtres, type Formulaire, type Genre, type Modele, type NomAtelier, type Parametres, type Production } from './index';
 import { duree } from '../commun';
 import { Action } from '../../elements/Action';
 import { Champ, Interrupteur, ChampSaisie, ChampListe, ChampZone, SectionFiche, LibelleValeur } from '../../elements/Champ';
+import { ChoixCherche } from '../../elements/Menu';
 import { ICONES } from '../../elements/icones';
 import { message, nomFichier, quand, sansJson } from '../../elements/format';
 
@@ -22,18 +22,21 @@ const STATUTS: Record<string, string> = {
 const REPONSES: Record<string, string> = { positive: 'réponse positive', refus: 'refus', reponse: 'réponse reçue' };
 // Ce que « Créer document » propose, un par genre de la galerie
 const CREABLES: [Genre, string][] = [['cv', 'CV'], ['lettre', 'Lettre'], ['spontanes', 'Modèle de CV spontané']];
+// Les choix de la fenêtre Filtres : ce que montre la galerie, et les essais
+const ESSAIS = [{ cle: '', libelle: 'Tous' }, { cle: 'non', libelle: 'Sans les essais' }, { cle: 'oui', libelle: 'Essais seuls' }];
 const hexa = (v?: string) => /^#[0-9a-f]{3,8}$/i.test(v ?? '');
 
 // Éléments, puis sous-fenêtres en onglets ; ajout de compétence avec objet
 export function PanneauDocuments({ d }: { d: Documents }) {
-  const { onglet, ouvrir } = usePanneau();
+  const { onglet, ouvrir, estOuvert } = usePanneau();
   const ouverts = useVues().vues[0].objets;
   // L'ajout d'une compétence, et l'élément où revenir ensuite
   const [demande, setDemande] = useState<{ ajout: DemandeAjout; sorte: string; objet: string } | null>(null);
-  // Refermé, le panneau oublie l'ajout en cours
+  // Panneau refermé, sans fenêtre en plus qui le montre : l'ajout s'oublie
+  const oublie = onglet === null && !estOuvert('ajout-competence');
   useEffect(() => {
-    if (onglet === null) setDemande(null);
-  }, [onglet]);
+    if (oublie) setDemande(null);
+  }, [oublie]);
   const ajouter = (ajout: DemandeAjout, sorte: string, objet: string) => {
     setDemande({ ajout, sorte, objet });
     ouvrir('ajout-competence');
@@ -51,13 +54,13 @@ export function PanneauDocuments({ d }: { d: Documents }) {
     spontane: (nom) => ({
       cle: 'spontane', titre: `Modèle ${court(nom, 14)}`, label: `Modèle de CV spontané · ${nom}`,
       corps: d.parametres ? <FicheModele depart={d.parametres.cv_spontanes?.find((m) => m.nom === nom)} d={d} enregistre={(n) => n !== nom && ouvrir('spontane', n)} />
-        : <p className="texte-f">Lecture du modèle…</p>,
+        : <p className="texte-f" aria-busy>Lecture du modèle…</p>,
       pied: !!d.parametres,
     }),
   };
   const cv = useOngletFabrication(d, 'constructeur');
   const lettre = useOngletFabrication(d, 'lettre');
-  const reglages = useOngletReglages(d, onglet === 'reglages');
+  const reglages = useOngletReglages(d, estOuvert('reglages'), estOuvert('admin'));
   // Poste et profil, communs aux trois documents, tenus par les deux formulaires
   const f = d.formulaires.constructeur;
   // Un seul onglet pour créer : le document choisi en tête, son formulaire dessous
@@ -65,14 +68,14 @@ export function PanneauDocuments({ d }: { d: Documents }) {
     corps: <FicheModele key={d.vierge} depart={MODELE_VIDE} commun={{ profil: f.profil, poste: f.poste }} d={d} enregistre={(nom) => { d.viderModele(); ouvrir('spontane', nom); }} />, pied: true,
   };
   const creer: Onglet = {
-    cle: 'creer-document', titre: 'Créer document',
+    cle: 'creer-document', titre: 'Créer document', groupe: 'creer',
     corps: (
       <>
         <ChampListe id="creer-genre" libelle="Document" value={d.creation} onChange={(e) => d.setCreation(e.target.value as Genre)}>
           {CREABLES.map(([g, nom]) => <option key={g} value={g}>{nom}</option>)}
         </ChampListe>
         <ChampSaisie id="creer-poste" titre="Repris en tête du CV. Vide : celui du profil." libelle="Poste visé" value={f.poste} onChange={(e) => d.changerFormulaire('constructeur', { poste: e.target.value })} />
-        <ChampListe id="creer-profil" libelle="Profil du candidat *" value={f.profil} required onChange={(e) => d.changerFormulaire('constructeur', { profil: e.target.value })}>
+        <ChampListe id="creer-profil" libelle="Profil du candidat" value={f.profil} required onChange={(e) => d.changerFormulaire('constructeur', { profil: e.target.value })}>
           <option value="">— choisir un profil —</option>
           {d.profils.map((p) => <option key={p} value={p}>{sansJson(p)}</option>)}
         </ChampListe>
@@ -81,10 +84,37 @@ export function PanneauDocuments({ d }: { d: Documents }) {
     ),
     pied: fabrique.pied,
   };
-  const objets = Object.keys(elements).filter((c) => ouverts[c] !== undefined && elements[c](ouverts[c])).length + (demande ? 1 : 0);
+  // Un filtre par ligne ; ceux des pièces grisés sous CV spontanés
+  const { genre, filtres, options } = d;
+  const spontanes = genre === 'spontanes';
+  const filtrer = (cle: keyof Filtres, valeur: string) => d.setFiltres({ ...filtres, [cle]: valeur });
+  // « Tous », puis chaque valeur, la choisie même disparue
+  const liste = (cle: 'profil' | 'fond_mode', libelle: string) => (
+    <ChoixCherche id={`filtre-${cle}`} libelle={libelle} valeur={filtres[cle]} disabled={spontanes} choisir={(v) => filtrer(cle, v)}
+      options={[{ valeur: '', nom: 'Tous' }, ...[...new Set([...options[cle], ...(filtres[cle] ? [filtres[cle]] : [])])].map((v) => ({ valeur: v, nom: cle === 'profil' ? sansJson(v) : v }))]} />
+  );
+  const ongletFiltres: Onglet = {
+    cle: 'filtres', titre: 'Filtres', label: 'Filtres des documents', groupe: 'filtres',
+    corps: (
+      <div className="docs-f section-f">
+        {liste('profil', 'Profil')}
+        {liste('fond_mode', 'Fond')}
+        <ChampSaisie id="filtre-depuis" libelle="Depuis" type="date" value={filtres.depuis} disabled={spontanes} onChange={(e) => filtrer('depuis', e.target.value)} />
+        <ChoixCherche id="filtre-essai" libelle="Essais" valeur={filtres.essai} disabled={spontanes} choisir={(v) => filtrer('essai', v)}
+          options={ESSAIS.map((o) => ({ valeur: o.cle, nom: o.libelle }))} />
+      </div>
+    ),
+    // Chaque filtre revient à « Tous » ; la recherche de la rangée reste
+    pied: (
+      <Action disabled={!d.nFiltres} title={d.nFiltres ? undefined : 'Aucun filtre posé'} onClick={() => d.setFiltres({ ...VIDES, q: filtres.q })}>
+        Tout voir
+      </Action>
+    ),
+  };
+  const objets =Object.keys(elements).filter((c) => ouverts[c] !== undefined && elements[c](ouverts[c])).length + (demande ? 1 : 0);
   // Deux objets ouverts : un onglet de geste ne reste que s'il est ouvert
   const peu = objets <= 1;
-  const voulu = (o: Onglet, montre: boolean) => (montre || onglet === o.cle ? [o] : []);
+  const voulu = (o: Onglet, montre: boolean) => (montre || estOuvert(o.cle) ? [o] : []);
   const onglets: Onglet[] = [
     ...(demande ? [ongletAjoutCompetence(demande.ajout, (texte) => {
       setDemande(null);
@@ -95,8 +125,11 @@ export function PanneauDocuments({ d }: { d: Documents }) {
       }
       ouvrir(demande.sorte, demande.objet);
     })] : []),
+    // L'onglet Filtres n'est là que tant qu'il est ouvert, comme dans Offres
+    ...voulu(ongletFiltres, false),
     ...voulu(creer, peu),
-    ...voulu(reglages, peu),
+    ...(d.admin ? voulu(reglages.admin, peu) : []),
+    ...voulu(reglages.onglet, peu),
   ];
   return <Panneau elements={elements} onglets={onglets} />;
 }
@@ -144,7 +177,7 @@ function FichePiece({ p, d, ajouter }: { p: Production; d: Documents; ajouter: (
         <div className="fiche">
           {p.apercu ? (
             <a href={lien} target="_blank" rel="noopener noreferrer" className="grande" title="Ouvrir le fichier">
-              <img className="page-img" src={`${lien}/apercu?v=${encodeURIComponent(p.nom || p.date)}`} alt={`Aperçu ${p.nature === 'cv' ? 'du CV' : 'de la lettre'}`} />
+              <ApercuPage src={`${lien}/apercu?v=${encodeURIComponent(p.nom || p.date)}`} alt={`Aperçu ${p.nature === 'cv' ? 'du CV' : 'de la lettre'}`} />
             </a>
           ) : (
             <div className={`page grande${p.nature === 'lettre' ? ' lettre' : ''}`} style={{ ['--t' as string]: p.fond_accent || '#6E8FFE' }} role="img"
@@ -265,7 +298,7 @@ function useOngletFabrication(d: Documents, nom: NomAtelier): Pick<Onglet, 'corp
 }
 
 // Réglages de tous les CV et lettres ; les renforts partent aussitôt
-function useOngletReglages(d: Documents, actif: boolean): Onglet {
+function useOngletReglages(d: Documents, actif: boolean, actifAdmin: boolean): { onglet: Onglet; admin: Onglet } {
   const p = d.parametres;
   const depart = () => ({ fond: p?.constructeur_fond ?? '', palette: p?.constructeur_palette ?? [], modele: p?.constructeur_modele ?? '',
     prompt: p?.constructeur_prompt_lettre ?? '', notes: p?.constructeur_notes_lettre ?? '' });
@@ -273,19 +306,21 @@ function useOngletReglages(d: Documents, actif: boolean): Onglet {
   const [aSupprimer, setASupprimer] = useState<Fichier | null>(null);
   const pieces = useFichiers('/pieces-lettre', d.dire, actif, 'documents');
   useEffect(() => {
-    if (actif) setBrouillon(depart());
+    if (actif || actifAdmin) setBrouillon(depart());
     // Le brouillon repart des réglages à l'ouverture et à l'enregistrement
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [actif, p]);
-  const change = JSON.stringify(brouillon) !== JSON.stringify(depart());
+  }, [actif, actifAdmin, p]);
+  // Le modèle se règle dans l'onglet Admin ; chaque onglet envoie ses champs
+  const change = JSON.stringify({ ...brouillon, modele: '' }) !== JSON.stringify({ ...depart(), modele: '' });
+  const changeModele = brouillon.modele !== depart().modele;
   const enregistrer = () => void d.enregistrer({
     constructeur_fond: brouillon.fond, constructeur_palette: brouillon.palette, constructeur_prompt_lettre: brouillon.prompt,
-    constructeur_notes_lettre: brouillon.notes, ...(d.admin ? { constructeur_modele: brouillon.modele } : {}),
+    constructeur_notes_lettre: brouillon.notes,
   });
   const modeles = p?.modeles ?? [];
-  return {
-    cle: 'reglages',
-    titre: 'Réglages',
+  const onglet: Onglet = {
+    cle: 'reglages', groupe: 'reglages',
+    titre: 'Réglages · Documents',
     label: 'Réglages · Documents',
     corps: (
       <div className="docs-f" onKeyDown={(e) => {
@@ -301,12 +336,6 @@ function useOngletReglages(d: Documents, actif: boolean): Onglet {
           </div>
         </SectionFiche>
         <SectionFiche titre="Lettre">
-          {d.admin && (
-            <ChampListe id="rg-modele" titre="Celui qui rédige les lettres. Vide : aucune rédaction, le gabarit suffit." libelle={<>Modèle<MarqueAdmin /></>} value={brouillon.modele} onChange={(e) => setBrouillon({ ...brouillon, modele: e.target.value })}>
-                {modeles.map((m) => <option key={m.nom} value={m.nom}>{m.modele && m.modele !== m.nom ? `${m.nom} · ${m.modele}` : m.nom}</option>)}
-                <option value="">— aucun : le gabarit —</option>
-              </ChampListe>
-          )}
           <div className="grille-2">
             <ChampZone id="rg-prompt" titre="Ce que le modèle doit écrire, et comment. Vide : la lettre est assemblée par le gabarit, sans réseau ni jeton." libelle="Prompt de la lettre" rows={3} value={brouillon.prompt} onChange={(e) => setBrouillon({ ...brouillon, prompt: e.target.value })} />
             <ChampZone id="rg-notes" titre="Remises au modèle sous PROJETS : pour chaque projet, le contexte, la difficulté, la décision prise, ce que ça a donné." libelle="Vos notes (PROJETS)" rows={3} value={brouillon.notes} onChange={(e) => setBrouillon({ ...brouillon, notes: e.target.value })} />
@@ -326,6 +355,24 @@ function useOngletReglages(d: Documents, actif: boolean): Onglet {
       </div>
     ),
     pied: <Action plein iconeApres={ICONES.fleche} disabled={!change} title={change ? undefined : "Rien n'a changé"} onClick={enregistrer}>Enregistrer</Action>,
+  };
+  // L'admin a son onglet, comme dans Offres : le modèle de la lettre
+  return {
+    onglet,
+    admin: {
+      cle: 'admin', titre: 'Admin', label: 'Administration de la page Documents', admin: true, groupe: 'reglages',
+      corps: (
+        <div className="docs-f">
+          <SectionFiche titre="Serveur">
+            <ChampListe id="rg-modele" titre="Celui qui rédige les lettres. Vide : aucune rédaction, le gabarit suffit." libelle="Modèle de la lettre" value={brouillon.modele} onChange={(e) => setBrouillon({ ...brouillon, modele: e.target.value })}>
+              {modeles.map((m) => <option key={m.nom} value={m.nom}>{m.modele && m.modele !== m.nom ? `${m.nom} · ${m.modele}` : m.nom}</option>)}
+              <option value="">— aucun : le gabarit —</option>
+            </ChampListe>
+          </SectionFiche>
+        </div>
+      ),
+      pied: <Action plein iconeApres={ICONES.fleche} disabled={!changeModele} title={changeModele ? undefined : "Rien n'a changé"} onClick={() => void d.enregistrer({ constructeur_modele: brouillon.modele })}>Enregistrer</Action>,
+    },
   };
 }
 

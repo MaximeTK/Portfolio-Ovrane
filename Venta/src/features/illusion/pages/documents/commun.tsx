@@ -1,21 +1,57 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- les aperçus viennent d'Illusion par le relais, avec la session : l'optimiseur de next/image ne les atteint pas */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import './commun.css';
 import { appeler, televerser } from '../../api';
 import { repris, useGarder } from '../../stockage';
 
-import { MenuFiltre as Filtre } from '../../elements/Menu';
 import { useAvis as useAvisCommun, type Dire } from '../../elements/Avis';
 import { Action } from '../../elements/Action';
 import { ICONES } from '../../elements/icones';
 import { message } from '../../elements/format';
 
-// Partagé par Documents et Constructeur : icônes, menus, couleurs, fichiers
+// Partagé par Documents et Constructeur : icônes, couleurs, fichiers
 
 // Les fichiers servis tels quels passent par le même relais que appeler()
 export const RELAIS = '/api/illusion/app';
+
+// Aperçus reçus, gardés en mémoire (~45 Ko chacun) : y revenir ne redemande rien
+const APERCUS = new Map<string, string>();
+const APERCUS_MAX = 500;
+
+// Aperçu d'une page : les barres du site tant qu'il charge
+export function ApercuPage({ src, alt = '', repli }: { src: string; alt?: string; repli?: ReactNode }) {
+  const [, setRecu] = useState('');
+  const [echec, setEchec] = useState('');
+  useEffect(() => {
+    const garde = APERCUS.get(src);
+    if (garde) {
+      // Le plus récent passe au bout : les plus anciens sortent d'abord
+      APERCUS.delete(src);
+      APERCUS.set(src, garde);
+      return;
+    }
+    const arret = new AbortController();
+    fetch(src, { credentials: 'same-origin', signal: arret.signal })
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((image) => {
+        APERCUS.set(src, URL.createObjectURL(image));
+        if (APERCUS.size > APERCUS_MAX) {
+          const [vieux, adresse] = APERCUS.entries().next().value!;
+          APERCUS.delete(vieux);
+          URL.revokeObjectURL(adresse);
+        }
+        setRecu(src);
+      })
+      .catch(() => { if (!arret.signal.aborted) setEchec(src); });
+    return () => arret.abort();
+  }, [src]);
+  if (echec === src) return <>{repli}</>;
+  const adresse = APERCUS.get(src);
+  return adresse ? <img className="page-img" src={adresse} alt={alt} decoding="async" />
+    : <span className="barres vivant charge-apercu" role="status" aria-label="Aperçu en chargement"><i /><i /><i /><i /></span>;
+}
 
 
 
@@ -32,19 +68,6 @@ export function poids(octets: number) {
 
 // Avis d'un geste, plus long pour une erreur ; un clic le ferme
 export const useAvis = () => useAvisCommun('avis-doc', true);
-
-// Menu de filtre : choix courant allumé, un clic ailleurs ou Échap le ferme
-export type Choix = { cle: string; libelle: string };
-export function MenuFiltre({ lib, valeur, actif, choix, courant, choisir, titre, children }: {
-  lib?: string; valeur: string; actif: boolean; choix?: Choix[]; courant?: string; choisir?: (cle: string) => void; titre?: string; children?: React.ReactNode;
-}) {
-  return (
-    <Filtre arreter classeHote="filtre-doc" lib={lib} titre={lib ?? 'Type'} valeur={valeur} actif={actif} choix={choix} courant={courant} choisir={choisir} icone={ICONES.chevron}
-      title={titre} aria-label={`${lib ?? 'Type'} : ${titre ?? valeur}`}>
-      {children}
-    </Filtre>
-  );
-}
 
 // Une valeur longue de filtre se raccourcit, entière dans son infobulle
 export const court = (texte: string, n = 16) => (texte.length > n ? `${texte.slice(0, n - 1).trimEnd()}…` : texte);
