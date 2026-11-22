@@ -39,25 +39,21 @@
 
 /* L'avis du dernier geste, posé au bas de la fenêtre ; un clic le ferme. */
 
-/* Éditeur : deux colonnes si possible, sections fermées en étiquettes */
+/* Éditeur : une colonne, chaque section en barre pleine largeur */
 .ov .ed-profil .nom-profil{margin-bottom:10px}
-.ov .ed-profil .colonnes-p{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;align-items:start}
 .ov .ed-profil .champ{margin-bottom:10px}
 .ov .ed-profil .large{grid-column:1/-1}
 .ov .ed-profil .requis{margin-left:4px;text-decoration:none;color:rgb(var(--rouge))}
 .ov .ed-profil .secs{display:flex;flex-wrap:wrap;gap:6px;container-type:inline-size}
-.ov .ed-profil .sec{min-width:0}
-.ov .ed-profil .sec[open]{flex-basis:100%;margin-bottom:6px}
-.ov .ed-profil .sec>summary{display:flex;align-items:center;gap:10px;height:30px;list-style:none;cursor:pointer;font-size:var(--t-petit,10px);font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:rgb(var(--encre));white-space:nowrap}
+.ov .ed-profil .sec{flex-basis:100%;min-width:0}
+.ov .ed-profil .sec[open]{margin-bottom:6px}
+.ov .ed-profil .sec>summary{display:flex;align-items:center;gap:10px;height:30px;border-bottom:1px solid rgb(var(--encre) / .1);list-style:none;cursor:pointer;font-size:var(--t-petit,10px);font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:rgb(var(--encre));white-space:nowrap}
 .ov .ed-profil .sec>summary::-webkit-details-marker{display:none}
 .ov .ed-profil :is(.poignee,.poignee-b){letter-spacing:0;color:rgb(var(--encre) / .45);cursor:grab;user-select:none}
 .ov .ed-profil :is(.poignee,.poignee-b):hover{color:rgb(var(--encre))}
 .ov .ed-profil .sec>summary .chevron{flex:none;width:12px;height:12px;margin-left:auto;transition:transform .2s}
-.ov .ed-profil .sec[open]>summary{margin-bottom:10px;border-bottom:1px solid rgb(var(--encre) / .1)}
+.ov .ed-profil .sec[open]>summary{margin-bottom:10px}
 .ov .ed-profil .sec[open]>summary .chevron{transform:rotate(180deg)}
-.ov .ed-profil .sec:not([open])>summary{gap:6px;height:24px;padding:0 7px;border:1px solid rgb(var(--encre) / .18);font-size:var(--t-petit,9px);letter-spacing:.12em;color:rgb(var(--encre) / .8)}
-.ov .ed-profil .sec:not([open])>summary:hover{border-color:rgb(var(--encre) / .4);color:rgb(var(--encre))}
-.ov .ed-profil .sec:not([open])>summary .chevron{margin-left:0;width:10px;height:10px}
 .ov .ed-profil .en-vol{opacity:.45}
 
 /* Encarts : « À compléter » au trait jaune, profil inutilisable au rouge */
@@ -84,13 +80,18 @@
 .ov .ed-profil .zone-r:empty::before{content:attr(data-exemple);color:rgb(var(--encre) / .4)}
 .ov .ed-profil .zone-r ul{margin-top:4px;padding-left:16px;list-style:disc}
 
-/* Entrées répétables : une carte chacune, deux par deux si possible */
-.ov .ed-profil .bloc{position:relative;margin-bottom:10px;padding:12px 12px 8px 30px;border:1px solid rgb(var(--encre) / .12);background:rgb(var(--noir) / .18)}
-.ov .ed-profil .bloc .poignee-b{position:absolute;left:10px;top:12px}
+/* Entrées répétables : une barre chacune, ouverte au clic, l'ajout en dernier */
+.ov .ed-profil .bloc>summary,.ov .ed-profil .ajout-entree{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;border-bottom:1px solid rgb(var(--encre) / .08);list-style:none;cursor:pointer;color:rgb(var(--encre))}
+.ov .ed-profil .bloc>summary::-webkit-details-marker{display:none}
+.ov .ed-profil .bloc[open]>summary{margin-bottom:10px}
+.ov .ed-profil .bloc>summary .chevron{flex:none;width:12px;height:12px;transition:transform .2s}
+.ov .ed-profil .bloc[open]>summary .chevron{transform:rotate(180deg)}
+.ov .ed-profil .titre-entree{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov .ed-profil .ajout-entree{color:rgb(var(--encre) / .8)}
+.ov .ed-profil .ajout-entree:hover{color:rgb(var(--encre))}
+.ov .ed-profil .ajout-entree svg{flex:none;width:14px;height:14px}
 .ov .ed-profil .grille-6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 12px}
-.ov .ed-profil .pied-bloc{display:flex;justify-content:flex-end}
-.ov .ed-profil .corps-sec>.action.ajout{margin-bottom:4px}
-@container (min-width:740px){.ov .ed-profil .sec[open]>.corps-sec.blocs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;align-items:start}.ov .ed-profil .corps-sec.blocs>.action{grid-column:1/-1;justify-self:start}}
+.ov .ed-profil .pied-bloc{display:flex;justify-content:flex-end;margin-bottom:10px}
 
 /* Un lieu se choisit dans la liste de référence qui s'ouvre sous le champ. */
 .ov .ed-profil .champ-lieu{position:relative}
@@ -123,18 +124,18 @@
 .ov.trame [data-fen=profils] .confirmer.copie .saisie{height:auto;min-height:40px}
 .ov.trame [data-fen=profils] .confirmer.copie .lib-champ{margin-right:0}
 .ov.trame [data-fen=profils]>.prise+.outils~.confirmer{padding-left:52px}
-/* Éditeur : sections en 14 px, fermées en puces, poignées lisibles. */
+/* Éditeur : sections en 14 px, barres pleine largeur, poignées lisibles. */
 .ov.trame .ed-profil .mono{font-family:inherit;font-size:.875rem}
 .ov.trame .ed-profil .requis{color:var(--erreur)}
-.ov.trame .ed-profil .sec>summary{height:auto;min-height:44px;border-radius:8px;font-size:.875rem;font-weight:500;color:var(--texte);transition:background-color .15s var(--courbe)}
-.ov.trame .ed-profil .sec[open]>summary{border-bottom:1px solid var(--filet);border-radius:8px 8px 0 0}
+.ov.trame .ed-profil .sec>summary{height:auto;min-height:44px;border-bottom:1px solid var(--filet);border-radius:8px 8px 0 0;font-size:.875rem;font-weight:500;color:var(--texte);transition:background-color .15s var(--courbe)}
 .ov.trame .ed-profil .sec>summary:hover{background:var(--surface-basse)}
 .ov.trame .ed-profil .sec>summary .chevron{width:18px;height:18px;color:var(--texte-2)}
-.ov.trame .ed-profil .sec:not([open])>summary{height:auto;min-height:44px;padding:0 12px;border:1px solid var(--contour);font-size:.875rem;color:var(--texte)}
-.ov.trame .ed-profil .sec:not([open])>summary:hover{border-color:var(--contour);color:var(--texte)}
-.ov.trame .ed-profil .sec:not([open])>summary .chevron{width:18px;height:18px}
 .ov.trame .ed-profil :is(.poignee,.poignee-b){color:var(--texte-2)}
 .ov.trame .ed-profil :is(.poignee,.poignee-b):hover{color:var(--texte)}
+/* Puces : à la hauteur des autres saisies, pleines comme dans Recherches. */
+.ov.trame .ed-profil .saisie-puces{min-height:48px}
+.ov.trame .ed-profil .saisie-puces .puce{background:var(--surface-moyenne);border-color:var(--surface-moyenne);color:var(--texte)}
+.ov.th-verre .ed-profil .saisie-puces .puce{background:rgb(var(--encre) / .14);border-color:transparent}
 /* Encarts : pleins et teintés, à la place du trait de couleur. */
 .ov.trame .ed-profil .encart{padding:12px;border-left:0;border-radius:12px;background:var(--attente-doux);color:var(--attente)}
 .ov.trame .ed-profil .encart.rouge{background:var(--erreur-douce);color:var(--sur-erreur-douce)}
@@ -160,7 +161,11 @@
 .ov.th-verre .ed-profil :is(.barre-r,.zone-r){background:rgb(var(--noir) / .25)}
 .ov.th-verre .ed-profil .barre-r{border-top-color:transparent;border-inline-color:transparent}
 .ov.th-verre .ed-profil .zone-r:not(:focus){border-color:transparent}
-/* Entrées répétables : cartes à filet, poignée sur le premier champ. */
-.ov.trame .ed-profil .bloc{padding:12px 12px 8px 36px;border:1px solid var(--filet);border-radius:12px;background:var(--surface)}
-.ov.trame .ed-profil .bloc .poignee-b{left:12px}
+/* Entrées répétables : barres de 44 px un cran en retrait, champs alignés. */
+.ov.trame .ed-profil .bloc>summary,.ov.trame .ed-profil .ajout-entree{min-height:44px;padding:0 12px;border-bottom:1px solid var(--filet);border-radius:8px 8px 0 0;font-size:.875rem;color:var(--texte);transition:background-color .15s var(--courbe)}
+.ov.trame .ed-profil :is(.bloc>summary,.ajout-entree):hover{background:var(--surface-basse)}
+.ov.trame .ed-profil .bloc>summary .chevron{width:18px;height:18px;color:var(--texte-2)}
+.ov.trame .ed-profil .ajout-entree{color:var(--primaire)}
+.ov.trame .ed-profil .ajout-entree svg{width:18px;height:18px}
+.ov.trame .ed-profil .bloc>:not(summary){padding-inline:12px}
 .ov.trame .ed-profil .lieux .menu-option{min-height:44px;font-size:.875rem}

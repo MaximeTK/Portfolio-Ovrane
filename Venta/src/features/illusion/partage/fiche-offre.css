@@ -1,20 +1,51 @@
 /* Fiche d'une offre partagée par les pages qui en montrent une. */
 .ov .avis-fiche{margin:0 0 12px !important;padding:6px 10px;border-left:2px solid rgb(var(--encre) / .6);background:rgb(var(--encre) / .06);font-size:var(--t-corps,12px);line-height:1.4;color:rgb(var(--encre));overflow-wrap:anywhere}
 .ov .avis-fiche.erreur{border-left-color:rgb(var(--rouge-3));background:rgb(var(--rouge-3) / .08);color:rgb(var(--rouge-2))}
-.ov .fiche-offre .f-meta .lien-d{font-size:var(--t-petit,11px)}
 .ov .fiche-offre .refus,.ov .saisies-f .refus{color:rgb(var(--rouge))}
-.ov .fiche-offre .cle-offre{grid-column:span 2}
-.ov .fiche-offre .cle-offre .mono{font-size:var(--t-petit,11px);color:rgb(var(--encre) / .7)}
 .ov .fiche-offre .def .d{font-size:var(--t-corps,12px)}
 .ov .fiche-offre .lien{font:inherit;cursor:pointer;overflow-wrap:anywhere}
-/* Suivi : le carré dit ce qui est arrivé, de la couleur de l'état. */
-.ov .carre.s-vert{color:rgb(var(--vert))}.ov .carre.s-jaune{color:rgb(var(--jaune))}.ov .carre.s-orange{color:rgb(var(--orange))}.ov .carre.s-bleu{color:rgb(var(--bleu))}.ov .carre.s-rouge{color:rgb(var(--rouge))}
+/* Fiche à onglets : tête et onglets fixes, seule la vue choisie défile. */
+.ov .p-vue>.f-corps:has(>.fiche-offre){display:flex;flex-direction:column;padding:0}
+.ov .fiche-offre{flex:1;min-height:0;display:flex;flex-direction:column}
+.ov .fiche-offre>.f-tete{flex:none;margin:0;padding:16px 16px 0}
+.ov .fiche-offre .ent-fo{font-weight:500;color:var(--texte)}
+/* Statut : pastille teintée de la couleur du suivi, son point en tête. */
+.ov .statut-fo{display:inline-flex;align-items:center;gap:8px;min-height:28px;padding:0 12px;background:color-mix(in srgb,var(--c,var(--texte-2)) 14%,transparent);font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--c,var(--texte-2));white-space:nowrap}
+.ov .statut-fo::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:currentColor}
+.ov:not(.th-plein) .statut-fo::before{box-shadow:0 0 6px currentColor}
+.ov.th-plein .statut-fo{border-radius:8px}
+.ov .statut-fo.s-vert{--c:var(--c-envoi)}.ov .statut-fo.s-jaune{--c:var(--c-afaire)}.ov .statut-fo.s-orange{--c:var(--c-relance)}
+.ov .statut-fo.s-bleu{--c:var(--c-reponse)}.ov .statut-fo.s-rouge{--c:var(--c-refus)}
+/* Onglets : soulignés comme ceux du panneau, posés sur un filet. */
+.ov .onglets-fo{flex:none;display:flex;flex-wrap:wrap;margin-top:8px;padding:0 4px;border-bottom:1px solid var(--filet)}
+.ov .onglet-fo{position:relative;min-height:48px;padding:0 12px;border-radius:24px;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte-2);white-space:nowrap;transition:background-color .15s var(--courbe)}
+.ov .onglet-fo:hover{background:var(--surface-moyenne)}
+.ov .onglet-fo[aria-selected=true]{color:var(--primaire)}
+.ov .onglet-fo[aria-selected=true]::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--primaire)}
+/* Vue d'un onglet : sections empilées à 20 px, sans marge propre. */
+.ov .vue-fo{flex:1;min-height:0;display:flex;flex-direction:column;gap:20px;overflow-x:hidden;overflow-y:auto;padding:16px}
+.ov .vue-fo[hidden]{display:none}
+@supports not selector(::-webkit-scrollbar){.ov.trame .vue-fo{scrollbar-width:thin;scrollbar-color:rgb(var(--encre) / .28) transparent}}
+.ov.trame .fiche-offre .vue-fo>.section-f+.section-f{margin-top:0}
+.ov .fiche-offre .vue-fo>.texte-f{margin-bottom:0 !important}
+.ov .fiche-offre .section-f>h3{display:flex;align-items:center;gap:8px}
+.ov .fiche-offre .reponse-fo{margin-left:auto;font-size:.875rem;font-weight:400}
+.ov .fiche-offre .section-f>.action{margin:4px 0 0 -8px}
+.ov .actions-fo{display:flex;flex-wrap:wrap;gap:4px;margin:0 -8px}
+/* Aperçu en deux colonnes ; les compétences sur une seule. */
+.ov.trame .fiche-offre .grille-fiche{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.ov.trame .fiche-offre .competences-fo .grille-fiche{grid-template-columns:minmax(0,1fr)}
+.ov.trame .fiche-offre .def .lien{min-height:0}
+/* Documents envoyés : un en-tête, puis une ligne par pièce et son geste. */
+.ov.trame .fiche-offre .docs-fo>h3{min-height:48px;margin:0;border-top:1px solid var(--filet)}
+.ov .pieces-fo>li{display:flex;align-items:center;gap:12px;min-height:52px}
+.ov .pieces-fo>li>svg{flex:none;width:20px;height:20px;color:var(--texte-2)}
+.ov .nom-fo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ov.trame .fiche-offre .nom-fo .lien{display:block;align-self:flex-start;max-width:100%;min-height:0;overflow:hidden;text-align:left;text-overflow:ellipsis;white-space:nowrap}
 /* Compétence manquante : lilas, la coche dit qu'elle est ajoutée. */
 .ov .puce.ajoutee{border-color:rgb(var(--violet) / .55);color:rgb(var(--violet))}
-.ov .bloc-f>summary .compteur{margin-left:4px}
-.ov .bloc-f .action{margin-top:4px}
-.ov .bloc-f .liste-f>li{flex-wrap:wrap;row-gap:0;padding:4px 0}
-.ov .bloc-f .liste-f .lien-d{margin-left:12px}
+.ov .fiche-offre .liste-f>li{flex-wrap:wrap;row-gap:0;padding:4px 0}
+.ov .fiche-offre .liste-f .lien-d{margin-left:12px}
 .ov .annonce-f{white-space:pre-wrap}
 /* Ce qui a été saisi : question, valeur, origine et signalement. */
 .ov .saisies-f .q{flex:1 1 100%;color:rgb(var(--encre) / .7);font-size:var(--t-petit,11.5px)}
@@ -38,15 +69,10 @@
 .ov .titre-ajout{margin-bottom:8px;font-size:14px;font-weight:600;line-height:1.3}
 .ov .actions-ajout{display:flex;justify-content:flex-end;gap:22px;margin-top:6px}
 
-/* Thèmes plats : avis teintés, textes seconds lisibles, suivi par jetons. */
-.ov.trame .fiche-offre .f-meta .lien-d{font-size:.875rem}
+/* Thèmes plats : avis teintés, textes seconds lisibles, annonce à l'encre. */
 .ov.trame .fiche-offre .refus,.ov.trame .saisies-f .refus{color:var(--erreur)}
-.ov.trame .fiche-offre .cle-offre .mono{font-size:.75rem;color:var(--texte-2)}
 .ov.trame .fiche-offre .def .d{font-size:.875rem}
-.ov.trame .carre.s-vert{color:var(--ok)}
-.ov.trame .carre.s-jaune,.ov.trame .carre.s-orange{color:var(--attente)}
-.ov.trame .carre.s-bleu{color:var(--info)}
-.ov.trame .carre.s-rouge{color:var(--erreur)}
+.ov.trame .fiche-offre .annonce-f{color:var(--texte)}
 .ov.trame .puce.ajoutee{border-color:var(--primaire);background:var(--primaire-doux);color:var(--sur-primaire-doux)}
 .ov.trame .saisies-f .q{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
 /* Préparation : questions en 14 px, réponses et notes en texte second. */

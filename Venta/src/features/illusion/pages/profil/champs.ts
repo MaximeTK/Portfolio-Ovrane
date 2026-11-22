@@ -89,16 +89,8 @@ const CHAMPS_MOTIVATIONS: Champ[] = [
   { cle: 'ton', libelle: 'Ton des lettres', type: 'choix', choix: ['formel', 'direct', 'chaleureux', "miroir de l'annonce"] },
 ];
 
-export const CHAMPS_RECHERCHE: Champ[] = [
-  { cle: 'intitule', libelle: 'Intitulé visé', exemple: 'Développeur Python' },
-  { cle: 'mots_a_taper', libelle: 'Mots à taper', type: 'liste', exemple: 'Développeur, Python, Backend' },
-  { cle: 'lieu', libelle: 'Lieu', exemple: 'Lyon' },
-  { cle: 'contrat', libelle: 'Contrat', exemple: 'CDI' },
-  { cle: 'a_eviter', libelle: 'Intitulés à éviter', type: 'liste', exemple: 'Alternance, Stage', large: true },
-];
-
 export const CHAMPS_DIVERS: Champ[] = [
-  { cle: 'savoir_etre', libelle: 'Savoir-être', type: 'lignes', exemple: 'Un par ligne.', large: true },
+  { cle: 'savoir_etre', libelle: 'Savoir-être', type: 'lignes', exemple: 'Rigueur, Curiosité', large: true },
   { cle: 'centres_interet', libelle: "Centres d'intérêt", type: 'liste', exemple: 'Randonnée, Photographie', large: true },
 ];
 
@@ -144,9 +136,14 @@ export const RUBRIQUES: Rubrique[] = [
     { cle: 'niveau', libelle: 'Niveau', exemple: 'courant', col: 2 },
     { cle: 'cecrl', libelle: 'Niveau CECRL', type: 'choix', choix: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'Langue maternelle'], col: 2 },
   ] },
-  { cle: 'forces', titre: 'Forces', singulier: 'une force', champs: [
+  { cle: 'forces', titre: 'Forces et faiblesses', singulier: 'une force', champs: [
     { cle: 'force', libelle: 'Force', exemple: 'Rigueur', col: 6 },
     { cle: 'preuve', libelle: 'Sa preuve', type: 'texte_long', col: 6, exemple: 'Un fait vécu qui la montre.' },
+  ] },
+  // Montrées avec les forces, rangées à part : aucune lettre ne les cite
+  { cle: 'faiblesses', titre: 'Faiblesses', singulier: 'une faiblesse', champs: [
+    { cle: 'faiblesse', libelle: 'Faiblesse', exemple: 'Perfectionnisme', col: 6 },
+    { cle: 'travail', libelle: 'Ce que vous en faites', type: 'texte_long', col: 6, exemple: 'Comment vous la corrigez au quotidien.' },
   ] },
   // Reprises mot pour mot : le chiffre n'est jamais inventé, il vient d'ici
   { cle: 'realisations', titre: 'Réalisations chiffrées', singulier: 'une réalisation', champs: [
@@ -182,12 +179,12 @@ export const GROUPES: { cle: string; titre: string; champs: Champ[] }[] = [
 ];
 
 // Ordre par défaut des sections ; celui du profil passe devant, le CV le suit
-export const SECTIONS = ['identite', 'presentation', 'situation', 'remuneration', 'recherche', 'experiences', 'projets', 'formations',
+export const SECTIONS = ['identite', 'presentation', 'situation', 'remuneration', 'experiences', 'projets', 'formations',
   'certifications', 'langues', 'competences', 'divers', 'motivations', 'forces', 'realisations', 'histoires', 'reponses_types', 'reponses_fixes'];
 
 export const TITRES: Record<string, string> = {
   ...Object.fromEntries([...GROUPES, ...RUBRIQUES].map((g) => [g.cle, g.titre])),
-  recherche: 'Recherche', competences: 'Compétences', divers: "Savoir-être et centres d'intérêt",
+  competences: 'Compétences', divers: "Savoir-être et centres d'intérêt",
 };
 
 // Les champs ajoutés au profil de tous, tels que /schema-profil les rend

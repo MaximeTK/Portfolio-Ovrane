@@ -17,7 +17,7 @@ export class ErreurIllusion extends Error {
 
 type Methode = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-const RACINE = '/api/illusion/app';
+export const RACINE = '/api/illusion/app';
 
 // Les lectures d'une section partent avec elle, sans attendre derrière
 let lectures = new AbortController();

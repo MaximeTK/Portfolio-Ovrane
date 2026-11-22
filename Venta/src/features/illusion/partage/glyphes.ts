@@ -14,11 +14,16 @@ const MORCEAUX =
 const HORS = 'textarea,select,option,svg,script,style';
 // Durées en ms : toute transition dure 300, effacement et voile compris dedans
 export const DUREES = { effacer: 130, ouvrir: DUREE_RANGEMENT, voile: 120, contenu: DUREE_RANGEMENT, signal: DUREE_RANGEMENT, canaux: DUREE_RANGEMENT };
+// Après la vague, le contenu qui arrive s'écrit encore pendant ce temps (ms)
+const ATTENTE = 1500;
+// Un geste dans la fenêtre clôt son arrivée : la suite vient de lui
+const GESTES = ['pointerdown', 'keydown', 'wheel'];
 
 export type Controle = { fini: Promise<void>; annuler: () => void };
 // `texte` : seul le texte s'écrit, avec un bref éclat blanc, sans dépli
 type Options = { duree: number; delai?: number; texte?: boolean };
 type Texte = { n: Text; v0: string; dernier: string; debut: number; fin: number; fait: boolean };
+type Mesure = { el: HTMLElement; b: DOMRect };
 
 const RIEN: Controle = { fini: Promise.resolve(), annuler: () => {} };
 
@@ -39,15 +44,42 @@ function aLAvancement(v0: string, p: number) {
   return v0.slice(0, pose) + brouiller(v0.slice(pose, ecrit));
 }
 
-// Morceaux visibles de la cible hors ceux d'un autre ; sinon la cible entière
-function morceauxDe(cible: Element, r: DOMRect, h: number): HTMLElement[] {
-  const morceaux = Array.from(cible.querySelectorAll<HTMLElement>(MORCEAUX)).filter((el) => {
-    const porteur = el.parentElement?.closest(MORCEAUX);
-    if (porteur && cible.contains(porteur)) return false;
+const texteDirect = (el: Element) => Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && LETTRE.test(n.nodeValue ?? ''));
+
+// Un bloc qui se dessine : fond, bord, ombre, flou ou pseudo-élément
+function orne(el: Element) {
+  const s = getComputedStyle(el);
+  if (s.backgroundImage !== 'none' || s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.boxShadow !== 'none' || s.backdropFilter !== 'none') return true;
+  if (parseFloat(s.borderTopWidth) + parseFloat(s.borderRightWidth) + parseFloat(s.borderBottomWidth) + parseFloat(s.borderLeftWidth) > 0) return true;
+  return ['::before', '::after'].some((p) => !['none', 'normal'].includes(getComputedStyle(el, p).content));
+}
+
+// Morceaux visibles sous ces racines : ceux de la liste, sinon des blocs
+function morceauxDe(racines: Iterable<Element>, haut: number, h: number): Mesure[] {
+  const mesures: Mesure[] = [];
+  const dedans = (b: DOMRect) => b.width > 0 && b.height > 0 && b.bottom >= haut && b.top <= haut + h;
+  // Un bloc sans morceau de la liste en est un ; grand et nu, il se partage
+  const decouper = (el: Element) => {
     const b = el.getBoundingClientRect();
-    return b.width > 0 && b.height > 0 && b.bottom >= r.top && b.top <= r.top + h;
-  });
-  return morceaux.length ? morceaux : [cible as HTMLElement];
+    if (!b.width && !b.height) {
+      if (getComputedStyle(el).display === 'contents') for (const c of el.children) decouper(c);
+      return;
+    }
+    if (!dedans(b)) return;
+    // Un verre dedans perdrait son flou sous la découpe : il se découpe seul
+    const verre = !el.classList.contains('verre') && !!el.querySelector('.verre');
+    if (el.childElementCount && !texteDirect(el) && (verre || (b.height > Math.max(120, h / 4) && !orne(el)))) for (const c of el.children) decouper(c);
+    else mesures.push({ el: el as HTMLElement, b });
+  };
+  const parcourir = (el: Element) => {
+    if (el.matches(MORCEAUX)) {
+      const b = el.getBoundingClientRect();
+      if (dedans(b)) mesures.push({ el: el as HTMLElement, b });
+    } else if (el.querySelector(MORCEAUX)) for (const c of el.children) parcourir(c);
+    else decouper(el);
+  };
+  for (const el of racines) parcourir(el);
+  return mesures;
 }
 
 function textesDe(el: Element): Text[] {
@@ -64,40 +96,53 @@ function animer(cible: Element, sens: 'ecrire' | 'effacer', { duree, delai = 0, 
   const ecrit = sens === 'ecrire';
   // Thèmes pleins : mêmes morceaux, moments et durées, sans glyphes
   const plat = !!document.querySelector('.ov.th-plein');
-  const r = cible.getBoundingClientRect();
+  const t0 = performance.now();
   // Fenêtre qui glisse : son contenu est déjà à sa hauteur finale
-  const fige = (cible as HTMLElement).dataset?.fige;
-  const h = fige ? parseFloat(fige.split(' ')[1]) : r.height;
+  const hauteur = (r: DOMRect) => {
+    const fige = (cible as HTMLElement).dataset?.fige;
+    return fige ? parseFloat(fige.split(' ')[1]) : r.height;
+  };
+  const r = cible.getBoundingClientRect();
   const anims: Animation[] = [];
+  // Morceaux arrivés après le départ, chacun repris à sa fin
+  const tard: Animation[] = [];
   const textes: Texte[] = [];
+  const vus = new WeakSet<Element>();
   if (texte && plat) anims.push(cible.animate([{ opacity: ecrit ? 0 : 1 }, { opacity: ecrit ? 1 : 0 }], { duration: duree, delay: delai, easing: 'ease-out', fill: 'backwards' }));
   else if (texte) {
     anims.push(cible.animate([{ filter: 'drop-shadow(0 0 3px rgb(255 255 255 / .125))' }, { filter: 'none' }], { duration: duree * 2, delay: delai, easing: 'ease-out' }));
     for (const n of textesDe(cible)) textes.push({ n, v0: n.nodeValue ?? '', dernier: n.nodeValue ?? '', debut: delai, fin: delai + duree, fait: false });
   }
-  // Mesures d'abord : une mesure après une animation recalcule toute la page
-  const mesures = (texte ? [] : morceauxDe(cible, r, h)).map((el) => ({ el, b: el.getBoundingClientRect() }));
-  for (const { el, b } of mesures) {
-    // 0 au milieu de la cible, 1 à ses bords : l'écriture part du milieu
-    const ecart = h ? Math.min(1, Math.abs((b.top + b.height / 2 - r.top) / h - 0.5) * 2) : 0;
-    const depart = delai + (ecrit ? ecart * 0.4 : (1 - ecart) * 0.35) * duree;
-    const longueur = (ecrit ? 0.45 : 0.6) * duree;
-    anims.push(
-      el.animate(
-        ecrit
-          ? plat
-            ? [{ opacity: 0, clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0% 0 0%)', offset: 0.4 }, { opacity: 1, clipPath: 'inset(0 0% 0 0%)' }]
-            // Sans opacité : une découpe nulle le cache, sans couche par morceau
-            : [{ clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0% 0 0%)' }]
-          : [{ opacity: 1, clipPath: 'inset(0 0% 0 0%)' }, { opacity: 0, clipPath: 'inset(0 50% 0 50%)' }],
-        { duration: longueur, delay: depart, easing: ecrit ? 'cubic-bezier(.2,.7,.3,1)' : 'cubic-bezier(.5,0,.75,0)', fill: ecrit ? 'both' : 'forwards' },
-      ),
-    );
-    const debut = depart + (ecrit ? 0.05 * duree : 0);
-    for (const n of plat ? [] : textesDe(el)) {
-      const v0 = n.nodeValue ?? '';
-      textes.push({ n, v0, dernier: v0, debut, fin: debut + longueur, fait: false });
+  // La vague part à `o` ms ; `maintenant` : son temps déjà écoulé
+  const lancer = (mesures: Mesure[], haut: number, h: number, o: number, maintenant: number, liste: Animation[]) => {
+    for (const { el, b } of mesures) {
+      vus.add(el);
+      // 0 au milieu de la cible, 1 à ses bords : l'écriture part du milieu
+      const ecart = h ? Math.min(1, Math.abs((b.top + b.height / 2 - haut) / h - 0.5) * 2) : 0;
+      const depart = o + (ecrit ? ecart * 0.4 : (1 - ecart) * 0.35) * duree;
+      const longueur = (ecrit ? 0.45 : 0.6) * duree;
+      liste.push(
+        el.animate(
+          ecrit
+            ? plat
+              ? [{ opacity: 0, clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0% 0 0%)', offset: 0.4 }, { opacity: 1, clipPath: 'inset(0 0% 0 0%)' }]
+              // Sans opacité : une découpe nulle le cache, sans couche par morceau
+              : [{ clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0% 0 0%)' }]
+            : [{ opacity: 1, clipPath: 'inset(0 0% 0 0%)' }, { opacity: 0, clipPath: 'inset(0 50% 0 50%)' }],
+          { duration: longueur, delay: depart - maintenant, easing: ecrit ? 'cubic-bezier(.2,.7,.3,1)' : 'cubic-bezier(.5,0,.75,0)', fill: ecrit ? 'both' : 'forwards' },
+        ),
+      );
+      const debut = depart + (ecrit ? 0.05 * duree : 0);
+      for (const n of plat ? [] : textesDe(el)) {
+        const v0 = n.nodeValue ?? '';
+        textes.push({ n, v0, dernier: v0, debut, fin: debut + longueur, fait: false });
+      }
     }
+  };
+  // Mesures d'abord : une mesure après une animation recalcule toute la page
+  if (!texte) {
+    const h = hauteur(r), mesures = morceauxDe(cible.querySelectorAll(CONTENU), r.top, h);
+    lancer(mesures.length ? mesures : [{ el: cible as HTMLElement, b: r }], r.top, h, delai, 0, anims);
   }
 
   const poser = (t: Texte, valeur: string) => {
@@ -111,49 +156,111 @@ function animer(cible: Element, sens: 'ecrire' | 'effacer', { duree, delai = 0, 
   // Un morceau est caché par son animation : son texte attend la première image
   if (texte) textes.forEach((t) => poser(t, aLAvancement(t.v0, ecrit ? 0 : 1)));
 
+  // Vrai tant qu'un texte reste à écrire
+  const avancer = (t: number) => {
+    let reste = false;
+    for (const x of textes) {
+      if (x.fait) continue;
+      if (t >= x.fin) { poser(x, x.v0); x.fait = true; continue; }
+      reste = true;
+      // Pas encore ouvert : sa découpe le cache, rien à réécrire
+      if (t < x.debut - 32) continue;
+      const p = t <= x.debut ? 0 : (t - x.debut) / (x.fin - x.debut);
+      poser(x, aLAvancement(x.v0, ecrit ? p : 1 - p));
+    }
+    return reste;
+  };
+  // Arrivés pendant la pause d'un passage : ils repartent avec la vague
+  const enPause: Animation[] = [];
   let image = 0;
   let annule = false;
-  const t0 = performance.now();
-  const textesFinis = new Promise<void>((fin) => {
-    const pas = (maintenant: number) => {
-      if (annule) return fin();
-      const t = maintenant - t0;
-      let reste = false;
-      for (const x of textes) {
-        if (x.fait) continue;
-        if (t >= x.fin) { poser(x, x.v0); x.fait = true; continue; }
-        reste = true;
-        // Pas encore ouvert : sa découpe le cache, rien à réécrire
-        if (t < x.debut - 32) continue;
-        const p = t <= x.debut ? 0 : (t - x.debut) / (x.fin - x.debut);
-        poser(x, aLAvancement(x.v0, ecrit ? p : 1 - p));
-      }
-      if (reste) image = requestAnimationFrame(pas);
-      else fin();
-    };
-    image = requestAnimationFrame(pas);
-  });
+  let tourne = true;
+  let finTextes = () => {};
+  const textesFinis = new Promise<void>((fin) => { finTextes = fin; });
+  const pas = (maintenant: number) => {
+    if (annule) return finTextes();
+    if (enPause.length && anims[0]?.playState !== 'paused') enPause.splice(0).forEach((a) => a.play());
+    tourne = avancer(maintenant - t0) || enPause.length > 0;
+    if (tourne) image = requestAnimationFrame(pas);
+    else finTextes();
+  };
+  image = requestAnimationFrame(pas);
   const fini = Promise.all([textesFinis, ...anims.map((a) => a.finished.catch(() => {}))]).then(() => {
     // Écrit : style repris ; effacé : repliés jusqu'à l'annulation, fenêtre cachée
     if (ecrit || texte) anims.forEach((a) => a.cancel());
   });
-  // Contenu encore en lecture (aria-busy) : il s'écrit à son tour en arrivant
+
+  // Contenu posé après le départ : il rejoint la vague, ou en lance une à lui
+  const ajouter = (ms: MutationRecord[]) => {
+    const couvert = (n: Element) => {
+      for (let e: Element | null = n; e && e !== cible; e = e.parentElement) if (vus.has(e)) return true;
+      return false;
+    };
+    const nouveaux: Element[] = [];
+    for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element && cible.contains(n) && !couvert(n)) nouveaux.push(n);
+    const racines = nouveaux.filter((n) => !nouveaux.some((x) => x !== n && x.contains(n)));
+    if (!racines.length) return;
+    const rc = cible.getBoundingClientRect();
+    const mesures = morceauxDe(racines, rc.top, hauteur(rc)).filter(({ el }) => !vus.has(el));
+    if (!mesures.length) return;
+    // L'horloge de la vague : figée avec elle pendant la pause d'un passage
+    const t = performance.now() - t0, horloge = anims[0]?.currentTime ?? null;
+    const vague = typeof horloge === 'number' ? horloge : t;
+    const joint = vague < delai + 0.25 * duree;
+    const liste: Animation[] = [];
+    lancer(mesures, rc.top, hauteur(rc), joint ? delai : t, joint ? vague : t, liste);
+    for (const a of liste) {
+      tard.push(a);
+      a.finished.then(() => a.cancel(), () => {});
+      if (anims[0]?.playState === 'paused') {
+        a.pause();
+        enPause.push(a);
+      }
+    }
+    avancer(t);
+    if (!tourne && !annule) {
+      tourne = true;
+      image = requestAnimationFrame(pas);
+    }
+  };
+  // Lecture en cours (aria-busy) : quand elle finit, la cible s'écrit de nouveau
+  const occupe = ecrit && !texte && !!cible.querySelector('[aria-busy="true"]');
+  let generique = ecrit && !texte;
   let suite: Controle | null = null;
-  const attente: MutationObserver | null = ecrit && !texte && cible.querySelector('[aria-busy="true"]') ? new MutationObserver(() => {
-    if (cible.querySelector('[aria-busy="true"]')) return;
-    attente?.disconnect();
-    suite = animer(cible, 'ecrire', { duree });
+  let minuteur = 0;
+  const arreter = () => {
+    suivi?.disconnect();
+    clearTimeout(minuteur);
+    for (const g of GESTES) cible.removeEventListener(g, clore, true);
+  };
+  const clore = () => {
+    generique = false;
+    if (!occupe) arreter();
+  };
+  const suivi = ecrit && !texte ? new MutationObserver((ms) => {
+    if (occupe && !cible.querySelector('[aria-busy="true"]')) {
+      arreter();
+      tard.forEach((a) => a.cancel());
+      suite = animer(cible, 'ecrire', { duree });
+      return;
+    }
+    if (generique) ajouter(ms);
   }) : null;
-  attente?.observe(cible, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-busy'] });
+  if (suivi) {
+    suivi.observe(cible, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-busy'] });
+    for (const g of GESTES) cible.addEventListener(g, clore, true);
+    minuteur = window.setTimeout(clore, delai + duree + ATTENTE);
+  }
   return {
     fini,
     annuler: () => {
       annule = true;
-      attente?.disconnect();
+      arreter();
       suite?.annuler();
       cancelAnimationFrame(image);
       rendre();
       anims.forEach((a) => a.cancel());
+      tard.forEach((a) => a.cancel());
     },
   };
 }

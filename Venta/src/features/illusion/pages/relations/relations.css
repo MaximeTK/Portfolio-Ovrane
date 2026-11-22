@@ -74,7 +74,6 @@
 /* Deux rangées de puces entières avant le défilement. */
 .ov.trame [data-fen=nuage] .trouvees-r{gap:6px;max-height:76px;padding:0 16px 6px}
 .ov.trame [data-fen=nuage] .trouvees-r .puce:hover{border-color:var(--primaire);color:var(--primaire)}
-.ov.trame [data-fen=nuage]>.prise+.outils~.confirmer{padding-left:52px}
 /* Points : foncés sur le clair, clairs sur le sombre, liseré de surface. */
 .ov.th-clair [data-fen=nuage] .point-r{fill:oklch(55% .15 var(--t))}
 .ov.th-sombre [data-fen=nuage] .point-r{fill:oklch(78% .13 var(--t))}

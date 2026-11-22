@@ -153,7 +153,8 @@ function Flottante({ titre, admin, fermer, children }: { titre: string; admin?: 
   useEffect(() => {
     // Capturé sur la fenêtre : Échap ferme cette fenêtre avant le panneau
     const echap = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      // Une confirmation ouverte au-dessus prend Échap pour elle seule
+      if (e.key !== 'Escape' || document.querySelector('dialog:modal')) return;
       e.stopPropagation();
       fermer();
     };

@@ -74,6 +74,22 @@ export function retenirLocal(cle: string, valeur: string) {
   }
 }
 
+// Préférences du navigateur (voix, teinte, flou, opacité), relues à l'arrivée
+export function reprendrePreferences() {
+  try {
+    const ui = useUIStore.getState();
+    if (localStorage.getItem(CLE_SON) === '1') useUIStore.setState({ sonCoupe: true });
+    const verre = localStorage.getItem(CLE_VERRE);
+    if (verre !== null && Number(verre) >= 0 && Number(verre) <= VERRE_MAX) ui.reglerVerre(Number(verre));
+    const flou = localStorage.getItem(CLE_FLOU);
+    if (flou !== null && Number(flou) >= 0 && Number(flou) <= FLOU_MAX) ui.reglerFlou(Number(flou));
+    const plein = localStorage.getItem(CLE_PLEIN);
+    if (plein !== null && Number(plein) >= 0 && Number(plein) <= 1) ui.reglerPlein(Number(plein));
+  } catch {
+    // Stockage bloqué : réglages par défaut
+  }
+}
+
 // Une page ou la messagerie ouverte : l'œil a quitté le centre de l'écran
 export const horsAccueil = (s: Pick<UIState, 'page' | 'viewMode'>) => s.page !== null || s.viewMode === 'messaging';
 

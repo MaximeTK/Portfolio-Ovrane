@@ -13,8 +13,8 @@ import { Interrupteur, SectionFiche } from '../../elements/Champ';
 import { message } from '../../elements/format';
 import { ICONES } from '../../elements/icones';
 
-// Les tailles de la fenêtre Réglages et de son panneau
-export const FENETRES_REGLAGES: Record<string, DefFenetre> = { reglages: { mini: [540, 320], pref: [780, 420], flot: [900, 600] }, panneau: { flot: [440, 600] } };
+// Les tailles de la fenêtre Réglages
+export const FENETRES_REGLAGES: Record<string, DefFenetre> = { reglages: { mini: [540, 320], pref: [780, 420], flot: [900, 600] } };
 
 const PALETTES = Object.values(COLOR_PALETTES);
 // L'arc-en-ciel montre toutes ses couleurs, pas celles qu'il prête au verre

@@ -98,7 +98,7 @@ L'IA ne fait pas que répondre — elle peut contrôler l'interface. Quand un ut
 ### 🔐 Sécurité et sessions
 - Le navigateur ne parle qu'à Next : un relai à liste blanche est seul à connaître l'adresse du backend.
 - Next signe chaque appel du secret de service `X-Ovrane-Service`, avec l'IP réelle (`X-Ovrane-Client-Ip`) et la session (`X-Ovrane-Session`) ; sans secret valide, le backend répond 401 (`requireService`).
-- La session est un jeton opaque de 256 bits en cookie httpOnly `ovrane_session` ; la collection `sessions` n'en garde que le sha256, TTL de 30 jours glissants, rotation à la connexion.
+- La session est un jeton opaque de 256 bits en cookie httpOnly `ovrane_session` ; la collection `sessions` n'en garde que le sha256, TTL de 30 jours glissants, rotation à la connexion. Le cookie est posé jusqu'au plafond de 180 jours : la base juge seule l'expiration glissante.
 - `requireSession` tire l'utilisateur de la session : plus aucun `userId` ne vient du client.
 - L'ancien `venta_userId` du localStorage est confié une seule fois au backend, rattaché à une session, puis effacé.
 - Limites de débit par IP réelle et par session : connexion 10 / 15 min, création de visiteur 30 / h, chat 10 / min, voix 30 / min.
@@ -133,7 +133,7 @@ Node.js 22 ou plus. Deux fichiers d'exemple, sans secret : `venta-backend/env.lo
 |---|---|
 | `NODE_ENV` | **Obligatoire** : `production`, `development` ou `test`, sinon le serveur refuse de démarrer |
 | `SERVICE_SECRET` | **Identique des deux côtés**. Obligatoire en production ; hors production, `dev-ovrane-service` par défaut |
-| `MONGODB_URI`, `MONGODB_DB` | Obligatoires, sans repli : une base de dev à part (ex. `venta_local`) |
+| `MONGODB_URI`, `MONGODB_DB` | Obligatoires, sans repli : une base de dev à part (ex. `venta_local`) ; avec le logiciel Ovrane, celle d'Illusion (`venta_dev`), où vivent ses laissez-passer |
 | `OPENAI_API_KEY` | Obligatoire |
 | `OPENAI_MODEL`, `OPENAI_REASONING_EFFORT`, `OPENAI_TEXT_VERBOSITY` | Facultatives : `gpt-5-mini`, `medium`, `medium` |
 | `CARTESIA_API_KEY`, `CARTESIA_VOICE_ID` | Voix principale, Cartesia Sonic 3.6 ; voix Inès par défaut |

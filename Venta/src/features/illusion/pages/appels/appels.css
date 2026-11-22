@@ -42,7 +42,6 @@
 .ov .appel-d{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
 /* Dans sa fenêtre, seule la conversation défile. */
 .ov .p-vue>.f-corps:has(>.appel-d){display:flex;flex-direction:column}
-.ov .appel-d .confirmer{margin:0}
 .ov .appel-d .titre-appel{width:100%;height:30px;border:0;border-bottom:1px solid transparent;background:none;padding:0;font-size:17px;font-weight:600;color:rgb(var(--encre))}
 .ov .appel-d .titre-appel:hover{border-bottom-color:rgb(var(--encre) / .25)}
 .ov .appel-d .titre-appel:focus{outline:none;border-bottom-color:rgb(var(--encre))}
@@ -100,7 +99,6 @@
 
 /* Thèmes plats : liste et détail aux valeurs de la planche, verre intact. */
 .ov.trame [data-fen=appels]{--ligne:56px}
-.ov.trame [data-fen=appels]>.prise+.outils~.confirmer{padding-left:52px}
 /* Recherche en pilule de 44 px, même géométrie dans les trois thèmes. */
 .ov.trame [data-fen=appels] .recherche{min-height:44px;height:auto;margin-right:8px;padding:0 12px;border:1px solid var(--contour);border-radius:22px;color:var(--texte-2)}
 .ov.trame [data-fen=appels] .recherche svg{width:18px;height:18px}
@@ -139,9 +137,6 @@
 /* Verre : titre sans trait au repos, discret au survol, blanc au focus. */
 .ov.th-verre .appel-d .titre-appel:not(:focus){border-bottom-color:transparent}
 .ov.th-verre .appel-d .titre-appel:hover:not(:focus){border-bottom-color:rgb(var(--encre) / .25)}
-/* Supprimer l'appel : la phrase passe à la ligne au lieu d'être coupée. */
-.ov.trame .appel-d .confirmer{flex-wrap:wrap;padding:4px 4px 4px 16px;border-radius:12px;white-space:normal}
-.ov.trame .appel-d .confirmer p{flex:1 1 200px;overflow:visible}
 .ov.trame .appel-d .meta-appel{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
 .ov.trame .appel-d .saisie{min-height:44px}
 .ov.trame .appel-d .voix-appel .action{height:auto}

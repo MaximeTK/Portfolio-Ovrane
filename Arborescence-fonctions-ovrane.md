@@ -170,7 +170,7 @@ Toute arrivée crée ou reprend un profil visiteur sans saisie, `/connexion` com
 | 75 | `routes/auth.js` · `reprendreVisiteur` | Session valide : profil repris. Via `lireSession`, `accueil`. |
 | 76 | `routes/auth.js` · `reprendreVisiteur` (migration) | **Migration unique** : seulement un visiteur `v` + 24 hexadécimaux sans nom, email, mot de passe ni `migreLe`. Marqué `migreLe`, il reçoit une session. Jamais un compte ni un identifiant calculable. |
 | 77 | `routes/auth.js` · `creerVisiteur` | Sinon, nouveau visiteur `v` + 24 hexadécimaux, né avec sa session. Seule la création compte dans la limite (30 / h). |
-| 78 | `services/sessions.js` · `creerSession` | Jeton de 32 octets en base64url. `sessions` n'en garde que le sha256 (`_id`), avec `utilisateur`, `creeLe`, `vuLe` et `expireLe` à 30 jours (index TTL). |
+| 78 | `services/sessions.js` · `creerSession` | Jeton de 32 octets en base64url. `sessions` n'en garde que le sha256 (`_id`), avec `utilisateur`, `creeLe`, `vuLe` et `expireLe` à 30 jours (index TTL). Le cookie reçoit l'échéance du plafond, 180 jours : la base juge seule l'expiration glissante. |
 | 79 | `lib/proxy.ts` · `relayerJson` (session) | `session` retirée du corps et posée en cookie `ovrane_session` : httpOnly, SameSite=Lax, Secure en https, expiration du backend. |
 | 80 | `IntroSequence.tsx` · `startVisit` (fin) | Ancien identifiant effacé du localStorage. Échec : `sleeping`, `INDISPONIBLE`, bouton « Réessayer ». |
 | 81 | `useChatController.ts` · `applyResponse` (nouveau profil) | Ferme les fenêtres, signale l'URL d'arrivée (97). Nouveau profil : fond par défaut ; sinon préférence (98) et historique (`fetchHistory`), l'accueil en dernier. |

@@ -1,14 +1,14 @@
 /* Métriques : neuf tuiles, grille de cartes, petites cartes, sans défiler */
 /* Panneau de 440 px, resserré sous 1366 px, élargi à 560 px pour les coûts */
-.ov .coquille:has(>[data-fen=metriques]){--panneau:440px}
-@media (max-width:1366px){.ov .coquille:has(>[data-fen=metriques]){--panneau:400px}}
-@media (max-width:1300px){.ov .coquille:has(>[data-fen=metriques]){--panneau:360px}}
-@media (min-width:1700px){.ov .coquille:has(>[data-fen=metriques]){--panneau:560px}}
+.ov .coquille:is([data-page=metriques],[data-page=statistiques]){--panneau:440px}
+@media (max-width:1366px){.ov .coquille:is([data-page=metriques],[data-page=statistiques]){--panneau:400px}}
+@media (max-width:1300px){.ov .coquille:is([data-page=metriques],[data-page=statistiques]){--panneau:360px}}
+@media (min-width:1700px){.ov .coquille:is([data-page=metriques],[data-page=statistiques]){--panneau:560px}}
 /* Onglets du panneau à la ligne plutôt que coupés */
-.ov .coquille:has(>[data-fen=metriques]) [data-fen^=panneau] .p-tete{height:auto;min-height:44px;align-items:flex-start}
-.ov .coquille:has(>[data-fen=metriques]) [data-fen^=panneau] .p-onglets{flex-wrap:wrap;column-gap:16px;row-gap:0}
-.ov .coquille:has(>[data-fen=metriques]) [data-fen^=panneau] .p-onglet{flex:none;height:42px}
-.ov .coquille:has(>[data-fen=metriques]) [data-fen^=panneau] .p-tete .f-btn{margin-top:7px}
+.ov .coquille:is([data-page=metriques],[data-page=statistiques]) [data-fen^=panneau] .p-tete{height:auto;min-height:44px;align-items:flex-start}
+.ov .coquille:is([data-page=metriques],[data-page=statistiques]) [data-fen^=panneau] .p-onglets{flex-wrap:wrap;column-gap:16px;row-gap:0}
+.ov .coquille:is([data-page=metriques],[data-page=statistiques]) [data-fen^=panneau] .p-onglet{flex:none;height:42px}
+.ov .coquille:is([data-page=metriques],[data-page=statistiques]) [data-fen^=panneau] .p-tete .f-btn{margin-top:7px}
 
 .ov [data-fen=metriques] .filtre .chevron,.ov [data-fen=metriques] .filtre svg{flex:none}
 .ov [data-fen=metriques] .raccourcis{display:inline-flex;margin-left:26px;padding-left:22px;border-left:1px solid rgb(var(--encre) / .14)}
@@ -172,9 +172,9 @@
 .ov .metriques-f .genre-m+.genre-m{margin-top:18px}
 
 /* Thèmes plats : le panneau centre sa croix, ses gestes éteints se lisent. */
-.ov.trame .coquille:has(>[data-fen=metriques]) [data-fen^=panneau] .p-tete{align-items:center}
-.ov.trame .coquille:has(>[data-fen=metriques]) [data-fen^=panneau] .p-onglet{height:auto}
-.ov.trame .coquille:has(>[data-fen=metriques]) [data-fen^=panneau] .p-tete .f-btn{margin-top:0}
+.ov.trame .coquille:is([data-page=metriques],[data-page=statistiques]) [data-fen^=panneau] .p-tete{align-items:center}
+.ov.trame .coquille:is([data-page=metriques],[data-page=statistiques]) [data-fen^=panneau] .p-onglet{height:auto}
+.ov.trame .coquille:is([data-page=metriques],[data-page=statistiques]) [data-fen^=panneau] .p-tete .f-btn{margin-top:0}
 .ov.trame [data-fen=metriques] .action:disabled{opacity:1;color:rgb(var(--encre) / .62)}
 /* Période : le raccourci choisi en teinte douce, comme la planche. */
 .ov.trame [data-fen=metriques] .raccourcis{gap:4px;margin-left:8px;padding-left:8px;border-left-color:var(--filet)}

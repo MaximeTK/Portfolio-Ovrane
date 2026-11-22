@@ -3,7 +3,9 @@ import { SLUG_LAPIS, type ProprietesPage } from './liste';
 import Accueil from './accueil';
 import Offres from './offres';
 import Recherche from './recherche';
+import Jobboards from './jobboards';
 import Documents from './documents';
+import Entreprises from './entreprises';
 import Mails from './mails';
 import Adresses from './adresses';
 import Appels from './appels';
@@ -17,7 +19,9 @@ export const REGISTRE: Record<string, ComponentType<ProprietesPage>> = {
   accueil: Accueil,
   offres: Offres,
   recherche: Recherche,
+  jobboards: Jobboards,
   documents: Documents,
+  entreprises: Entreprises,
   mails: Mails,
   adresses: Adresses,
   appels: Appels,

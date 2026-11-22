@@ -12,6 +12,7 @@ import { ProjectPage, Sommaire } from './ProjectPage';
 import { LegalPage } from './LegalPage';
 import { ConnexionPage } from './ConnexionPage';
 import type { EnvoiAuth } from '@/features/chat/useChatController';
+import { SANS_SESSION, useModeLogiciel } from '@/features/logiciel/contexte';
 
 // Illusion ne se charge que pour un compte qui y a accès
 const chargerIllusion = () => import('@/features/illusion/ossature/VueIllusion');
@@ -27,6 +28,7 @@ interface PageViewProps {
 }
 
 export function PageView({ sendAuth, utilisateur }: PageViewProps) {
+  const logiciel = useModeLogiciel();
   const page = useUIStore((s) => s.page);
   const setPage = useUIStore((s) => s.setPage);
   const compteIllusion = useUIStore((s) => s.compteIllusion);
@@ -39,7 +41,9 @@ export function PageView({ sendAuth, utilisateur }: PageViewProps) {
   // Adresse d'Illusion à l'arrivée : sa page s'ouvre une fois le compte connu
   const [entree] = useState(() => {
     const morceaux = typeof window !== 'undefined' ? /^\/illusion(?:\/([^/]*))?\/?$/.exec(window.location.pathname) : null;
-    return morceaux ? { slug: morceaux[1] ?? '', recherche: window.location.search.slice(1) } : null;
+    if (morceaux) return { slug: morceaux[1] ?? '', recherche: window.location.search.slice(1) };
+    // Le logiciel n'a que des pages d'Illusion : toute autre adresse y mène
+    return logiciel ? { slug: '', recherche: '' } : null;
   });
   const entreeFaite = useRef(false);
   // Garde la dernière page affichée pendant le fondu de fermeture
@@ -78,12 +82,12 @@ export function PageView({ sendAuth, utilisateur }: PageViewProps) {
 
   // /connexion, le lien d'accès à Illusion, ouvre la vue Compte sur l'URL de base
   useEffect(() => {
-    if (window.location.pathname !== '/connexion') return;
+    if (logiciel || window.location.pathname !== '/connexion') return;
     setPage('connexion');
     // Après les effets du routeur de Next, qui remettrait sinon l'URL d'arrivée
     const minuteur = setTimeout(() => window.history.replaceState(null, '', '/'));
     return () => clearTimeout(minuteur);
-  }, [setPage]);
+  }, [logiciel, setPage]);
 
   // Compte d'Illusion relu à chaque connexion ; code préparé dès l'accès ouvert
   useEffect(() => {
@@ -92,7 +96,8 @@ export function PageView({ sendAuth, utilisateur }: PageViewProps) {
       .then((data) => (data?.compte ? lireCompte() : null))
       .then((compte) => {
         if (!actif) return;
-        useUIStore.setState({ compteIllusion: compte, erreurIllusion: null });
+        // Le logiciel n'a pas de vue Compte : un compte absent y est une erreur
+        useUIStore.setState({ compteIllusion: compte, erreurIllusion: compte || !logiciel ? null : SANS_SESSION });
         if (compte) void chargerIllusion();
         if (compte?.admin) void chargerAdministration();
       })
@@ -100,7 +105,7 @@ export function PageView({ sendAuth, utilisateur }: PageViewProps) {
     return () => {
       actif = false;
     };
-  }, [utilisateur]);
+  }, [utilisateur, logiciel]);
 
   // Adresse d'Illusion : sa page, ou l'accueil des canaux ; sans accès, Compte
   useEffect(() => {
@@ -112,12 +117,13 @@ export function PageView({ sendAuth, utilisateur }: PageViewProps) {
       return;
     }
     const demande = ALIAS_PAGES[entree.slug] ?? entree.slug;
-    const connue = demande === 'accueil' || [...MON_ESPACE, ...ADMINISTRATION].some((p) => p.slug === demande);
+    // L'accueil d'Illusion est celui du site : le logiciel ouvre la page de départ
+    const connue = (demande === 'accueil' && !logiciel) || [...MON_ESPACE, ...ADMINISTRATION].some((p) => p.slug === demande);
     const slug = connue && (compteIllusion?.admin || !estAdmin(demande)) ? demande : PAGE_DEPART;
     const vue = vueIllusion(slug, entree.recherche);
     window.history.replaceState({ page: vue }, '', `/${vue}`);
     setPage(vue);
-  }, [entree, compteIllusion, erreurIllusion, setPage]);
+  }, [entree, compteIllusion, erreurIllusion, logiciel, setPage]);
 
   // Sans accès à Illusion, ses pages laissent place à la vue Compte
   useEffect(() => {
@@ -128,6 +134,11 @@ export function PageView({ sendAuth, utilisateur }: PageViewProps) {
   useEffect(() => {
     if (page === 'reglages' && compteIllusion) setPage('illusion/reglages');
   }, [page, compteIllusion, setPage]);
+
+  // Le logiciel n'a pas la vue Compte : sa déconnexion est dans ses Réglages
+  useEffect(() => {
+    if (logiciel && page === 'connexion') setPage(vueIllusion('reglages', 'groupe=logiciel'));
+  }, [logiciel, page, setPage]);
 
   const illusion = partiesIllusion(affichee);
   const projet = affichee && !VUES[affichee] && !illusion ? trouverProjet(affichee) : undefined;
@@ -153,14 +164,15 @@ export function PageView({ sendAuth, utilisateur }: PageViewProps) {
         compteIllusion ? (
           <VueIllusion compte={compteIllusion} page={illusion.slug} recherche={illusion.recherche} />
         ) : (
-          erreurIllusion && <p role="alert" className="grid min-h-screen place-items-center p-6 text-center font-sans text-white">{erreurIllusion}</p>
+          // Le logiciel montre lui-même l'erreur, avec ses gestes de sortie
+          erreurIllusion && !logiciel && <p role="alert" className="grid min-h-screen place-items-center p-6 text-center font-sans text-white">{erreurIllusion}</p>
         )
       ) : affichee === 'reglages' ? (
         <ReglagesVisiteur />
       ) : (
         <div key={affichee ?? ''} className="apparition -mt-14">
           {affichee === 'legal' && <LegalPage />}
-          {affichee === 'connexion' && (
+          {affichee === 'connexion' && !logiciel && (
             <ConnexionPage sendAuth={sendAuth} utilisateur={utilisateur} reinit={reinit} finirReinit={() => setReinit(null)} />
           )}
           {projet && <ProjectPage projet={projet} rang={rang + 1} total={PROJETS.length} suivant={PROJETS[(rang + 1) % PROJETS.length]} />}

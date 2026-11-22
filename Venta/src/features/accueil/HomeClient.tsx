@@ -9,7 +9,7 @@ import { useChatController } from '@/features/chat/useChatController';
 import { InputArea } from '@/features/chat/InputArea';
 import { SiteHeader } from '@/features/site/SiteHeader';
 import { PageView } from '@/features/site/PageView';
-import { horsAccueil, useUIStore, CLE_FLOU, CLE_PLEIN, CLE_SON, CLE_VERRE, FLOU_MAX, VERRE_MAX } from '@/lib/uiStore';
+import { horsAccueil, reprendrePreferences, useUIStore } from '@/lib/uiStore';
 import { CHAT_UI } from '@/lib/messages';
 import { IntroSequence } from './IntroSequence';
 
@@ -70,19 +70,7 @@ export default function HomeClient() {
   }, []);
 
   // Préférences du navigateur (voix, teinte, flou, opacité), relues d'abord
-  useEffect(() => {
-    try {
-      if (localStorage.getItem(CLE_SON) === '1') useUIStore.setState({ sonCoupe: true });
-      const verre = localStorage.getItem(CLE_VERRE);
-      if (verre !== null && Number(verre) >= 0 && Number(verre) <= VERRE_MAX) useUIStore.getState().reglerVerre(Number(verre));
-      const flou = localStorage.getItem(CLE_FLOU);
-      if (flou !== null && Number(flou) >= 0 && Number(flou) <= FLOU_MAX) useUIStore.getState().reglerFlou(Number(flou));
-      const plein = localStorage.getItem(CLE_PLEIN);
-      if (plein !== null && Number(plein) >= 0 && Number(plein) <= 1) useUIStore.getState().reglerPlein(Number(plein));
-    } catch {
-      // Stockage bloqué : réglages par défaut
-    }
-  }, []);
+  useEffect(() => reprendrePreferences(), []);
 
   // L'œil s'éveille avec une onde, à l'arrivée de l'accueil et pas avant
   useEffect(() => {

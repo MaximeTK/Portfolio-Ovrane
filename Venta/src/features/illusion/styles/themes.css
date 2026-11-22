@@ -25,12 +25,15 @@
 /* En-tête sur la photo : canaux blancs, trait sous le canal ouvert. */
 .ov.ov-barre.th-plein{--encre:255 255 255;color:#fff}
 .ov.trame .barre-canaux .cote{gap:4px}
-.ov.trame .onglet{position:relative;justify-content:center;min-width:44px;padding:0 14px;font-size:.875rem;font-weight:500;transition:background-color .15s var(--courbe)}
+.ov.trame .onglet{position:relative;justify-content:center;min-width:44px;padding:0 var(--pas);font-size:.875rem;font-weight:500;transition:background-color .15s var(--courbe)}
 .ov.th-plein .onglet{border-radius:24px;color:#fff}
 .ov.th-plein .onglet:hover{background:rgb(255 255 255 / .16);color:#fff}
 .ov.th-plein .onglet.actif{color:#fff}
-.ov.th-plein .onglet::after{content:"";position:absolute;left:14px;right:14px;bottom:2px;height:3px;border-radius:3px 3px 0 0;background:#fff;transform:scaleX(0);transition:transform .25s cubic-bezier(.65,0,.25,1)}
+.ov.th-plein .onglet::after{content:"";position:absolute;left:var(--pas);right:var(--pas);bottom:2px;height:3px;border-radius:3px 3px 0 0;background:#fff;transform:scaleX(0);transition:transform .25s cubic-bezier(.65,0,.25,1)}
 .ov.th-plein .onglet.actif::after{transform:scaleX(1)}
+/* Canaux resserrés avec l'écran, sans passer sous les icônes du coin. */
+.ov.trame .barre-canaux{--pas:clamp(4px,calc((100vw - 890px) / 20),14px)}
+.ov.trame .barre-canaux.admin{--pas:clamp(4px,calc((100vw - 1110px) / 24),14px)}
 .ov.ov-barre.th-clair .menu{--encre:28 27 31}
 .ov.ov-barre.th-sombre .menu{--encre:230 225 229}
 .ov.trame .menu{padding:8px 0;box-shadow:var(--ombre-3);color:var(--texte)}
@@ -197,6 +200,9 @@
 .ov.trame .saisie{height:auto;min-height:48px;padding:0 12px;border:1px solid var(--contour);border-radius:8px;background:var(--surface);font-size:.875rem;color:var(--texte)}
 .ov.trame .saisie:hover{border-color:var(--texte)}
 .ov.trame .saisie:focus{border-color:var(--primaire)}
+.ov.trame .saisie-puces{min-height:32px;padding:7px 8px}
+.ov.trame .saisie-puces:focus-within{border-color:var(--primaire)}
+.ov.trame .ajout-puce{height:32px}
 .ov.trame textarea.saisie{min-height:96px;padding:12px;line-height:1.25rem}
 .ov.trame .aide-champ{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
 .ov.trame .inter{min-height:48px;gap:16px;font-size:.875rem;color:var(--texte)}
@@ -277,11 +283,11 @@
 .ov.trame.vue-accueil .separateur{display:none}
 
 /* Canaux d'Ovrane posés sur la photo : blancs comme ceux d'Illusion. */
-body:has(.ov.th-plein:not(.ov-barre)) header :is(nav[aria-label="Navigation principale"],.coin-site) button{color:#fff}
+body.ov-plein header :is(nav[aria-label="Navigation principale"],.coin-site) button{color:#fff}
 /* Coin du site sur la photo : même allure que les canaux d'Illusion. */
-body:has(.ov.th-plein:not(.ov-barre)) header .coin-site button{position:relative;border-radius:24px;filter:none;transition:background-color .15s cubic-bezier(.2,0,0,1)}
-body:has(.ov.th-plein:not(.ov-barre)) header .coin-site button:hover{background:rgb(255 255 255 / .16)}
-body:has(.ov.th-plein:not(.ov-barre)) header .coin-site button[aria-current=page]::after{content:"";position:absolute;left:10px;right:10px;bottom:2px;height:3px;border-radius:3px 3px 0 0;background:#fff}
+body.ov-plein header .coin-site button{position:relative;border-radius:24px;filter:none;transition:background-color .15s cubic-bezier(.2,0,0,1)}
+body.ov-plein header .coin-site button:hover{background:rgb(255 255 255 / .16)}
+body.ov-plein header .coin-site button[aria-current=page]::after{content:"";position:absolute;left:10px;right:10px;bottom:2px;height:3px;border-radius:3px 3px 0 0;background:#fff}
 
 /* États désactivés : lisibles, sans voile de transparence. */
 .ov.trame .action:disabled{opacity:1;color:var(--contour)}

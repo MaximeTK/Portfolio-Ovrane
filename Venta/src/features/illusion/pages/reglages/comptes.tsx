@@ -1,18 +1,16 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import type { Onglet } from '../../dock/Panneau';
 import { Action } from '../../elements/Action';
-import type { Dire } from '../../elements/Avis';
 import { Case, useCoches } from '../../elements/Case';
-import { Interrupteur, ChampSaisie } from '../../elements/Champ';
 import { jourEtHeure } from '../../elements/format';
 import { Poignee, deplacer, moitieAvant } from '../../elements/glisser';
 import { ICONES } from '../../elements/icones';
 
 // Compte d'une plateforme : mot de passe dans Ovrane, ou encore au serveur.
 export type Identifiant = { site: string; identifiant: string; secret: boolean; actif: boolean; au_poste?: boolean };
-export type Ligne = { uid: number; site: string; identifiant: string; actif: boolean; enregistre: boolean; au_poste: boolean; effacer: boolean };
+export type Ligne = { uid: number; site: string; identifiant: string; actif: boolean; enregistre: boolean; au_poste: boolean };
 export type Essai = { site: string; en_cours: boolean; ok: boolean | null; detail: string; identifiant: string; depuis_s: number; duree_s: number; teste_le: string };
 
 const AIDE_ORDRE = "Glisser pour changer l'ordre : une candidature essaie les plateformes dans cet ordre, puis le CV";
@@ -23,17 +21,17 @@ const AIDE_POSTE = "Se saisit dans le logiciel Ovrane, Réglages → Mots de pas
 let uid = 0;
 export const lignesDe = (comptes: Identifiant[]): Ligne[] =>
   comptes.map((c) => ({ uid: ++uid, site: c.site, identifiant: c.identifiant ?? '', actif: c.actif !== false, enregistre: !!c.secret,
-    au_poste: !!c.au_poste, effacer: false }));
-const ligneNeuve = (site: string, identifiant: string, actif: boolean): Ligne =>
-  ({ uid: ++uid, site, identifiant, actif, enregistre: false, au_poste: false, effacer: false });
-// Au serveur : versé à Ovrane au lancement ; sinon dans Ovrane, ou à saisir.
-const motDePasse = (l: Ligne) => (l.effacer ? "effacé à l'enregistrement" : l.enregistre ? 'versé dans Ovrane à son lancement'
-  : l.au_poste ? 'dans Ovrane' : 'à saisir dans Ovrane');
+    au_poste: !!c.au_poste }));
+export const ligneNeuve = (site: string, identifiant: string, actif: boolean): Ligne =>
+  ({ uid: ++uid, site, identifiant, actif, enregistre: false, au_poste: false });
+// Le domaine seul, sans « https:// », « www. » ni chemin : il couvre ses sous-domaines
+const domaine = (site: string) => site.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
+// Au coffre du serveur ou dans Ovrane : enregistré ; sinon, pas encore.
+const motDePasse = (l: Ligne) => (l.enregistre || l.au_poste ? 'Enregistré' : 'Non enregistré');
 
-// Le serveur garde celui de son coffre ; effacé, vide.
+// Sans secret envoyé, le serveur garde celui de son coffre.
 export const versEnvoi = (lignes: Ligne[]) => lignes.filter((l) => l.site.trim()).map((l) => ({
   site: l.site.trim(), identifiant: l.identifiant.trim(), actif: l.actif,
-  ...(l.effacer ? { secret: '' } : {}),
 }));
 
 // Voyant d'un compte : cyan ouverte, rouge refusée, muet pas encore testé.
@@ -109,18 +107,11 @@ export function TableComptes({ lignes, setLignes, essais, filtre, selection, set
                 </td>
                 <td><label className="inter seul" title={AIDE_ACTIF}><input type="checkbox" aria-label={`Compte ${l.site} actif`} checked={l.actif} onChange={(e) => poser(l.uid, { actif: e.target.checked })} /></label></td>
                 <td><span className={`voyant ${teinte}`} title={motif} role="img" aria-label={motif} /></td>
-                <td><input className="saisie cel" value={l.site} aria-label="Site" placeholder="linkedin.com"
-                  onChange={(e) => poser(l.uid, { site: e.target.value })} /></td>
+                <td><input className="saisie cel" value={l.site} aria-label="Site" placeholder="linkedin.com" autoFocus={!l.site}
+                  onChange={(e) => poser(l.uid, { site: e.target.value })} onBlur={(e) => poser(l.uid, { site: domaine(e.target.value) })} /></td>
                 <td><input className="saisie cel" value={l.identifiant} placeholder="identifiant ou e-mail" aria-label={`Identifiant / e-mail · ${l.site}`}
                   onChange={(e) => poser(l.uid, { identifiant: e.target.value })} /></td>
-                <td>
-                  <span className="secret" title={AIDE_POSTE}>
-                    {motDePasse(l)}
-                    {l.enregistre && !l.effacer && (
-                      <button type="button" className="effacer" title="Retire ce mot de passe du coffre à l'enregistrement." onClick={() => poser(l.uid, { effacer: true })}>Effacer</button>
-                    )}
-                  </span>
-                </td>
+                <td><span className="secret" title={AIDE_POSTE}>{motDePasse(l)}</span></td>
                 <td><Action allume={teste === l.site} title={AIDE_TESTER} disabled={!l.site.trim()} onClick={() => tester(l.site.trim())}>Tester</Action></td>
               </tr>
             );
@@ -158,45 +149,6 @@ export function ongletTester({ site, essai, ligne, occupe, tester, fermer }: {
       <>
         <Action onClick={fermer}>Fermer</Action>
         <Action plein iconeApres={ICONES.reprendre} disabled={occupe} onClick={() => tester(site)}>Tester à nouveau</Action>
-      </>
-    ),
-  };
-}
-
-// Ajouter un site : la ligne est à enregistrer avec le reste du groupe.
-export function useOngletAjout({ actif, lignes, ajouter, fermer, dire }: {
-  actif: boolean; lignes: Ligne[]; ajouter: (l: Ligne) => void; fermer: () => void; dire: Dire;
-}): Onglet {
-  const vierge = { site: '', identifiant: '', actif: true };
-  const [f, setF] = useState(vierge);
-  useEffect(() => {
-    if (!actif) setF(vierge);
-    // Le formulaire se vide à la fermeture
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [actif]);
-  const valider = () => {
-    const site = f.site.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
-    if (!site) return dire('Indiquez le site, sans « https:// » : linkedin.com.', true);
-    if (lignes.some((l) => l.site.trim().toLowerCase() === site)) return dire(`${site} a déjà sa ligne.`, true);
-    ajouter(ligneNeuve(site, f.identifiant.trim(), f.actif));
-    dire(`${site} ajouté : à enregistrer.`);
-    fermer();
-  };
-  const entree = (e: React.KeyboardEvent) => e.key === 'Enter' && valider();
-  return {
-    cle: 'ajout', titre: 'Ajouter un site',
-    corps: (
-      <div className="section-f">
-        <p className="texte-f">Un domaine vaut pour ses sous-domaines : « linkedin.com » couvre « fr.linkedin.com ». Le mot de passe se saisit dans le logiciel Ovrane : il reste sur votre PC.</p>
-        <ChampSaisie id="aj-site" libelle="Site" value={f.site} placeholder="linkedin.com" onChange={(e) => setF({ ...f, site: e.target.value })} onKeyDown={entree} />
-        <ChampSaisie id="aj-id" libelle="Identifiant / e-mail" value={f.identifiant} placeholder="vous@exemple.fr" onChange={(e) => setF({ ...f, identifiant: e.target.value })} onKeyDown={entree} />
-        <Interrupteur libelle="Actif" title={AIDE_ACTIF} checked={f.actif} onChange={(e) => setF({ ...f, actif: e.target.checked })} />
-      </div>
-    ),
-    pied: (
-      <>
-        <Action onClick={fermer}>Annuler</Action>
-        <Action plein iconeApres={ICONES.plus} onClick={valider}>Ajouter</Action>
       </>
     ),
   };

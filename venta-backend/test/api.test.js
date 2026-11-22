@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import { spawnSync } from 'child_process';
 import bcrypt from 'bcryptjs';
 import { Session } from '../src/models/Session.js';
+import { Passage } from '../src/models/Passage.js';
 import { User } from '../src/models/User.js';
 import { MAX_MESSAGES } from '../src/services/utilisateurs.js';
 import { purger } from '../src/services/conservation.js';
@@ -41,7 +42,7 @@ function compte(nom, motDePasse) {
 
 test('secret de service : 401 partout sans lui ou avec un faux, sonde publique', async () => {
   const routes = [['POST', '/api/auth/visitor'], ['POST', '/api/auth/login'], ['POST', '/api/auth/register'], ['POST', '/api/auth/logout'], ['GET', '/api/auth/compte'],
-    ['POST', '/api/auth/oubli'], ['POST', '/api/auth/reinitialiser'],
+    ['POST', '/api/auth/oubli'], ['POST', '/api/auth/reinitialiser'], ['POST', '/api/auth/passage'],
     ['POST', '/api/chat/flux'], ['GET', '/api/chat/history'], ['GET', '/api/preferences'], ['POST', '/api/preferences'], ['POST', '/api/tracking/visit'],
     ['POST', '/api/tracking/redirect'], ['POST', '/api/tts'], ['GET', '/api/illusion/accueil?jeton=k3f9a0x2m1'], ['GET', '/api/illusion/cv/k3f9a0x2m1'],
     ['GET', '/api/admin/users'], ['GET', '/api/assets'], ['GET', '/api/tracking/pixel?id=campagne'], ['GET', '/api/inconnue']];
@@ -134,7 +135,7 @@ test('session requise : 401 sans session, ou avec un jeton inconnu, expiré ou m
   assert.equal(appelsOpenAI.length, appels);
 });
 
-test('visiteur : jeton opaque stocké haché, valable 30 jours, repris sans nouvelle session', async () => {
+test('visiteur : jeton opaque stocké haché, 30 jours glissants en base, cookie jusqu\'au plafond, repris sans nouvelle session', async () => {
   const cree = await creerVisiteur();
   assert.equal(cree.status, 200);
   const { jeton, expireLe } = cree.json.session;
@@ -144,8 +145,11 @@ test('visiteur : jeton opaque stocké haché, valable 30 jours, repris sans nouv
   assert.equal(cree.json.reply, MISC_MESSAGES.welcomeNew());
   assert.equal(base.sessions.find((s) => s.utilisateur === cree.json.activeUserId)._id, sha256(jeton));
   assert.ok(!JSON.stringify(base.sessions).includes(jeton), 'jeton jamais stocké en clair');
+  // Le cookie vit jusqu'au plafond ; la base garde seule les 30 jours glissants
   const jours = (new Date(expireLe) - Date.now()) / UN_JOUR;
-  assert.ok(jours > 29.9 && jours <= 30, `${jours} jours`);
+  assert.ok(jours > 179.9 && jours <= 180, `${jours} jours de cookie`);
+  const enBase = (base.sessions.find((s) => s.utilisateur === cree.json.activeUserId).expireLe - Date.now()) / UN_JOUR;
+  assert.ok(enBase > 29.9 && enBase <= 30, `${enBase} jours en base`);
 
   const repris = await appeler('/api/auth/visitor', { method: 'POST', session: jeton, body: { ancienId: 'vautre000000' } });
   assert.equal(repris.json.activeUserId, cree.json.activeUserId);
@@ -360,6 +364,34 @@ test('mot de passe oublié : lien expiré ou mal formé refusé, 3 demandes par 
   const demander = () => appeler('/api/auth/oubli', { method: 'POST', body: { email: 'quelquun@exemple.fr' } });
   for (let i = 0; i < 3; i += 1) assert.equal((await demander()).status, 200);
   assert.equal((await demander()).status, 429);
+});
+
+test('passage du logiciel : une session de son compte, une seule fois ; consommé, expiré, mal formé ou compte inconnu refusés', async () => {
+  const odile = compte('Odile', 'mot-de-passe-d-odile');
+  // Écrit comme Illusion : l'empreinte seule, une minute
+  const poser = (utilisateur, expireLe = new Date(Date.now() + 60_000)) => {
+    const passage = crypto.randomBytes(32).toString('base64url');
+    base.passages.push({ _id: sha256(passage), utilisateur, creeLe: new Date(), expireLe });
+    return passage;
+  };
+  const echanger = (passage, session) => appeler('/api/auth/passage', { method: 'POST', session, body: { passage } });
+  const v = await visiteur();
+  const valide = poser(odile.id);
+  const ouvert = await echanger(valide, v.session);
+  assert.equal(ouvert.status, 200, JSON.stringify(ouvert.json));
+  assert.equal(ouvert.json.connecte, true);
+  assert.deepEqual((await appeler('/api/auth/compte', { session: ouvert.json.session.jeton })).json,
+    { compte: { pseudo: 'Odile', email: 'odile@exemple.fr', emailVerifie: false } });
+  assert.ok(ouvert.json.appareil.jeton.startsWith(`${odile.id}.`), 'appareil marqué comme à la connexion');
+  assert.equal((await appeler('/api/chat/history', { session: v.session })).status, 401, 'la session reçue est révoquée');
+  assert.equal(base.passages.length, 0, 'consommé dès la première lecture');
+
+  const expire = poser(odile.id, new Date(Date.now() - 1000));
+  const sansCompte = poser('cinconnu');
+  for (const essai of [valide, expire, sansCompte, 'mal-forme', `${expire}x`, { $ne: null }, undefined]) {
+    const res = await echanger(essai);
+    assert.deepEqual([res.status, res.json], [401, { error: ERROR_MESSAGES.passageInvalide }], String(essai));
+  }
 });
 
 test('limite de connexion : 10 essais par IP et 10 par identifiant sur 15 minutes', async () => {
@@ -664,6 +696,11 @@ test('TTS : l\'audio de Cartesia part au fil de l\'eau, avant la fin de sa synth
 test('schéma Session : collection sessions, effacée par MongoDB à expireLe', () => {
   assert.equal(Session.collection.collectionName, 'sessions');
   assert.equal(Session.schema.indexes().find(([champs]) => champs.expireLe === 1)?.[1].expireAfterSeconds, 0);
+});
+
+test('schéma Passage : collection passages, partagée avec Illusion, effacée par MongoDB à expireLe', () => {
+  assert.equal(Passage.collection.collectionName, 'passages');
+  assert.equal(Passage.schema.indexes().find(([champs]) => champs.expireLe === 1)?.[1].expireAfterSeconds, 0);
 });
 
 test('IP relayée : une IPv6 compte pour son /64, une valeur qui n\'est pas une IP est ignorée', async () => {

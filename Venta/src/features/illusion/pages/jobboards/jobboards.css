@@ -1,0 +1,24 @@
+/* Mes jobboards : cellules et marges de la fenêtre des comptes. */
+.ov [data-fen=mes-jobboards] .grille-tab{container-type:inline-size}
+.ov [data-fen=mes-jobboards] .sous-tab{max-width:460px;padding:12px 20px 14px}
+.ov [data-fen=mes-jobboards] .saisie.cel{width:calc(100% - 16px);max-width:360px;height:26px;padding:0 8px;background:rgb(var(--noir) / .18);border-color:rgb(var(--encre) / .1)}
+.ov [data-fen=mes-jobboards] .saisie.cel:hover{border-color:rgb(var(--encre) / .28)}
+.ov [data-fen=mes-jobboards] .saisie.cel:focus{border-color:rgb(var(--encre))}
+/* Son tableau : case, actif, nom, adresse, Ouvrir, aux mesures des comptes. */
+.ov [data-fen=mes-jobboards] .tab-jobboards thead th:nth-child(1){width:44px}
+.ov [data-fen=mes-jobboards] .tab-jobboards thead th:nth-child(2){width:56px}
+.ov [data-fen=mes-jobboards] .tab-jobboards thead th:nth-child(3){width:calc((100cqw - 160px) * .4)}
+.ov [data-fen=mes-jobboards] .tab-jobboards thead th:nth-child(5){width:60px}
+.ov [data-fen=mes-jobboards] .tab-jobboards tbody tr{cursor:default}
+.ov [data-fen=mes-jobboards] .tab-jobboards td .action{height:26px;font-size:var(--t-corps,12px)}
+.ov [data-fen=mes-jobboards] .inter.seul{display:inline-flex;min-height:0}
+/* Thèmes plats : cellules, colonnes et marges reprises des comptes. */
+.ov.trame [data-fen=mes-jobboards] .saisie.cel{width:100%;max-width:none;height:auto;min-height:40px;padding:0 8px;background:var(--surface);border-color:var(--filet)}
+.ov.trame [data-fen=mes-jobboards] .saisie.cel:hover{border-color:var(--contour)}
+.ov.trame [data-fen=mes-jobboards] .saisie.cel:focus{border-color:var(--primaire)}
+.ov.trame [data-fen=mes-jobboards] .sous-tab{padding:12px 16px 16px}
+.ov.trame [data-fen=mes-jobboards] .tab-jobboards thead th:nth-child(1){width:48px}
+.ov.trame [data-fen=mes-jobboards] .tab-jobboards thead th:nth-child(2){width:72px}
+.ov.trame [data-fen=mes-jobboards] .tab-jobboards thead th:nth-child(3){width:calc((100cqw - 204px) * .4)}
+.ov.trame [data-fen=mes-jobboards] .tab-jobboards thead th:nth-child(5){width:84px}
+.ov.trame [data-fen=mes-jobboards] .tab-jobboards td .action{height:auto;font-size:.875rem}

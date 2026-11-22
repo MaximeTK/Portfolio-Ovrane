@@ -61,15 +61,14 @@
 .ov .docs-galerie .page.a-batir .format{margin:0}
 
 /* Les onglets du panneau passent à la ligne plutôt que de se couper */
-.ov:has(.docs-galerie) [data-fen^=panneau] .p-tete{height:auto;min-height:44px;align-items:flex-start}
-.ov:has(.docs-galerie) [data-fen^=panneau] .p-onglets{flex-wrap:wrap;column-gap:16px;row-gap:0}
-.ov:has(.docs-galerie) [data-fen^=panneau] .p-onglet{flex:none;height:42px}
-.ov:has(.docs-galerie) [data-fen^=panneau] .p-tete .f-btn{margin-top:7px}
+.ov [data-page=documents] [data-fen^=panneau] .p-tete{height:auto;min-height:44px;align-items:flex-start}
+.ov [data-page=documents] [data-fen^=panneau] .p-onglets{flex-wrap:wrap;column-gap:16px;row-gap:0}
+.ov [data-page=documents] [data-fen^=panneau] .p-onglet{flex:none;height:42px}
+.ov [data-page=documents] [data-fen^=panneau] .p-tete .f-btn{margin-top:7px}
 /* Sous 1700 px, Exporter les paramètres se replie sur son icône */
-@media (max-width:1699px){.ov:has(.docs-galerie) [data-fen^=panneau] .f-pied .action:not(.plein,.rouge) .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+@media (max-width:1699px){.ov [data-page=documents] [data-fen^=panneau] .f-pied .action:not(.plein,.rouge) .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 
 /* Fiche de fabrication : la page en grand, ce qui l'a faite dessous */
-.ov .docs-f .confirmer{margin:0 0 12px}
 .ov .docs-f .fiche{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:18px}
 .ov .docs-f .fiche>div:last-child{justify-self:stretch}
 .ov .docs-f .grande{display:block;width:200px;container-type:inline-size}
@@ -146,11 +145,11 @@
 .ov.trame :is(.docs-galerie,.docs-f) .page.a-batir{border-color:var(--contour);background:repeating-linear-gradient(135deg,rgb(28 27 31 / .05) 0 6px,transparent 6px 12px),#fff}
 .ov.trame :is(.docs-galerie,.docs-f) .page .format{font-size:.75rem;font-weight:500;color:#49454f}
 /* Onglets du panneau, jointifs comme la planche. */
-.ov.trame:has(.docs-galerie) [data-fen^=panneau] .p-onglets{column-gap:0}
-.ov.trame:has(.docs-galerie) [data-fen^=panneau] .p-onglet{padding:0 8px}
-.ov.trame:has(.docs-galerie) [data-fen^=panneau] .p-onglet.actif::after{left:8px;right:8px}
-.ov.trame:has(.docs-galerie) [data-fen^=panneau] .p-tete .f-btn{margin-top:2px}
-.ov.trame:has(.docs-galerie) [data-fen^=panneau] .action:disabled{opacity:1;color:var(--contour)}
+.ov.trame [data-page=documents] [data-fen^=panneau] .p-onglets{column-gap:0}
+.ov.trame [data-page=documents] [data-fen^=panneau] .p-onglet{padding:0 8px}
+.ov.trame [data-page=documents] [data-fen^=panneau] .p-onglet.actif::after{left:8px;right:8px}
+.ov.trame [data-page=documents] [data-fen^=panneau] .p-tete .f-btn{margin-top:2px}
+.ov.trame [data-page=documents] [data-fen^=panneau] .action:disabled{opacity:1;color:var(--contour)}
 /* Fiche de fabrication et formulaires : puces et états par jetons. */
 .ov.trame .docs-f .fiche .liste-f>li{min-height:44px}
 .ov.trame .docs-f button.d.lien{font-size:.875rem;font-weight:500;color:var(--primaire)}

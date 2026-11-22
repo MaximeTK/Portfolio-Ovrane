@@ -15,7 +15,8 @@ const RENDUS = ['content-type', 'content-disposition', 'content-length', 'conten
 // Sur le domaine du site, un document actif sans CSP exécuterait ses scripts
 const ACTIF = /^\s*(text\/html|text\/xsl|text\/xml|application\/xml|[a-z-]+\/[a-z0-9.-]*\+xml)\s*(;|$)/i;
 // Jamais relayés : connexion et inscription d'Illusion, canal du logiciel
-const INTERDITS = [/^POST \/api\/session\/*$/, /^[A-Z]+ \/api\/inscription\/*$/, /^[A-Z]+ \/api\/mains\/(tour|ordre)\/*$/];
+const INTERDITS = [/^POST \/api\/session\/*$/, /^[A-Z]+ \/api\/inscription\/*$/, /^[A-Z]+ \/api\/mains\/(tour|ordre)\/*$/,
+  /^[A-Z]+ \/api\/logiciel\/(passage|session)\/*$/];
 // Chemin routé comme Illusion : %2F redevient « / », encodage malformé gardé
 const decode = (chemin) => {
   try {

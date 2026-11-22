@@ -16,7 +16,7 @@ import { ICONES } from '../../elements/icones';
 import { message } from '../../elements/format';
 
 // Collecte Sirene, parser et audit : les mêmes fiches, une seule page
-const COLLECTE: ChampReglage[] = [
+export const COLLECTE: ChampReglage[] = [
   { cle: 'codes_naf', libelle: 'Secteurs visés', type: 'catalogue', catalogue: 'naf', aide: 'Les activités interrogées dans le registre.' },
   { cle: 'departements', libelle: 'Départements', type: 'catalogue', catalogue: 'departements', aide: 'Vide : toute la France.' },
   { cle: 'communes', libelle: 'Villes', type: 'catalogue', catalogue: 'communes', aide: "S'ajoute aux départements. Vide : aucun filtre de ville." },
@@ -27,19 +27,26 @@ const COLLECTE: ChampReglage[] = [
   { cle: 'collecte_page_depart', libelle: 'Reprendre à la page', type: 'nombre', aide: "0 : là où la collecte s'était arrêtée — la page en cours est indiquée sous ce bloc." },
   { cle: 'extensions_domaines', libelle: 'Extensions de site acceptées', type: 'liste', exemple: '.fr, .com', aide: 'Ex. .fr, .com, .group — tout le reste est écarté (clones d’annuaires en .wf, .xyz…).' },
 ];
-const PARSER: ChampReglage[] = [
+export const PARSER: ChampReglage[] = [
   { cle: 'parser_profondeur', libelle: 'Profondeur de crawl', type: 'nombre', aide: "Combien de clics le parser s'autorise depuis l'accueil. 1 : l'accueil seul. 3 : il descend jusqu'aux pages « Nous rejoindre » et « Contact »." },
   { cle: 'parser_seuil', libelle: "Seuil page d'offres", type: 'nombre', aide: "Score minimum pour qu'une page soit retenue comme LA page d'offres. Trop bas, une page « rejoignez-nous » sans annonce est retenue ; trop haut, aucune ne l'est." },
   { cle: 'parser_timeout_secondes', libelle: 'Timeout (s)', type: 'nombre' },
 ];
-const AUDIT: ChampReglage[] = [
+export const AUDIT: ChampReglage[] = [
   { cle: 'intitule_poste', libelle: 'Poste visé', type: 'texte', exemple: 'Développeur back-end', aide: "Cadre l'analyse sur ce que le poste demande." },
   { cle: 'audit_mois', libelle: "Fenêtre d'actualités (mois)", type: 'nombre' },
   { cle: 'audit_timeout_secondes', libelle: 'Timeout (s)', type: 'nombre' },
   { cle: 'audit_modele', libelle: 'Modèle', type: 'modele', admin: true, aide: 'Un des modèles définis dans les Paramètres serveur.' },
   { cle: 'audit_analyse', libelle: 'Analyse par le modèle', type: 'booleen', aide: 'Désactivé : collecte seule, fiche préalable sans dépenser de tokens.' },
 ];
-const REGLAGES = [...COLLECTE, ...PARSER, ...AUDIT];
+export const REGLAGES = [...COLLECTE, ...PARSER, ...AUDIT];
+// Où en est la collecte, secteur par secteur ; rien de lu : la page 1
+export function prochainePage(curseur: Record<string, number> | null) {
+  const codes = Object.keys(curseur ?? {}).sort();
+  return curseur && (codes.length
+    ? <>Prochaine page — {codes.map((c, n) => <Fragment key={c}>{n > 0 && ' · '}<b>{c}</b> p.{curseur[c]}</Fragment>)}</>
+    : 'Aucune page lue : la collecte partira de la page 1.');
+}
 // Le parser, puis les trois temps de l'audit, bloqués entre eux
 const LOTS: Lot[] = [
   { brique: 'parser', famille: 'parser', libelle: 'Parser', aide: "Trouve le site, le lit, et fait avancer l'état de la fiche", icone: ICONES.executer },
@@ -50,8 +57,8 @@ const LOTS: Lot[] = [
   { brique: 'audit-actualisation', famille: 'audit', libelle: 'Actualiser Audit', icone: ICONES.reprendre,
     aide: "Refait le brut de toutes les fiches qui en ont un — et refait l'analyse seulement là où il y en avait une" },
 ];
-// Panneau à 560 px (480 sous 1366 px) : les gestes de l'audit y tiennent
-const ARBRE = arbreFiches((l) => (l <= 1366 ? 480 : 560));
+// Panneau à 504 px (432 sous 1366 px) : les gestes de l'audit y tiennent
+const ARBRE = arbreFiches((l) => (l <= 1366 ? 432 : 504));
 
 type Candidat = { siren: string; nom: string; secteur: string | null; localisation: string | null; effectif: string | null; deja_en_base: boolean };
 
@@ -119,8 +126,8 @@ function PiedImport({ i }: { i: Import }) {
   );
 }
 
-export default function PageEntreprises(_: ProprietesPage) {
-  const etat = useEtatFiches();
+export default function PageEntreprises({ compte }: ProprietesPage) {
+  const etat = useEtatFiches('entreprises');
   const { dire, selection, setConfirmation, relire } = etat;
   const [curseur, setCurseur] = useState(() => repris<Record<string, number> | null>('entreprises:curseur', null));
   // L'atelier choisi pour « Exécuter » reste d'une visite à l'autre
@@ -140,13 +147,11 @@ export default function PageEntreprises(_: ProprietesPage) {
   const lireCurseur = useCallback(() => {
     appeler<Record<string, number>>('/pipeline/curseur-collecte').then(setCurseur).catch((e) => dire(message(e), true));
   }, [dire]);
+  // Le curseur de la collecte ne sert qu'aux réglages de l'admin
   useEffect(() => {
-    lireCurseur();
-  }, [lireCurseur]);
-  const codes = Object.keys(curseur ?? {}).sort();
-  const prochaine = curseur && (codes.length
-    ? <>Prochaine page — {codes.map((c, n) => <Fragment key={c}>{n > 0 && ' · '}<b>{c}</b> p.{curseur[c]}</Fragment>)}</>
-    : 'Aucune page lue : la collecte partira de la page 1.');
+    if (compte.admin) lireCurseur();
+  }, [compte.admin, lireCurseur]);
+  const prochaine = prochainePage(curseur);
 
   const collecter = async () => {
     try {
@@ -171,35 +176,36 @@ export default function PageEntreprises(_: ProprietesPage) {
     },
   });
 
+  // Filtrer et chercher pour tous ; le reste ne s'ouvre qu'à l'admin
+  const nFiltres = (etat.etape ? 1 : 0) + etat.canaux.length;
   return (
-    <PageFiches section="entreprises" etat={etat} arbre={ARBRE} fenetres={{ panneau: { pref: [560, 320], flot: [560, 600] } }} panneau="reglages" note={prochaine}
+    <PageFiches section="entreprises" admin={compte.admin} etat={etat} arbre={ARBRE} fenetres={{ panneau: { pref: [504, 320], flot: [504, 600] } }} panneau={null}
       actions={(
           <>
-            <ActionOnglet cle="importer" icone={ICONES.importer} title="Crée la fiche d'une société nommément, sans passer par les filtres de la collecte.">Importer</ActionOnglet>
-            <ActionOnglet cle="executer" icone={ICONES.executer} title="Lance le parser ou l'audit à la main sur une entreprise.">Exécuter</ActionOnglet>
-            <Lots lots={LOTS} actives={briques.actives} selection={selection} dire={dire} relire={briques.lire} demander={setConfirmation} />
-            <Action plein title="Interroge Sirene selon les secteurs réglés." onClick={collecter}><span className="txt">Collecter</span>{FLECHE}</Action>
-            <ActionOnglet cle="reglages" txt={false} icone={ICONES.reglages} title="Réglages de la collecte, du parser et de l'audit" aria-label="Réglages de la collecte, du parser et de l'audit" />
+            <ActionOnglet cle="filtres" icone={ICONES.filtres}>{nFiltres ? `Filtres · ${nFiltres}` : 'Filtres'}</ActionOnglet>
+            {compte.admin && <ActionOnglet cle="admin" txt={false} icone={ICONES.reglages} aria-label="Administration des entreprises" />}
           </>
       )}
       avant={[
-        // L'admin a son onglet, comme dans Offres : les gestes sur les fiches
-        { cle: 'admin', titre: 'Admin', label: 'Administration de la page Entreprises', admin: true, groupe: 'reglages', corps: (
+        // Gestes, réglages, import et atelier : tous dans le groupe de l'admin
+        { cle: 'admin', titre: 'Admin', label: 'Administration de la page Entreprises', admin: true, groupe: 'admin', corps: (
           <div className="section-f">
             <div className="gestes-admin" role="group" aria-label="Gestes sur les fiches">
+              <Lots lots={LOTS} actives={briques.actives} selection={selection} dire={dire} relire={briques.lire} demander={setConfirmation} />
+              <Action plein title="Interroge Sirene selon les secteurs réglés." onClick={collecter}><span className="txt">Collecter</span>{FLECHE}</Action>
               <Action icone={ICONES.reparer} aria-haspopup="dialog" title="Re-résout le site officiel de chaque fiche, puis redresse les liens qui ne répondent qu'en « www. »." onClick={reparer}>Réparer Sites</Action>
             </div>
           </div>
         ) },
-        { cle: 'reglages', titre: 'Réglages · Entreprises', label: 'Réglages · Entreprises', groupe: 'reglages', pied: <PiedReglages r={reglages} />, corps: (
+        { cle: 'reglages', titre: 'Réglages', label: 'Réglages · Entreprises', admin: true, groupe: 'admin', pied: <PiedReglages r={reglages} />, corps: (
           <>
             <SectionFiche titre="Collecte Sirene"><CorpsReglages champs={COLLECTE} r={reglages} aide={prochaine} /></SectionFiche>
             <SectionFiche titre="Parser"><CorpsReglages champs={PARSER} r={reglages} /></SectionFiche>
             <SectionFiche titre="Audit"><CorpsReglages champs={AUDIT} r={reglages} /></SectionFiche>
           </>
         ) },
-        { cle: 'importer', titre: 'Importer', label: 'Importer une société', groupe: 'importer', corps: <CorpsImport i={imp} />, pied: <PiedImport i={imp} /> },
-        { cle: 'executer', titre: 'Exécuter', label: `Exécuter · ${execute === 'parser' ? 'parser' : 'audit'}`, groupe: 'executer', pied: <PiedAtelier at={atelier} />, corps: (
+        { cle: 'importer', titre: 'Importer', label: 'Importer une société', admin: true, groupe: 'admin', corps: <CorpsImport i={imp} />, pied: <PiedImport i={imp} /> },
+        { cle: 'executer', titre: 'Exécuter', label: `Exécuter · ${execute === 'parser' ? 'parser' : 'audit'}`, admin: true, groupe: 'admin', pied: <PiedAtelier at={atelier} />, corps: (
           <>
             <div className="pf"><div className="section-f">
               <ChampListe id="ex-brique" libelle="Brique" value={execute} onChange={(e) => setExecute(e.target.value as 'parser' | 'audit')}>

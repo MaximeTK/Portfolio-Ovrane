@@ -77,8 +77,8 @@ type PieceEnvoi = { nom: string; contenu: string; taille: number };
 type Depart = { destinataire: string; sujet: string; corps: string; repond_a: string };
 
 // Formulaire d'envoi de Répondre et Nouveau message, boutons au pied.
-function useEnvoi({ id, cle, depart, titre, aide, dire, apres }: {
-  id: string; cle: string; depart: Depart; titre?: string; aide?: string; dire: Dire; apres: () => void;
+function useEnvoi({ id, cle, depart, dire, apres }: {
+  id: string; cle: string; depart: Depart; dire: Dire; apres: () => void;
 }) {
   const [destinataire, setDestinataire] = useState(depart.destinataire);
   const [sujet, setSujet] = useState(depart.sujet);
@@ -145,9 +145,7 @@ function useEnvoi({ id, cle, depart, titre, aide, dire, apres }: {
     });
   };
   const champs = (
-    <form id={id} className={titre ? 'section-f repondre' : undefined} onSubmit={(e) => void envoyer(e)}>
-      {titre && <h3>{titre}</h3>}
-      {aide && <p className="aide-champ">{aide}</p>}
+    <form id={id} onSubmit={(e) => void envoyer(e)}>
       <div className="grille-2 dest-objet">
         <ChampSaisie id={`${id}-dest`} libelle="Destinataire" type="email" required placeholder="rh@exemple.fr" value={destinataire} onChange={(e) => setDestinataire(e.target.value)} />
         <ChampSaisie id={`${id}-objet`} libelle="Objet" value={sujet} onChange={(e) => setSujet(e.target.value)} />
@@ -167,13 +165,9 @@ function useEnvoi({ id, cle, depart, titre, aide, dire, apres }: {
       }} />
     </form>
   );
-  const pied = (
-    <>
-      <Action className="gauche" icone={ICONES.trombone} onClick={() => fichiers.current?.click()}>Joindre un fichier</Action>
-      <Action plein iconeApres={ICONES.fleche_pages} type="submit" form={id} disabled={occupe}>{occupe ? 'Envoi…' : 'Envoyer'}</Action>
-    </>
-  );
-  return { champs, pied };
+  const boutonJoindre = <Action className="gauche" icone={ICONES.trombone} onClick={() => fichiers.current?.click()}>Joindre un fichier</Action>;
+  const boutonEnvoyer = <Action plein iconeApres={ICONES.fleche_pages} type="submit" form={id} disabled={occupe}>{occupe ? 'Envoi…' : 'Envoyer'}</Action>;
+  return { champs, joindre: boutonJoindre, envoyer: boutonEnvoyer, pied: <>{boutonJoindre}{boutonEnvoyer}</> };
 }
 
 // Corps lu en texte et posé en srcdoc d'un cadre inerte, jamais injecté.
@@ -191,8 +185,35 @@ function CorpsHtml({ id, sujet }: { id: string; sujet: string }) {
   return <iframe className="corps-html" title={sujet || 'Mail'} sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={html} />;
 }
 
-function Message({ m, replie }: { m: MailLu; replie: boolean }) {
-  const corps = m.a_html ? <CorpsHtml id={m.message_id} sujet={m.sujet} /> : <p className="msg-corps">{m.corps}</p>;
+// Initiales d'un nom, dans la pastille du mail lu
+const initiales = (nom: string) => nom.split(/\s+/).filter(Boolean).slice(0, 2).map((mot) => mot.charAt(0).toUpperCase()).join('');
+// Le début d'un mail sur une ligne, dans la colonne des messages
+const apercu = (texte: string) => texte.replace(/\s+/g, ' ').trim().slice(0, 160);
+// Moi pour un mail parti d'ici, sinon le nom de l'expéditeur
+const auteurDe = (m: MailLu) => (m.sens === 'sortant' ? 'Moi' : nomAffiche(m.expediteur) || '—');
+// Début d'une citation : message d'origine, ou « Le … a écrit : »
+const CITATION = /^((-{2,}|_{2,})?\s*(original message|message d'origine|message original)\s*(-{2,}|_{2,})?|(le|on)\s.{0,200}(a écrit|wrote)\s*:)$/i;
+// Le mail sans la copie de celui auquel il répond ; un transfert garde tout
+const sansCitation = (m: MailLu) => {
+  if (/^\s*(tr|fwd?)\s*:/i.test(m.sujet)) return m.corps;
+  const lignes = m.corps.split('\n');
+  const debut = lignes.findIndex((brute, i) => {
+    const ligne = brute.trim(), suite = lignes.slice(i + 1, i + 9).map((x) => x.trim());
+    // En-tête d'Outlook : « De : » puis « Envoyé : » quelques lignes plus bas
+    return CITATION.test(ligne) || CITATION.test(`${ligne} ${suite[0] ?? ''}`)
+      || (/^(de|from)\s*:\s*\S/i.test(ligne) && suite.some((x) => /^(envoyé|sent|date)\s*:/i.test(x)));
+  });
+  const garde = debut < 0 ? lignes : lignes.slice(0, debut);
+  while (garde.length && /^[\s_=*-]*$/.test(garde[garde.length - 1])) garde.pop();
+  // Une citation dès la première ligne : rien d'autre à montrer, tout reste
+  return garde.length ? garde.join('\n') : m.corps;
+};
+
+// Le mail choisi : qui, quand, le corps en texte ou d'origine, les pièces
+function Lecture({ m }: { m: MailLu }) {
+  const sortant = m.sens === 'sortant';
+  const [original, setOriginal] = useState(m.a_html && !m.corps.trim());
+  const nom = auteurDe(m);
   // Une pièce non gardée, d'un mail parti à la main, se lit sans se télécharger.
   const pieces = m.pieces_jointes.length > 0 && (
     <p className="pieces">
@@ -205,22 +226,23 @@ function Message({ m, replie }: { m: MailLu; replie: boolean }) {
       })}
     </p>
   );
-  const nom = <b>{nomAffiche(m.expediteur) || '—'}</b>, recu = <time>{quand(m.recu_le)}</time>;
-  const vers = `→ ${adresseSeule(m.destinataire) || '—'}`;
   return (
-    <li className={`msg${m.sens === 'sortant' ? ' envoye' : ''}`}>
-      {replie ? (
-        <details>
-          <summary className="msg-tete">{nom}<span className="d">{m.sujet || '(sans objet)'}</span>{recu}</summary>
-          <p className="msg-objet">{vers}</p>{corps}{pieces}
-        </details>
-      ) : (
-        <>
-          <p className="msg-tete">{nom}<span className="d">{vers}</span>{recu}</p>
-          <p className="msg-objet">{m.sujet || '(sans objet)'}</p>{corps}{pieces}
-        </>
-      )}
-    </li>
+    <article className="lecture-fil">
+      <div className="lecture-tete">
+        <span className="initiales" aria-hidden="true">{initiales(nom)}</span>
+        <p className="qui-fil"><b>{nom}</b><span className="d">{sortant ? `à ${adresseSeule(m.destinataire) || '—'}` : adresseSeule(m.expediteur)}</span></p>
+        <time>{quand(m.recu_le)}</time>
+        {m.a_html && (
+          <div className="bascule-fil" role="group" aria-label="Affichage du mail">
+            <button type="button" aria-pressed={!original} onClick={() => setOriginal(false)}>Texte</button>
+            <button type="button" aria-pressed={original} onClick={() => setOriginal(true)}>Original</button>
+          </div>
+        )}
+      </div>
+      <p className="objet-fil">{m.sujet || '(sans objet)'}</p>
+      {original ? <CorpsHtml id={m.message_id} sujet={m.sujet} /> : <p className="msg-corps">{sansCitation(m)}</p>}
+      {pieces}
+    </article>
   );
 }
 
@@ -266,6 +288,9 @@ function TitreFil({ id }: { id: string }) {
 function CorpsFil({ id, dire, relire, voirFiche, voirOffre, fermer }: ProprietesFil & { id: string }) {
   const lu = useFilLu(id);
   const [tour, setTour] = useState(0);
+  // Mail lu dans le volet : celui cliqué dans la liste ; ou la réponse écrite
+  const [choisi, setChoisi] = useState(id);
+  const [repondre, setRepondre] = useState(false);
   const { occupe, geste } = useGeste((t) => dire(t, true));
   const uid = useId();
   const relireListe = useRef(relire);
@@ -290,6 +315,14 @@ function CorpsFil({ id, dire, relire, voirFiche, voirOffre, fermer }: Proprietes
   }, [id, tour]);
   const fil = lu?.fil ?? [];
   const erreur = lu?.erreur ?? '';
+  const colonne = useRef<HTMLOListElement>(null);
+  // Le mail choisi reste visible dans la colonne, sans faire défiler la page
+  useEffect(() => {
+    const c = colonne.current, el = c?.querySelector('[aria-current]');
+    if (!c || !el) return;
+    const r = el.getBoundingClientRect(), b = c.getBoundingClientRect();
+    if (r.top < b.top || r.bottom > b.bottom) c.scrollTop += r.top - b.top - (b.height - r.height) / 2;
+  }, [choisi, fil.length]);
   const racine = fil[0], dernier = fil[fil.length - 1];
   // On répond au dernier mail reçu ; un brouillon sur un plus ancien d'abord.
   const dernierRecu = [...fil].reverse().find((m) => m.sens === 'entrant');
@@ -298,13 +331,11 @@ function CorpsFil({ id, dire, relire, voirFiche, voirOffre, fermer }: Proprietes
   const repondable = aRelire?.repondable !== false;
   const offres = lu?.offres ?? [];
   const envoi = useEnvoi({
-    id: `${uid}-envoi`, cle: `${id}|${aRelire?.message_id ?? ''}`, dire, titre: 'Répondre',
+    id: `${uid}-envoi`, cle: `${id}|${aRelire?.message_id ?? ''}`, dire,
     depart: {
       destinataire: aRelire ? adresseSeule(aRelire.expediteur) : '', corps: aRelire?.reponse ?? '', repond_a: aRelire?.message_id ?? '',
       sujet: aRelire ? (aRelire.sujet?.startsWith('Re: ') ? aRelire.sujet : `Re: ${aRelire.sujet ?? ''}`) : '',
     },
-    aide: aRelire?.reponse ? "Ce brouillon a été rédigé d'avance. Relisez-le : c'est ce texte-là qui partira."
-      : aRelire?.reponse_erreur ? `Aucun brouillon : ${aRelire.reponse_erreur}` : '',
     apres: () => {
       fermer();
       relire();
@@ -329,50 +360,93 @@ function CorpsFil({ id, dire, relire, voirFiche, voirOffre, fermer }: Proprietes
     }
   };
   const connue = offres.some((o) => o.cle === racine?.offre_cle);
-  const corps = erreur ? (
-    <>
-      <p className="texte-f erreur-f" role="alert">{erreur}</p>
-      <Action icone={ICONES.reprendre} onClick={() => setTour((t) => t + 1)}>Relire le fil</Action>
-    </>
-  ) : !racine ? <p className="texte-f" aria-busy>Lecture du fil…</p> : (
-    <>
-      <p className="meta-f">
-        {pluriel(fil.length, 'message')} · <span title={RATTACHEMENTS[racine.rattachement] ?? ''}>{racine.rattachement}</span>
-        {dernier.tags.length > 0 && <> · {dernier.tags.map((t) => <Nature key={t} tag={t} />)}</>}
-      </p>
-      <div className="actions actions-f">
-        {racine.entreprise_siren && (
-          <Action icone={ICONES.fiche} aria-haspopup="dialog" data-ouvre="fiche-entreprise" data-objet={racine.entreprise_siren} onClick={() => voirFiche(racine.entreprise_siren!)}>Voir la fiche
-          </Action>
-        )}
-        {racine.offre_cle && (
-          <Action icone={ICONES.offre} aria-haspopup="dialog" data-ouvre="fiche-offre" data-objet={racine.offre_cle} onClick={() => voirOffre(racine.offre_cle!)}>Voir l&apos;offre
-          </Action>
-        )}
-        {dernierRecu?.a_repondre && (
-          <Action icone={ICONES.reprendre} disabled={occupe} title="Le modèle écrit la réponse au dernier mail reçu ; elle attend ici, rien ne part." onClick={() => void rediger()}>{occupe ? 'Rédaction…' : dernierRecu.reponse ? 'Réécrire le brouillon' : 'Rédiger le brouillon'}
-          </Action>
-        )}
-      </div>
-      <ChampListe id={`${uid}-offre`} titre="Tout le fil suit : ses mails passent sur l'offre choisie, ou sur aucune." libelle="Offre du fil" value={racine.offre_cle ?? ''} onChange={(e) => void ranger(e.target.value)}>
-          <option value="">— aucune (fil détaché) —</option>
-          {racine.offre_cle && !connue && <option value={racine.offre_cle}>offre actuelle</option>}
-          {offres.map((o) => <option key={o.cle} value={o.cle}>{`${o.entreprise || '—'} — ${o.titre || '(sans intitulé)'} · ${jourMois(o.date)}`}</option>)}
-        </ChampListe>
-      <ol className="messages-fil">
-        {fil.map((m, rang) => <Message key={m.message_id} m={m} replie={rang < fil.length - 1} />)}
-      </ol>
-      {!aRelire ? <p className="texte-f repondre">Ce fil ne contient aucun message reçu : il n&apos;y a personne à qui répondre.</p>
-        : repondable ? envoi.champs
-        : <p className="texte-f repondre repondre-perso">Ce mail est arrivé sur votre boîte personnelle : répondez-y depuis celle-ci.</p>}
-    </>
+  if (erreur) {
+    return (
+      <>
+        <p className="texte-f erreur-f" role="alert">{erreur}</p>
+        <Action icone={ICONES.reprendre} onClick={() => setTour((t) => t + 1)}>Relire le fil</Action>
+      </>
+    );
+  }
+  if (!racine) return <p className="texte-f" aria-busy>Lecture du fil…</p>;
+  const vu = fil.find((m) => m.message_id === choisi) ?? dernier;
+  const debut = jourMois(racine.recu_le), fin = jourMois(dernier.recu_le);
+  const brouillon = dernierRecu?.a_repondre && (
+    <Action icone={ICONES.reprendre} disabled={occupe} title="Le modèle écrit la réponse au dernier mail reçu ; elle attend ici, rien ne part." onClick={() => void rediger()}>{occupe ? 'Rédaction…' : dernierRecu.reponse ? 'Réécrire le brouillon' : 'Rédiger le brouillon'}
+    </Action>
   );
-  // Joindre et Envoyer vont au pied de la fenêtre, propres à chacune.
   return (
-    <>
-      {corps}
-      {aRelire && repondable && <AuPied>{envoi.pied}</AuPied>}
-    </>
+    <div className="fil-f">
+      <div className="tete-fil">
+        <div>
+          <h3>{racine.sujet || '(sans objet)'}</h3>
+          <p className="meta-f">
+            {pluriel(fil.length, 'message')} · {debut === fin ? `le ${fin}` : `du ${debut} au ${fin}`} · <span title={RATTACHEMENTS[racine.rattachement] ?? ''}>{racine.rattachement}</span>
+            {dernier.tags.length > 0 && <> · {dernier.tags.map((t) => <Nature key={t} tag={t} />)}</>}
+          </p>
+        </div>
+        <div className="actions actions-f">
+          {racine.entreprise_siren && (
+            <Action icone={ICONES.fiche} aria-haspopup="dialog" data-ouvre="fiche-entreprise" data-objet={racine.entreprise_siren} onClick={() => voirFiche(racine.entreprise_siren!)}>Voir la fiche
+            </Action>
+          )}
+          {racine.offre_cle && (
+            <Action icone={ICONES.offre} aria-haspopup="dialog" data-ouvre="fiche-offre" data-objet={racine.offre_cle} onClick={() => voirOffre(racine.offre_cle!)}>Voir l&apos;offre
+            </Action>
+          )}
+        </div>
+      </div>
+      <div className="corps-fil">
+        <ol ref={colonne} className="messages-fil" aria-label="Messages du fil">
+          {fil.map((m) => (
+            <li key={m.message_id}>
+              <button type="button" className="msg-court" aria-current={!repondre && m.message_id === vu.message_id ? 'true' : undefined}
+                onClick={() => { setChoisi(m.message_id); setRepondre(false); }}>
+                <span><span className={`sens ${m.sens === 'sortant' ? 'envoye' : 'recu'}`} aria-hidden="true">{m.sens === 'sortant' ? '↗' : '↘'}</span><b>{auteurDe(m)}</b><time>{jourMois(m.recu_le)}</time></span>
+                <span>{apercu(sansCitation(m)) || m.sujet || '(sans objet)'}</span>
+                {m.pieces_jointes.length > 0 && <span>{ICONES.trombone}{pluriel(m.pieces_jointes.length, 'pièce jointe')}</span>}
+              </button>
+            </li>
+          ))}
+          {repondre && <li className="msg-court" aria-current="true"><span><b>Votre réponse</b><time>brouillon</time></span></li>}
+        </ol>
+        <div className="volet-fil">
+          {repondre && aRelire ? (
+            <div className="reponse-fil">
+              <div className="reponse-tete">
+                <h4>Réponse à {nomAffiche(aRelire.expediteur)}</h4>
+                {aRelire.reponse ? <span className="puce-fil">Brouillon d&apos;Illusion</span>
+                  : aRelire.reponse_erreur && <span className="puce-fil echec" title={aRelire.reponse_erreur}>Brouillon en échec</span>}
+                {dernierRecu?.a_repondre && <Action icone={ICONES.reprendre} disabled={occupe} onClick={() => void rediger()}>{occupe ? 'Rédaction…' : 'Réécrire'}</Action>}
+              </div>
+              {envoi.champs}
+            </div>
+          ) : <Lecture key={vu.message_id} m={vu} />}
+        </div>
+      </div>
+      {/* Au pied : ranger le fil et répondre, ou joindre et envoyer */}
+      <AuPied>
+        {repondre ? (
+          <>
+            {envoi.joindre}
+            {envoi.envoyer}
+            {/* À droite, là où était Répondre : un double clic n'envoie rien */}
+            <Action onClick={() => setRepondre(false)}>Revenir au mail</Action>
+          </>
+        ) : (
+          <>
+            <ChampListe id={`${uid}-offre`} classeChamp="offre-pied gauche" titre="Tout le fil suit : ses mails passent sur l'offre choisie, ou sur aucune." libelle="Offre du fil" value={racine.offre_cle ?? ''} onChange={(e) => void ranger(e.target.value)}>
+              <option value="">— aucune (fil détaché) —</option>
+              {racine.offre_cle && !connue && <option value={racine.offre_cle}>offre actuelle</option>}
+              {offres.map((o) => <option key={o.cle} value={o.cle}>{`${o.entreprise || '—'} — ${o.titre || '(sans intitulé)'} · ${jourMois(o.date)}`}</option>)}
+            </ChampListe>
+            {brouillon}
+            {aRelire && (repondable ? <Action plein onClick={() => setRepondre(true)}>Répondre</Action>
+              : <span className="texte-f">Ce mail est arrivé sur votre boîte personnelle : répondez-y depuis celle-ci.</span>)}
+          </>
+        )}
+      </AuPied>
+    </div>
   );
 }
 

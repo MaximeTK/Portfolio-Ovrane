@@ -289,7 +289,9 @@ test('relais Illusion : ni connexion, ni inscription, ni canal du logiciel de bu
   for (const [methode, chemin] of [['POST', '/api/illusion/app/session'], ['POST', '/api/illusion/app/inscription'],
     ['GET', '/api/illusion/app/inscription'], ['POST', '/api/illusion/app/mains/tour'], ['POST', '/api/illusion/app/mains%2Fordre'],
     ['POST', '/api/illusion/app/mains/tour//'], ['POST', '/api/illusion/app/session%2F%2F'], ['POST', '/api/illusion/app/x/..%2Fsession'],
-    ['POST', '/api/illusion/app/mains/x/..%2Ftour'], ['GET', '/api/illusion/app/x//y'], ['GET', '/api/illusion/app/x/.%2Fy']]) {
+    ['POST', '/api/illusion/app/mains/x/..%2Ftour'], ['GET', '/api/illusion/app/x//y'], ['GET', '/api/illusion/app/x/.%2Fy'],
+    ['POST', '/api/illusion/app/logiciel/passage'], ['POST', '/api/illusion/app/logiciel/session'],
+    ['POST', '/api/illusion/app/logiciel%2Fpassage'], ['GET', '/api/illusion/app/logiciel/session/']]) {
     const corps = methode === 'GET' ? {} : { entetes: { 'Content-Type': 'application/json' }, corps: '{}' };
     assert.equal((await envoyer(chemin, { methode, ...corps })).status, 404, `${methode} ${chemin}`);
   }

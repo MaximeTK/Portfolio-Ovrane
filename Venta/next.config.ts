@@ -23,6 +23,20 @@ const nextConfig: NextConfig = {
     // Corps gardé par le middleware, relais d'Illusion exclu : 100 Ko au plus
     middlewareClientMaxBodySize: "100kb",
   },
+  // Le logiciel Ovrane reçoit Illusion seul ; API, fichiers et _next passent
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/:chemin((?!api/|_|logiciel)[^.]*)",
+          has: [{ type: "header", key: "user-agent", value: ".*Ovrane-Logiciel/.*" }],
+          destination: "/logiciel",
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   async headers() {
     const communs = [
       { key: "X-Frame-Options", value: "DENY" },

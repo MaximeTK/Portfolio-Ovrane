@@ -2,7 +2,8 @@
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { User } from '../models/User.js';
-import { creerSession, lireSession, revoquerSession } from '../services/sessions.js';
+import { Passage } from '../models/Passage.js';
+import { creerSession, empreinte, estJeton, lireSession, revoquerSession } from '../services/sessions.js';
 import { demanderReinitialisation, reinitialiser } from '../services/reinitialisation.js';
 import { demanderVerification, verifier } from '../services/verification.js';
 import { compterVisite, profilPublic, PROFIL } from '../services/utilisateurs.js';
@@ -160,6 +161,19 @@ export function setupAuthRoutes(app) {
 
       const user = await compterVisite(compte.id);
       res.json({ ...accueil(user), ...await ouvrirSession(req, user.id, compte.passwordHash) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Laissez-passer du logiciel, une minute et un seul usage, contre une session
+  app.post('/api/auth/passage', parIp, async (req, res, next) => {
+    try {
+      const { passage } = req.body || {};
+      const demande = estJeton(passage) && await Passage.findOneAndDelete({ _id: empreinte(passage), expireLe: { $gt: new Date() } }).lean();
+      const compte = demande && await User.findOne({ id: demande.utilisateur }, { _id: 0, id: 1, passwordHash: 1 }).lean();
+      if (!compte) return sendError(res, 401, ERROR_MESSAGES.passageInvalide);
+      res.json({ connecte: true, ...await ouvrirSession(req, compte.id, compte.passwordHash) });
     } catch (error) {
       next(error);
     }

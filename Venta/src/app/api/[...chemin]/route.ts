@@ -13,6 +13,7 @@ const ROUTES = new Set([
   'POST auth/reinitialiser',
   'POST auth/verification',
   'POST auth/verifier',
+  'POST auth/passage',
   'GET chat/history',
   'GET preferences',
   'POST preferences',

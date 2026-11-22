@@ -88,10 +88,12 @@ function copier(s: Sortant, calque: HTMLElement, o: DOMRect, classe: string) {
 }
 
 // Fenêtres de la page quittée sans place ici, copiées pour se refermer
-function sortir(holo: Sortant[], organiques: Sortant[], ov: HTMLElement, coq: DOMRect): Repli[] {
+function sortir(holo: Sortant[], organiques: Sortant[], ov: HTMLElement, coq: DOMRect, page: string): Repli[] {
   const calque = document.createElement('div');
   calque.className = 'dock fantomes';
   calque.dataset.pret = '1';
+  // Les copies gardent les styles de leur page le temps de se refermer
+  calque.dataset.page = page;
   calque.setAttribute('aria-hidden', 'true');
   ov.append(calque);
   const o = ov.getBoundingClientRect();
@@ -128,7 +130,7 @@ function lancerApresPeinture(ov: HTMLElement, fin: () => void) {
 }
 
 // D'une page à l'autre : l'Activité glisse, les détachées se relaient
-function passer({ fenetres, principal: ancien }: Sortants, coq: HTMLElement, m: Moteur, principal: string): Passage {
+function passer({ page, fenetres, principal: ancien }: Sortants, coq: HTMLElement, m: Moteur, principal: string): Passage {
   const passage: Passage = { modes: new Map() };
   if (mouvementReduit()) return passage;
   // Fenêtre fermée ici, même affichée le temps de se replier : pas de la page
@@ -171,7 +173,7 @@ function passer({ fenetres, principal: ancien }: Sortants, coq: HTMLElement, m: 
   const entrantes = rangeesIci.filter(({ el }) => !relais.has(el)).map(({ el }) => el.dataset.fen!);
   m.figer([...Object.keys(depuis), ...entrantes]);
   const ov = coq.closest<HTMLElement>('.ov');
-  const replis = ov && (holo.length || sansRelais.length) ? sortir(holo, sansRelais, ov, c) : [];
+  const replis = ov && (holo.length || sansRelais.length) ? sortir(holo, sansRelais, ov, c, page) : [];
   if (Object.keys(depuis).length || replis.length) m.ranger(true, { depuis, replis });
   return passage;
 }
@@ -420,7 +422,8 @@ export function Dock({ id, principal = 'principal', arbre, fenetres, prises = PR
 
   return (
     <Contexte.Provider value={valeur}>
-      <div ref={coquille} className="coquille dock" onContextMenu={surMenu}>
+      {/* La page sur le dock : ses styles propres, sans :has() sur la racine */}
+      <div ref={coquille} className="coquille dock" data-page={id} onContextMenu={surMenu}>
         {children}
         <div ref={entiere} className="place-entiere" />
         <div ref={fentes} className="fentes" />

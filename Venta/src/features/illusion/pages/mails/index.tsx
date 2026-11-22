@@ -6,7 +6,8 @@ import { appeler } from '../../api';
 import { repris, useGarder } from '../../stockage';
 import { useSondage } from '../../activite/sondage';
 
-import { Fenetre, usePanneau } from '../../dock/Dock';
+import { Fenetre, LARGEUR_ACTIVITE, usePanneau, type ArbreDepart } from '../../dock/Dock';
+import { ECART } from '../../dock/moteur';
 import { Confirmer, Panneau, type Onglet } from '../../dock/Panneau';
 import { ongletFicheEntreprise } from '../../partage/FicheEntreprise';
 import { ongletFicheOffre } from '../../partage/FicheOffre';
@@ -47,6 +48,11 @@ const SENS: [string, string][] = [['', 'Tous'], ['sortant', 'Envoyés'], ['entra
 // Lignes lues par demande au défilement ; lignes rendues au-delà de l'écran
 const TRANCHE = 50;
 const MARGE = 8;
+// Panneau ouvert : la liste se range sur 440 px, le panneau prend le reste
+const arbreMails: ArbreDepart = (zone) => {
+  const reste = zone.w - LARGEUR_ACTIVITE - 2 * ECART;
+  return { dir: 'row', enfants: [{ id: 'activite' }, { id: 'boite' }, { id: 'panneau' }], parts: [LARGEUR_ACTIVITE, 440, reste - 440] };
+};
 
 // Une case vide par colonne : un colspan créerait des colonnes fantômes
 function Cases({ n }: { n: number }) {
@@ -55,7 +61,7 @@ function Cases({ n }: { n: number }) {
 
 export default function PageMails({ compte }: ProprietesPage) {
   return (
-    <PageDock id="mails" principal="boite" panneau={null}>
+    <PageDock id="mails" principal="boite" panneau={null} arbre={arbreMails} fenetres={{ boite: { mini: [360, 220] } }}>
       <Boite admin={compte.admin} />
     </PageDock>
   );
@@ -99,13 +105,13 @@ function Boite({ admin }: { admin: boolean }) {
 
   // Hauteur réelle d'une ligne, mesurée au rendu
   const [hauteur, setHauteur] = useState(36);
-  const [ecran, setEcran] = useState({ haut: 0, rang: 0 });
+  const [ecran, setEcran] = useState({ haut: 0, rang: 0, large: 0 });
   const mesurer = useCallback(() => {
     const el = defile.current;
     if (!el) return;
     // Un rendu par ligne franchie, pas un par pixel défilé
-    const rang = Math.floor(el.scrollTop / hauteur), haut = el.clientHeight;
-    setEcran((v) => (v.rang === rang && v.haut === haut ? v : { haut, rang }));
+    const rang = Math.floor(el.scrollTop / hauteur), haut = el.clientHeight, large = el.clientWidth;
+    setEcran((v) => (v.rang === rang && v.haut === haut && v.large === large ? v : { haut, rang, large }));
   }, [hauteur]);
   useLayoutEffect(() => {
     const el = defile.current;
@@ -115,11 +121,11 @@ function Boite({ admin }: { admin: boolean }) {
     obs.observe(el);
     return () => obs.disconnect();
   }, [mesurer]);
-  // Remesurée quand des lignes arrivent
+  // Remesurée quand des lignes arrivent ou que la liste passe en trois lignes
   useLayoutEffect(() => {
     const h = defile.current?.querySelector('tbody tr[data-rang]')?.getBoundingClientRect().height;
     if (h && Math.abs(h - hauteur) > 0.5) setHauteur(h);
-  }, [hauteur, lue, tranches]);
+  }, [hauteur, lue, tranches, ecran.large]);
   const premiere = Math.min(total, Math.max(0, ecran.rang - MARGE));
   const derniere = Math.min(total, ecran.rang + Math.ceil(ecran.haut / hauteur) + MARGE);
   const t0 = Math.floor(premiere / TRANCHE), t1 = Math.floor(Math.max(premiere, derniere - 1) / TRANCHE);
@@ -266,28 +272,30 @@ function Boite({ admin }: { admin: boolean }) {
             <thead>
               <tr>
                 <th><Case aria-label="Tout sélectionner" checked={tout && !ids.size} onChange={(e) => setSelection({ tout: e.target.checked, ids: new Set() })} /></th>
-                <th aria-label="Sens" /><th>Date</th><th>De</th><th>Objet</th><th>PJ</th><th>Nature</th><th>Sur</th><th>Brouillon</th>
+                <th aria-label="Sens" /><th>Date</th><th>De</th><th>Objet</th><th>PJ</th><th>Nature</th><th>Sur</th><th>Brouillon</th><th>Mail</th>
               </tr>
             </thead>
             <tbody>
-              {premiere > 0 && <tr className="espaceur" aria-hidden="true" style={{ height: premiere * hauteur }}><Cases n={9} /></tr>}
+              {premiere > 0 && <tr className="espaceur" aria-hidden="true" style={{ height: premiere * hauteur }}><Cases n={10} /></tr>}
               {rangs.map((i) => {
                 const m = ligneDe(i);
                 // Une tranche pas encore arrivée : des lignes vides de même hauteur
-                if (!m) return <tr key={`attente-${i}`} className="attente" aria-hidden="true" style={{ height: hauteur }}><Cases n={9} /></tr>;
+                if (!m) return <tr key={`attente-${i}`} className="attente" aria-hidden="true" style={{ height: hauteur }}><Cases n={10} /></tr>;
                 const sortant = m.sens === 'sortant';
                 const nom = sortant ? adresseSeule(m.destinataire) : nomAffiche(m.expediteur);
                 const ouverte = onglet === 'fil' && objet === m.message_id;
+                const fleche = sortant ? <span className="sens envoye" title="Envoyé — d'ici ou à la main">↗</span> : <span className="sens recu" title="Reçu">↘</span>;
+                const pj = m.pieces_jointes.length > 0 && <span className="pj" title={m.pieces_jointes.map((p) => p.nom).join(', ')}>{ICONES.trombone}{m.pieces_jointes.length}</span>;
                 return (
                   <tr key={`${i}|${m.message_id}`} data-rang={i} className={`${coche(m.message_id) ? 'coche' : ''}${ouverte ? ' ouverte' : ''}`} {...ouvrable('fil', m.message_id, () => ouvrirFil(m.message_id))}>
                     <td onClick={(e) => e.stopPropagation()}>
                       <Case aria-label={`Sélectionner le mail de ${nom || '—'}`} checked={coche(m.message_id)} onChange={(e) => cocher(m.message_id, e.target.checked)} />
                     </td>
-                    <td>{sortant ? <span className="sens envoye" title="Envoyé — d'ici ou à la main">↗</span> : <span className="sens recu" title="Reçu">↘</span>}</td>
+                    <td>{fleche}</td>
                     <td className="d">{quand(m.recu_le)}</td>
                     <td title={sortant ? m.destinataire : m.expediteur}>{sortant && <span className="vers">à</span>}{nom || '—'}</td>
                     <td className={m.lu ? 'd' : 'non-lu'} title={m.sujet}>{m.sujet || '(sans objet)'}</td>
-                    <td>{m.pieces_jointes.length > 0 && <span className="pj" title={m.pieces_jointes.map((p) => p.nom).join(', ')}>{ICONES.trombone}{m.pieces_jointes.length}</span>}</td>
+                    <td>{pj}</td>
                     <td title={[...m.tags.map((t) => NATURES[t] ?? t), ...(m.sous_tags ?? []).map((s) => SOUS_TAGS[s]?.[1] ?? s)].join(', ') || 'non classé'}>
                       {m.tags.length ? m.tags.map((t) => <Nature key={t} tag={t} />) : <span className="vide-c">—</span>}
                       {m.sous_tags?.map((s) => <SousTag key={s} cle={s} />)}
@@ -307,10 +315,21 @@ function Boite({ admin }: { admin: boolean }) {
                     {m.reponse ? <td className="brouillon redige" title="Une réponse est rédigée : elle attend d'être relue dans le fil.">rédigé</td>
                       : m.reponse_erreur ? <td className="brouillon echec" title={m.reponse_erreur}>échec</td>
                         : <td><span className="vide-c">—</span></td>}
+                    {/* Liste étroite : le mail sur trois lignes, les autres cases cachées */}
+                    <td className="compacte">
+                      <span>{fleche}<b>{m.entreprise || nom || '—'}</b><time>{quand(m.recu_le)}</time></span>
+                      <span className={m.lu ? 'd' : 'non-lu'}>{m.sujet || '(sans objet)'}</span>
+                      <span>
+                        {m.tags.map((t) => <Nature key={t} tag={t} />)}
+                        {m.sous_tags?.map((s) => <SousTag key={s} cle={s} />)}
+                        {pj}
+                        {m.reponse ? <span className="brouillon redige">rédigé</span> : m.reponse_erreur && <span className="brouillon echec">échec</span>}
+                      </span>
+                    </td>
                   </tr>
                 );
               })}
-              {derniere < total && <tr className="espaceur" aria-hidden="true" style={{ height: (total - derniere) * hauteur }}><Cases n={9} /></tr>}
+              {derniere < total && <tr className="espaceur" aria-hidden="true" style={{ height: (total - derniere) * hauteur }}><Cases n={10} /></tr>}
               {lue && !total && (
                 <tr className="vide-f"><td colSpan={9}>{nFiltres || sens || recherche ? 'Aucun mail sous ces filtres.'
                   : 'Aucun mail pour l’instant.'}</td></tr>

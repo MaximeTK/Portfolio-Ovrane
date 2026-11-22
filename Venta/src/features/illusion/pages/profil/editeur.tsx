@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { appeler } from '../../api';
 import { Menu, OptionMenu } from '../../elements/Menu';
 import {
-  CHAMPS_DIVERS, CHAMPS_RECHERCHE, GROUPES, RUBRIQUES, SECTIONS, TITRES, libelleDonnee,
-  type Champ, type ChampSchema, type Forme,
+  CHAMPS_DIVERS, GROUPES, RUBRIQUES, SECTIONS, TITRES, libelleDonnee,
+  type Champ, type ChampSchema, type Forme, type Rubrique,
 } from './champs';
 import { Action } from '../../elements/Action';
-import { Champ as ChampFormulaire, ChampSaisie, LibelleValeur } from '../../elements/Champ';
+import { Champ as ChampFormulaire, ChampSaisie, LibelleValeur, Puces } from '../../elements/Champ';
 import { Poignee, deplacer, moitieAvant } from '../../elements/glisser';
 import { ICONES } from '../../elements/icones';
 import { sansJson } from '../../elements/format';
@@ -21,7 +21,6 @@ type GroupeCompetences = { uid: number; groupe: string; liste: string };
 type Saisie = {
   gen: number;
   plats: Record<string, string>;
-  recherche: Record<string, string>;
   rubriques: Record<string, Bloc[]>;
   competences: GroupeCompetences[];
   ordre: string[];
@@ -151,8 +150,7 @@ function initial(origine: Profil, schema: ChampSchema[], gen: number): Saisie {
   const voulu = (Array.isArray(origine.ordre_sections) ? origine.ordre_sections.map(texte) : []).filter((c) => SECTIONS.includes(c));
   return {
     gen, plats, rubriques, competences, residence: null,
-    recherche: versSaisie(estObjet(origine.recherche) ? origine.recherche : {}, CHAMPS_RECHERCHE),
-    ordre: [...voulu, ...SECTIONS.filter((c) => !voulu.includes(c))],
+    ordre:[...voulu, ...SECTIONS.filter((c) => !voulu.includes(c))],
   };
 }
 
@@ -171,8 +169,6 @@ export function useEditeur(origine: Profil, schema: ChampSchema[]) {
   const lire = (): Profil => {
     const profil: Profil = { ...origine };
     for (const g of GROUPES) Object.assign(profil, sansVidesInedits(lireChamps(saisie.plats, champsDe(g.cle, g.champs, schema)), origine));
-    const recherche = estObjet(origine.recherche) ? origine.recherche : {};
-    Object.assign(profil, sansVidesInedits({ recherche: { ...recherche, ...sansVidesInedits(lireChamps(saisie.recherche, CHAMPS_RECHERCHE), recherche) } }, origine));
     for (const r of RUBRIQUES) {
       const anciennes = Array.isArray(origine[r.cle]) ? (origine[r.cle] as unknown[]) : [];
       // Chaque entrée repose sur l'ancienne : une expérience relue garde son `id`
@@ -327,7 +323,12 @@ function ChampLieu({ id, valeur, portee, exemple, changer, choisir }: { id: stri
 function Controle({ id, champ, valeur, changer, choisirLieu, gen }: { id: string; champ: Champ; valeur: string; changer: (v: string) => void; choisirLieu: (l: Lieu) => void; gen: number }) {
   const t = champ.type;
   if (t === 'riche') return <Riche key={gen} id={id} initiale={valeur} exemple={champ.exemple} libelle={champ.libelle} changer={changer} />;
-  if (t === 'texte_long' || t === 'lignes') return <textarea id={id} className="saisie" rows={t === 'lignes' ? 4 : 3} value={valeur} placeholder={champ.exemple} onChange={(e) => changer(e.target.value)} />;
+  // Une liste se saisit en puces, comme dans Recherches
+  if (t === 'liste' || t === 'lignes') {
+    return <Puces id={id} libelle={champ.libelle} valeurs={decouper(valeur, t === 'lignes' ? '\n' : ',')} invite={champ.exemple ?? 'Ajouter'}
+      changer={(v) => changer(v.join(t === 'lignes' ? '\n' : ', '))} />;
+  }
+  if (t === 'texte_long') return <textarea id={id} className="saisie" rows={3} value={valeur} placeholder={champ.exemple} onChange={(e) => changer(e.target.value)} />;
   if (t === 'choix') {
     return (
       <select id={id} className="saisie" value={valeur} onChange={(e) => changer(e.target.value)}>
@@ -338,6 +339,14 @@ function Controle({ id, champ, valeur, changer, choisirLieu, gen }: { id: string
   }
   if (t === 'lieu') return <ChampLieu id={id} valeur={valeur} portee={champ.portee ?? 'commune'} exemple={champ.exemple} changer={changer} choisir={choisirLieu} />;
   return <input id={id} className="saisie" type={t === 'nombre' ? 'number' : t === 'email' ? 'email' : 'text'} value={valeur} placeholder={champ.exemple} onChange={(e) => changer(e.target.value)} />;
+}
+
+// Le titre d'une entrée : son premier champ, et le deuxième s'il est court
+const LONGS = new Set<Forme | undefined>(['texte_long', 'riche', 'liste', 'lignes']);
+function titreEntree(r: Rubrique, valeurs: Record<string, string>) {
+  const [premier, second] = r.champs;
+  const titre = [premier, second && !LONGS.has(second.type) ? second : null].map((c) => (c ? (valeurs[c.cle] ?? '').trim() : '')).filter(Boolean).join(' · ');
+  return titre || `${r.singulier.replace(/^une? /, '').replace(/^./, (l) => l.toUpperCase())} sans titre`;
 }
 
 function Libelle({ id, champ }: { id: string; champ: Champ }) {
@@ -364,9 +373,8 @@ type ProprietesEditeur = {
 // Éditeur d'un profil de candidature : sections, entrées, compétences
 export function EditeurProfil({ e, nom, nomNeuf, setNomNeuf, etat, completer, ouvertes: depart, prefixe: base }: ProprietesEditeur) {
   const { saisie, setSaisie, schema } = e;
-  const racine = useRef<HTMLElement>(null);
   const [ouvertes, setOuvertes] = useState(() => new Set(depart));
-  const [colonnes, setColonnes] = useState(false);
+  const [entrees, setEntrees] = useState<Set<number>>(() => new Set());
   const [completions, setCompletions] = useState<Record<string, string>>({});
   const vol = useRef<Vol>(null);
   // Relu après enregistrement, le profil garde ses sections ouvertes
@@ -374,26 +382,18 @@ export function EditeurProfil({ e, nom, nomNeuf, setNomNeuf, etat, completer, ou
   if (gen !== saisie.gen) {
     setGen(saisie.gen);
     setCompletions({});
+    setEntrees(new Set());
   }
 
-  // Deux colonnes si la place le permet : identité à gauche, le reste à droite
-  useEffect(() => {
-    const el = racine.current;
-    if (!el) return;
-    const obs = new ResizeObserver(() => setColonnes(el.clientWidth >= 880));
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-
   const idDe = (section: string, cle: string, bloc?: number) => `${base}-${section}-${bloc ?? ''}-${cle.replace(/[^\w-]+/g, '-')}`;
-  const poser = (quoi: 'plats' | 'recherche', cle: string, v: string) => setSaisie((s) => ({ ...s, [quoi]: { ...s[quoi], [cle]: v } }));
+  const poser = (cle: string, v: string) => setSaisie((s) => ({ ...s, plats: { ...s.plats, [cle]: v } }));
   const poserBloc = (rubrique: string, id: number, cle: string, v: string) => setSaisie((s) => ({
     ...s, rubriques: { ...s.rubriques, [rubrique]: s.rubriques[rubrique].map((b) => (b.uid === id ? { ...b, valeurs: { ...b.valeurs, [cle]: v } } : b)) },
   }));
   // Une adresse choisie remplit aussi code postal, ville et pays
   const choisirLieu = (champ: Champ, l: Lieu, bloc?: { rubrique: string; uid: number }) => {
     if (bloc) return poserBloc(bloc.rubrique, bloc.uid, champ.cle, l.libelle);
-    if (champ.portee !== 'adresse') return poser('plats', champ.cle, l.libelle);
+    if (champ.portee !== 'adresse') return poser(champ.cle, l.libelle);
     setSaisie((s) => ({
       ...s, residence: { ...l },
       plats: { ...s.plats, adresse: l.voie || l.libelle, ...(l.code_postal && { code_postal: l.code_postal }), ...(l.ville && { ville: l.ville }), ...(l.pays && { pays: l.pays }) },
@@ -402,7 +402,7 @@ export function EditeurProfil({ e, nom, nomNeuf, setNomNeuf, etat, completer, ou
 
   // Un champ obligatoire vide ouvre sa section et y pose le curseur
   const aller = (cle: string) => {
-    const sections = [...GROUPES, { cle: 'recherche', champs: CHAMPS_RECHERCHE }, { cle: 'divers', champs: CHAMPS_DIVERS }];
+    const sections = [...GROUPES, { cle: 'divers', champs: CHAMPS_DIVERS }];
     const g = sections.find((x) => champsDe(x.cle, x.champs, schema).some((c) => c.cle === cle));
     if (!g) return;
     setOuvertes((o) => new Set(o).add(g.cle));
@@ -469,58 +469,85 @@ export function EditeurProfil({ e, nom, nomNeuf, setNomNeuf, etat, completer, ou
     <div className="pied-bloc"><Action rouge onClick={() => retirer(rubrique, id)}>Retirer</Action></div>
   );
 
+  // Une entrée : sa barre l'ouvre ou la ferme, ses champs viennent dessous
+  const entree = (rubrique: string, uid: number, titre: string, champs: React.ReactNode) => {
+    const ouverte = entrees.has(uid);
+    return (
+      <details key={uid} className="bloc" open={ouverte}
+        onToggle={(ev) => {
+          const o = ev.currentTarget.open;
+          if (o !== entrees.has(uid)) setEntrees((s) => { const n = new Set(s); if (o) n.add(uid); else n.delete(uid); return n; });
+        }}
+        onDragOver={(ev) => surVol(ev, { sorte: 'bloc', rubrique, uid }, false)}>
+        <summary>{prise({ sorte: 'bloc', rubrique, uid }, "Glisser pour changer l'ordre des entrées", 'poignee-b')}<span className="titre-entree">{titre}</span>{ICONES.chevron_profil}</summary>
+        {ouverte && <>{champs}{piedBloc(rubrique, uid)}</>}
+      </details>
+    );
+  };
+  // La barre d'ajout, en fin de liste : l'entrée neuve s'ouvre aussitôt
+  const ajout = (libelle: string, ajouter: (uid: number) => void) => (
+    <button type="button" className="ajout-entree" onClick={() => {
+      const uid = neuf();
+      ajouter(uid);
+      setEntrees((s) => new Set(s).add(uid));
+    }}>{ICONES.plus}{libelle}</button>
+  );
+
+  // Les entrées d'une rubrique, puis sa barre d'ajout
+  const blocs = (cle: string) => {
+    const r = RUBRIQUES.find((x) => x.cle === cle)!;
+    return (
+      <>
+        {(saisie.rubriques[cle] ?? []).map((b) => entree(cle, b.uid, titreEntree(r, b.valeurs),
+          <div className="grille-6">{r.champs.map((c) => champ(cle, c, b.valeurs[c.cle] ?? '', (v) => poserBloc(cle, b.uid, c.cle, v), { rubrique: cle, uid: b.uid }))}</div>))}
+        {ajout(`Ajouter ${r.singulier}`, (uid) => setSaisie((s) => ({ ...s, rubriques: { ...s.rubriques, [cle]: [...(s.rubriques[cle] ?? []), { uid, origine: null, valeurs: {} }] } })))}
+      </>
+    );
+  };
+
   const corps = (cle: string) => {
     const g = GROUPES.find((x) => x.cle === cle);
-    if (g || cle === 'recherche' || cle === 'divers') {
-      // Recherche et savoir-être suivent le schéma : obligatoires pour tous
-      const champs = champsDe(cle, g ? g.champs : cle === 'recherche' ? CHAMPS_RECHERCHE : CHAMPS_DIVERS, schema);
-      const quoi = cle === 'recherche' ? 'recherche' : 'plats';
-      return <div className="grille-2">{champs.map((c) => champ(cle, c, saisie[quoi][c.cle] ?? '', (v) => poser(quoi, c.cle, v)))}</div>;
+    if (g || cle === 'divers') {
+      // Savoir-être et centres d'intérêt suivent le schéma : obligatoires pour tous
+      const champs = champsDe(cle, g ? g.champs : CHAMPS_DIVERS, schema);
+      return <div className="grille-2">{champs.map((c) => champ(cle, c, saisie.plats[c.cle] ?? '', (v) => poser(c.cle, v)))}</div>;
     }
     if (cle === 'competences') {
       return (
         <div className="corps-sec blocs">
-          {saisie.competences.map((gr) => (
-            <div key={gr.uid} className="bloc" onDragOver={(ev) => surVol(ev, { sorte: 'bloc', rubrique: 'competences', uid: gr.uid }, false)}>
-              {prise({ sorte: 'bloc', rubrique: 'competences', uid: gr.uid }, "Glisser pour changer l'ordre des groupes", 'poignee-b')}
-              <ChampSaisie id={idDe(cle, 'groupe', gr.uid)} libelle="Groupe" value={gr.groupe} placeholder="Langages" onChange={(ev) => setSaisie((s) => ({ ...s, competences: s.competences.map((x) => (x.uid === gr.uid ? { ...x, groupe: ev.target.value } : x)) }))} />
-              <ChampSaisie id={idDe(cle, 'liste', gr.uid)} libelle="Compétences" value={gr.liste} placeholder="Python, JavaScript" onChange={(ev) => setSaisie((s) => ({ ...s, competences: s.competences.map((x) => (x.uid === gr.uid ? { ...x, liste: ev.target.value } : x)) }))} />
-              {piedBloc('competences', gr.uid)}
-            </div>
-          ))}
-          <Action className="ajout" icone={ICONES.plus} onClick={() => setSaisie((s) => ({ ...s, competences: [...s.competences, { uid: neuf(), groupe: '', liste: '' }] }))}>
-            Ajouter un groupe
-          </Action>
+          {saisie.competences.map((gr) => entree('competences', gr.uid, gr.groupe.trim() || 'Groupe sans titre', <>
+            <ChampSaisie id={idDe(cle, 'groupe', gr.uid)} libelle="Groupe" value={gr.groupe} placeholder="Langages" onChange={(ev) => setSaisie((s) => ({ ...s, competences: s.competences.map((x) => (x.uid === gr.uid ? { ...x, groupe: ev.target.value } : x)) }))} />
+            <ChampFormulaire pour={idDe(cle, 'liste', gr.uid)} libelle="Compétences">
+              <Puces id={idDe(cle, 'liste', gr.uid)} libelle="Compétences" valeurs={decouper(gr.liste, ',')} invite="Python, JavaScript"
+                changer={(v) => setSaisie((s) => ({ ...s, competences: s.competences.map((x) => (x.uid === gr.uid ? { ...x, liste: v.join(', ') } : x)) }))} />
+            </ChampFormulaire>
+          </>))}
+          {ajout('Ajouter un groupe', (uid) => setSaisie((s) => ({ ...s, competences: [...s.competences, { uid, groupe: '', liste: '' }] })))}
         </div>
       );
     }
-    const r = RUBRIQUES.find((x) => x.cle === cle)!;
-    return (
-      <div className="corps-sec blocs">
-        {saisie.rubriques[cle].map((b) => (
-          <div key={b.uid} className="bloc" onDragOver={(ev) => surVol(ev, { sorte: 'bloc', rubrique: cle, uid: b.uid }, false)}>
-            {prise({ sorte: 'bloc', rubrique: cle, uid: b.uid }, "Glisser pour changer l'ordre des entrées", 'poignee-b')}
-            <div className="grille-6">{r.champs.map((c) => champ(cle, c, b.valeurs[c.cle] ?? '', (v) => poserBloc(cle, b.uid, c.cle, v), { rubrique: cle, uid: b.uid }))}</div>
-            {piedBloc(cle, b.uid)}
-          </div>
-        ))}
-        <Action className="ajout" icone={ICONES.plus} onClick={() => setSaisie((s) => ({ ...s, rubriques: { ...s.rubriques, [cle]: [...s.rubriques[cle], { uid: neuf(), origine: null, valeurs: {} }] } }))}>
-          Ajouter {r.singulier}
-        </Action>
-      </div>
-    );
+    // Les faiblesses suivent les forces, dans la même section
+    return <div className="corps-sec blocs">{blocs(cle)}{cle === 'forces' && blocs('faiblesses')}</div>;
+  };
+
+  // Champs obligatoires encore vides d'une section, recomptés à chaque frappe
+  const manques = (cle: string) => {
+    const g = GROUPES.find((x) => x.cle === cle);
+    if (!g && cle !== 'divers') return 0;
+    return champsDe(cle, g ? g.champs : CHAMPS_DIVERS, schema).filter((c) => c.obligatoire && !(saisie.plats[c.cle] ?? '').trim()).length;
   };
 
   const section = (cle: string) => {
     const ouverte = ouvertes.has(cle);
+    const manque = manques(cle);
     return (
       <details key={cle} className="sec" open={ouverte} data-section={cle}
         onToggle={(ev) => {
           const o = ev.currentTarget.open;
           if (o !== ouvertes.has(cle)) setOuvertes((s) => { const n = new Set(s); if (o) n.add(cle); else n.delete(cle); return n; });
         }}
-        onDragOver={(ev) => surVol(ev, { sorte: 'section', cle }, !ouverte)}>
-        <summary>{prise({ sorte: 'section', cle }, "Glisser pour changer l'ordre des sections", 'poignee')}{TITRES[cle]}{ICONES.chevron_profil}</summary>
+        onDragOver={(ev) => surVol(ev, { sorte: 'section', cle }, false)}>
+        <summary>{prise({ sorte: 'section', cle }, "Glisser pour changer l'ordre des sections", 'poignee')}{TITRES[cle]}{manque > 0 && <span className="eo ech">{manque} à remplir</span>}{ICONES.chevron_profil}</summary>
         {ouverte && corps(cle)}
       </details>
     );
@@ -559,23 +586,16 @@ export function EditeurProfil({ e, nom, nomNeuf, setNomNeuf, etat, completer, ou
     </>
   );
 
-  const [premiere, ...suite] = saisie.ordre;
   return (
-    <section ref={racine} className="editeur ed-profil" aria-label={nom ? `Profil · ${sansJson(nom)}` : 'Nouveau profil de candidature'}>
+    <section className="editeur ed-profil" aria-label={nom ? `Profil · ${sansJson(nom)}` : 'Nouveau profil de candidature'}>
       <div className="f-corps">
         {nom ? (
           <ul className="liste-f nom-profil"><LibelleValeur as="li" libelle="Nom du profil"><span className="d mono">{sansJson(nom)}</span></LibelleValeur></ul>
         ) : (
           <ChampSaisie id={`${base}-nom`} libelle="Nom du profil" aide="Un identifiant sera ajouté : « Dev » donne « Dev-1561 »." classeChamp="nom-profil" type="text" placeholder="Dev" value={nomNeuf ?? ''} onChange={(ev) => setNomNeuf?.(ev.target.value)} />
         )}
-        {colonnes ? (
-          <div className="colonnes-p">
-            <div className="secs">{section(premiere)}</div>
-            <div>{encarts}<div className="secs">{suite.map(section)}</div></div>
-          </div>
-        ) : (
-          <>{encarts}<div className="secs">{saisie.ordre.map(section)}</div></>
-        )}
+        {encarts}
+        <div className="secs">{saisie.ordre.map(section)}</div>
       </div>
     </section>
   );

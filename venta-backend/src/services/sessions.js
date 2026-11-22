@@ -21,9 +21,9 @@ export const nouveauJeton = () => crypto.randomBytes(32).toString('base64url');
 export async function creerSession(utilisateur) {
   const jeton = nouveauJeton();
   const maintenant = new Date();
-  const expireLe = new Date(maintenant.getTime() + DUREE);
-  await Session.create({ _id: empreinte(jeton), utilisateur, creeLe: maintenant, vuLe: maintenant, expireLe });
-  return { jeton, expireLe };
+  await Session.create({ _id: empreinte(jeton), utilisateur, creeLe: maintenant, vuLe: maintenant, expireLe: new Date(maintenant.getTime() + DUREE) });
+  // Le cookie vit jusqu'au plafond : la base seule juge l'expiration glissante
+  return { jeton, expireLe: new Date(maintenant.getTime() + DUREE_MAX) };
 }
 
 // Session valide du jeton, prolongée au plus une fois par jour ; null sinon

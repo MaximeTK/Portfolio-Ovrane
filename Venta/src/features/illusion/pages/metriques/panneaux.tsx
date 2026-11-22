@@ -226,7 +226,7 @@ export function CorpsLiens({ page, voir }: { page: PageMetriques; voir: (cle: st
             : <span className="d">Aucun clic pour l&apos;instant.</span>}</div>
           {l.robots > 0 && <p className="aide-champ">{l.robots} passage(s) de robots (scanners de messagerie, aperçus) écartés.</p>}
         </>
-      ) : <p className="intro-f">Aucune candidature envoyée avec des liens suivis : ils s&apos;activent dans Réglages → Liens suivis, une fois Ovrane déployé.</p>}
+      ) : <p className="intro-f">Aucune candidature envoyée avec des liens suivis : ils s&apos;activent dans Réglages → Documents → Liens suivis, une fois Ovrane déployé.</p>}
       {l.recentes.length > 0 && (
         <TableListe colonnes={['Quand', 'Lien', 'Offre']}>
             {l.recentes.map((v, i) => (

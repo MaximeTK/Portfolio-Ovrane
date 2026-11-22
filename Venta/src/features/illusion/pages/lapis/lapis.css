@@ -1,11 +1,11 @@
 /* Page LAPIS : la veille LinkedIn en cartes ; aucun contact automatique. */
 
 /* Panneau de 360 à 1366 px pour deux colonnes ; onglets à la ligne. */
-@media (max-width:1366px){.ov:has([data-fen=galerie].lapis){--panneau:360px}}
-.ov:has([data-fen=galerie].lapis) [data-fen=panneau] .p-tete{height:auto;min-height:44px;align-items:flex-start}
-.ov:has([data-fen=galerie].lapis) [data-fen=panneau] .p-onglets{flex-wrap:wrap;column-gap:16px;row-gap:0}
-.ov:has([data-fen=galerie].lapis) [data-fen=panneau] .p-onglet{flex:none;height:42px}
-.ov:has([data-fen=galerie].lapis) [data-fen=panneau] .p-tete .f-btn{margin-top:7px}
+@media (max-width:1366px){.ov .dock[data-page=lapis]{--panneau:360px}}
+.ov .dock[data-page=lapis] [data-fen=panneau] .p-tete{height:auto;min-height:44px;align-items:flex-start}
+.ov .dock[data-page=lapis] [data-fen=panneau] .p-onglets{flex-wrap:wrap;column-gap:16px;row-gap:0}
+.ov .dock[data-page=lapis] [data-fen=panneau] .p-onglet{flex:none;height:42px}
+.ov .dock[data-page=lapis] [data-fen=panneau] .p-tete .f-btn{margin-top:7px}
 
 /* Onglets en filtres de texte : trop à l'étroit, ils passent à la ligne. */
 .ov .lapis .onglets-l{display:flex;flex-wrap:wrap;align-items:center}
@@ -94,10 +94,10 @@
 .ov.th-verre .lapis-reglages .menu-secteurs{background:none}
 
 /* Thèmes plats : le panneau centre sa croix, ses gestes éteints se lisent. */
-.ov.trame:has([data-fen=galerie].lapis) [data-fen=panneau] .p-tete{align-items:center}
-.ov.trame:has([data-fen=galerie].lapis) [data-fen=panneau] .p-onglet{height:auto}
-.ov.trame:has([data-fen=galerie].lapis) [data-fen=panneau] .p-tete .f-btn{margin-top:0}
-.ov.trame:has([data-fen=galerie].lapis) [data-fen=panneau] .action:disabled{opacity:1;color:rgb(var(--encre) / .62)}
+.ov.trame .dock[data-page=lapis] [data-fen=panneau] .p-tete{align-items:center}
+.ov.trame .dock[data-page=lapis] [data-fen=panneau] .p-onglet{height:auto}
+.ov.trame .dock[data-page=lapis] [data-fen=panneau] .p-tete .f-btn{margin-top:0}
+.ov.trame .dock[data-page=lapis] [data-fen=panneau] .action:disabled{opacity:1;color:rgb(var(--encre) / .62)}
 /* Une seule rangée d'outils : seuls les onglets y passent à la ligne. */
 .ov.trame .lapis .outils{flex-wrap:nowrap}
 /* Onglets : l'ouvert en teinte douce ; ce que la passe cherche en petit. */

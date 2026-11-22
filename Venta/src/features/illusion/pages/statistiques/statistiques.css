@@ -69,8 +69,8 @@
 .ov.trame [data-fen=metriques].statistiques .selection-s .filtre{flex:none}
 
 /* Teintes des grilles jour × heure, pour le clair et le sombre */
-.ov .coquille:has(>.statistiques){--s-vert:#0ca30c;--s-bleu:#3987e5}
-.ov.th-clair .coquille:has(>.statistiques){--s-vert:#008300;--s-bleu:#2a78d6}
+.ov .coquille[data-page=statistiques]{--s-vert:#0ca30c;--s-bleu:#3987e5}
+.ov.th-clair .coquille[data-page=statistiques]{--s-vert:#008300;--s-bleu:#2a78d6}
 /* Graphes en courbes : légende et graduation */
 .ov .statistiques .legende-s{flex:none;display:flex;flex-wrap:wrap;gap:2px 12px;margin-bottom:6px;font-size:.75rem;line-height:1rem;color:var(--texte-2)}
 .ov .statistiques .legende-s li{display:flex;align-items:center;gap:6px}

@@ -1,10 +1,11 @@
 'use client';
 
 import './fiche-offre.css';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { appeler, telecharger, televerser } from '../api';
+import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useUIStore } from '@/lib/uiStore';
+import { appeler, RACINE, televerser } from '../api';
 import type { Onglet } from '../dock/Panneau';
-import { aOublier } from '../stockage';
+import { aOublier, repris, useGarder } from '../stockage';
 import { Action } from '../elements/Action';
 import { Champ, ChampListe, SectionFiche } from '../elements/Champ';
 import { LibelleValeur } from '../elements/Champ';
@@ -87,6 +88,11 @@ const court = (u: string) => {
     return u;
   }
 };
+// Les cinq onglets de la fiche, dans l'ordre où elle se lit
+const ONGLETS_FICHE = [['apercu', 'Aperçu'], ['documents', 'Documents'], ['echanges', 'Échanges'], ['annonce', 'Annonce'], ['details', 'Détails']] as const;
+type OngletFiche = (typeof ONGLETS_FICHE)[number][0];
+// Les lignes à montrer : une valeur vide ou un tiret les retire
+const remplies = (lignes: Record<string, React.ReactNode>) => Object.entries(lignes).filter(([, valeur]) => valeur && valeur !== '—');
 
 
 
@@ -129,7 +135,7 @@ export function ongletFicheOffre(
     cle: 'fiche-offre',
     titre: <TitreFiche cle={cle} />,
     label: 'Fiche offre',
-    corps: cle ? <CorpsFiche cle={cle} ajouterAuProfil={options.ajouterAuProfil} /> : <p className="texte-f">Aucune offre choisie.</p>,
+    corps: cle ? <CorpsFiche cle={cle} ouvrirEntreprise={options.ouvrirEntreprise} ajouterAuProfil={options.ajouterAuProfil} /> : <p className="texte-f">Aucune offre choisie.</p>,
     pied: cle ? <PiedFiche cle={cle} ouvrirEntreprise={options.ouvrirEntreprise} /> : undefined,
   };
 }
@@ -155,26 +161,23 @@ function PiedFiche({ cle, ouvrirEntreprise }: { cle: string; ouvrirEntreprise?: 
   );
 }
 
-function Bloc({ titre, compte, children }: { titre: string; compte?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <details className="bloc-f">
-      <summary>
-        {titre}
-        {compte !== undefined && <span className="compteur">{compte}</span>}
-        {ICONES.suite}
-      </summary>
-      <div>{children}</div>
-    </details>
-  );
-}
-
 type Agir = (nom: string, geste: () => Promise<string>) => Promise<void>;
 
-function CorpsFiche({ cle, ajouterAuProfil }: { cle: string; ajouterAuProfil?: (demande: DemandeAjout) => void }) {
+function CorpsFiche({ cle, ouvrirEntreprise, ajouterAuProfil }: {
+  cle: string; ouvrirEntreprise?: (siren: string) => void; ajouterAuProfil?: (demande: DemandeAjout) => void;
+}) {
   const lu = useDossier(cle);
   const [avis, setAvis] = useState<Avis>(null);
   const [occupe, setOccupe] = useState('');
   const [ajout, setAjout] = useState<DemandeAjout | null>(null);
+  // L'onglet choisi vaut pour toutes les fiches, le temps de la session
+  const [onglet, setOnglet] = useState(() => repris<OngletFiche>('fiche-offre:onglet', 'apercu'));
+  useGarder('fiche-offre', { onglet });
+  const id = useId();
+  // Détails reste à l'admin : un onglet retiré revient à l'aperçu
+  const admin = useUIStore((s) => !!s.compteIllusion?.admin);
+  const onglets = ONGLETS_FICHE.filter(([c]) => admin || c !== 'details');
+  const ouvert = admin || onglet !== 'details' ? onglet : 'apercu';
   // Chaque offre ouverte relit son dossier : une autre page a pu le changer
   useEffect(() => {
     void charger(cle);
@@ -207,151 +210,212 @@ function CorpsFiche({ cle, ajouterAuProfil }: { cle: string; ajouterAuProfil?: (
     if (ajouterAuProfil) ajouterAuProfil(demande);
     else setAjout(demande);
   };
+  // Contacts et préparation se lancent de l'Aperçu comme des Échanges
+  const chercherContacts = () => agir('lapis', async () => {
+    const r = await poster('/lapis/contacts', { offre_cle: cle });
+    return r.lancee ? `${NOM_LAPIS} cherche des contacts chez cet employeur : ils apparaîtront ici.` : `Une passe de ${NOM_LAPIS} tourne déjà.`;
+  });
+  const preparer = (candidature: number) => agir('preparer', async () => {
+    await poster(`/candidatures/${candidature}/preparation`);
+    return "Préparation de l'entretien rédigée.";
+  });
+  // Le suivi d'un dossier sorti de la file ; l'étape nomme mieux un échec
+  const suivi = o.etape === 'A_POSTULER' || o.etape === 'SOCLE' ? null : d.suivi;
+  const statut = suivi && !['ECHEC', 'INADAPTEE', 'ECARTEE'].includes(o.etape) ? suivi.libelle : etape.nom;
+  const depuis = suivi && (suivi.jours === 0 ? "aujourd'hui" : suivi.jours === 1 ? '1 jour' : `${suivi.jours} jours`);
+  const envoyee = envoi?.statut === 'POSTULEE';
+  const vueSur = d.mesures?.origine.vue_sur ?? [];
+  const retenues = envoi?.competences_retenues ?? [], manquantes = envoi?.competences_manquantes ?? [], implicites = envoi?.competences_implicites ?? [];
+  const champs = remplies({
+    [envoyee ? 'Envoyée le' : 'Tentée le']: envoi && jourEtHeure(envoi.date),
+    Envoi: envoyee && d.suivi && (d.suivi.origine === 'manuelle' ? 'À la main' : 'Par Illusion'),
+    [o.metiers.length > 1 ? 'Métiers' : 'Métier']: o.metiers.join(', '),
+    'Publiée le': jourMoisIso(o.publiee_le),
+    Lieu: [o.lieu, o.dept && `(${o.dept})`].filter(Boolean).join(' '),
+    Contrat: o.contrat,
+    Langue: o.langue !== '-' && o.langue.toUpperCase(),
+    'Profil de CV': nomProfil(envoi?.profil_candidature),
+    'Profil de recherche': envoi?.profil_recherche,
+    Relances: d.suivi?.relances,
+    Motif: envoi && !envoyee && envoi.motif && (MOTIFS[envoi.motif] ?? envoi.motif),
+  });
+  const details = remplies({
+    'Clé de dédoublonnage': <span className="mono">{o.cle}</span>,
+    SIREN: o.entreprise_siren?.replace(/(\d{3})(?=\d)/g, '$1 '),
+    "Site de l'entreprise": lienSur(o.site_entreprise) && <a className="lien" href={lienSur(o.site_entreprise)} target="_blank" rel="noopener noreferrer">{hote(o.site_entreprise!)}</a>,
+    Source: o.source && <>{libelleSource(o.source)}{vueSur.length > 0 && <span className="d"> · vue aussi sur {vueSur.map(libelleSource).join(', ')}</span>}</>,
+    Rattachement: RAISONS[o.rattachement] ?? o.rattachement,
+    'Vue par la veille': jourEtHeure(o.vue_le),
+    'Détectée le': jourEtHeure(d.mesures?.origine.detectee_le),
+    Gestes: envoi?.gestes && `${envoi.aboutis} aboutis sur ${envoi.gestes}`,
+    Fin: envoi?.fin,
+  });
+  // Le CV et la lettre du dossier, dans l'Aperçu comme dans Documents
+  const documents = envoi && (
+    <SectionFiche titre="Documents envoyés" className="docs-fo">
+      <ul className="pieces-fo">
+        <Piece envoi={envoi} nature="cv" nom={envoi.cv} occupe={occupe === 'cv'} agir={agir} />
+        <Piece envoi={envoi} nature="lettre" nom={envoi.lettre_pdf || envoi.lettre_txt} occupe={occupe === 'lettre'} agir={agir} />
+      </ul>
+    </SectionFiche>
+  );
+  const vues: Record<OngletFiche, React.ReactNode> = {
+    apercu: (
+      <>
+        {champs.length > 0 && (
+          <div className="grille-fiche">
+            {champs.map(([libelle, valeur]) => <LibelleValeur key={libelle} libelle={libelle}><span>{valeur}</span></LibelleValeur>)}
+          </div>
+        )}
+        {documents}
+        <div className="actions-fo">
+          {(o.etape === 'A_POSTULER' || o.etape === 'SOCLE') && (
+            <Action icone={ICONES.vider} disabled={!!occupe} title="Sort l'offre de la file sans y postuler. Elle n'y reviendra pas."
+              onClick={() => agir('ecarter', async () => (await poster(`/candidatures/${encodeURIComponent(cle)}/ignorer`), 'Offre écartée de la file.'))}>Écarter</Action>
+          )}
+          {envoi?.statut === 'A_LA_MAIN' && (
+            <Action icone={ICONES.valider} disabled={!!occupe} title="Une fois la vérification humaine faite et la candidature envoyée par vous, l'offre passe en « Envoyée »."
+              onClick={() => agir('finie', async () => (await poster(`/candidatures/${encodeURIComponent(cle)}/finie`), 'Candidature comptée envoyée.'))}>Marquer envoyée</Action>
+          )}
+          {envoi && ['ECHEC', 'INADAPTEE', 'IGNOREE'].includes(envoi.statut) && (
+            <Action icone={ICONES.reprendre} disabled={!!occupe} title="Efface cette ligne : l'offre repart dans la file et sera rejouée."
+              onClick={() => agir('rendre', async () => (await poster(`/candidatures/${encodeURIComponent(cle)}/rendre`), 'Offre rendue à la file : elle sera rejouée au prochain lot.'))}>Rendre à la file</Action>
+          )}
+          <Action icone={ICONES.contacts} disabled={occupe === 'lapis'} onClick={chercherContacts}>Chercher des contacts</Action>
+          {envoi?.statut === 'POSTULEE' && (
+            <Action icone={ICONES.crayon} disabled={occupe === 'preparer'} onClick={() => preparer(envoi.id)}>
+              {occupe === 'preparer' ? 'Rédaction en cours…' : envoi.preparation ? 'Refaire la préparation' : "Préparer l'entretien"}
+            </Action>
+          )}
+        </div>
+        {d.attribution?.modifiable && <Profils cle={cle} attribution={d.attribution} agir={agir} />}
+      </>
+    ),
+    documents: documents || retenues.length || manquantes.length || implicites.length || d.saisies.length ? (
+      <>
+        {documents}
+        {retenues.length + manquantes.length + implicites.length > 0 && (
+          <SectionFiche titre="Compétences" className="competences-fo">
+            <div className="grille-fiche">
+              {retenues.length > 0 && <LibelleValeur libelle="Retenues"><span className="puces">{retenues.map((c) => <span key={c} className="puce">{c}</span>)}</span></LibelleValeur>}
+              {manquantes.length > 0 && (
+                <LibelleValeur libelle="Manquantes">
+                  <span className="puces">
+                    {manquantes.map((c) => envoi?.competences_ajoutees.includes(c) ? (
+                      <span key={c} className="puce ajoutee" title="Manquante sur cette candidature-là, ajoutée au profil depuis : les suivantes la trouveront.">{c} ✓</span>
+                    ) : (
+                      <span key={c} className="puce manque">{c}<button type="button" aria-haspopup="dialog" title={`Ajouter « ${c} » au profil`} aria-label={`Ajouter « ${c} » au profil`} onClick={() => demander(c)}>+</button></span>
+                    ))}
+                  </span>
+                </LibelleValeur>
+              )}
+              {implicites.length > 0 && <LibelleValeur libelle="Sous-entendues"><span className="puces">{implicites.map((c) => <span key={c} className="puce implicite">{c}</span>)}</span></LibelleValeur>}
+            </div>
+          </SectionFiche>
+        )}
+        {d.saisies.length > 0 && (
+          <SectionFiche titre={<>Ce qui a été saisi<span className="compteur">{d.saisies.length}</span></>}>
+            <ul className="liste-f saisies-f">
+              {d.saisies.map((s, n) => (
+                <li key={n}>
+                  {s.question && <span className="q">{s.question}</span>}
+                  <span className="v">{s.valeur}</span>
+                  <span className="d">{SOURCES_SAISIE[s.source?.sorte ?? ''] ?? s.source?.sorte}{s.source?.donnee && ` · ${s.source.donnee}`}</span>
+                  {s.signalement === 'valide' ? <span className="refus">signalée fausse</span>
+                    : s.signalement === 'en_attente' ? <span className="d">signalée, en attente</span>
+                      : signalable(s) && (
+                        <button type="button" className="lien-d" disabled={!!occupe} onClick={() => agir('signaler', () => envoyerSignalement(s))}>Signaler</button>
+                      )}
+                </li>
+              ))}
+            </ul>
+          </SectionFiche>
+        )}
+      </>
+    ) : <p className="texte-f">Aucun document</p>,
+    echanges: (
+      <>
+        <SectionFiche titre={<>Courrier{d.mails.length > 0 && <span className="compteur">{d.mails.length}</span>}{reponse && <span className={`reponse-fo ${reponse.classe}`}>{reponse.nom}</span>}</>}>
+          {d.mails.length ? (
+            <ul className="liste-f">
+              {d.mails.map((m) => (
+                <li key={m.message_id}>
+                  <span className="sujet">{m.sens === 'sortant' ? '↗ ' : ''}{m.sujet || '(sans objet)'}</span>
+                  <span className="d">{m.expediteur && `${m.expediteur.replace(/^.*<(.+)>.*$/, '$1')} · `}{jourMoisIso(dateUtc(m.recu_le).toISOString())}</span>
+                  <button type="button" className="lien-d" disabled={!!occupe} title="Sort tout ce fil de l'offre ; ni la relève ni « Rattacher » ne l'y remettront."
+                    onClick={() => agir('detacher', async () => {
+                      const r = await poster('/mails/fil/offre', { message_id: m.message_id, offre_cle: '' });
+                      return `${r.mails} mail(s) du fil détaché(s) de l'offre.`;
+                    })}>Détacher</button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="texte-f">Aucun mail</p>}
+        </SectionFiche>
+        <SectionFiche titre={<>Contacts LinkedIn{d.contacts.length > 0 && <span className="compteur">{d.contacts.length}</span>}</>}>
+          {d.contacts.length ? (
+            <ul className="liste-f">{d.contacts.map((c) => (
+              <li key={c.profil_url}>{lienSur(c.profil_url) ? <a className="lien" href={lienSur(c.profil_url)} target="_blank" rel="noopener noreferrer">{c.nom}</a> : c.nom}<span className="d">{c.titre}</span></li>
+            ))}</ul>
+          ) : <p className="texte-f">{o.entreprise_brute ? `Aucun contact chez ${o.entreprise_brute}` : 'Aucun contact'}</p>}
+          <Action icone={ICONES.contacts} disabled={occupe === 'lapis'} onClick={chercherContacts}>Chercher des contacts</Action>
+        </SectionFiche>
+        {envoi?.statut === 'POSTULEE' && (
+          <SectionFiche titre="Préparation de l'entretien">
+            {envoi.preparation ? <Preparation texte={envoi.preparation} candidature={envoi.id} setAvis={setAvis} /> : <p className="texte-f">Aucune préparation</p>}
+            <Action icone={ICONES.crayon} disabled={occupe === 'preparer'} onClick={() => preparer(envoi.id)}>
+              {occupe === 'preparer' ? 'Rédaction en cours…' : envoi.preparation ? 'Refaire la préparation' : 'Préparer'}
+            </Action>
+          </SectionFiche>
+        )}
+      </>
+    ),
+    annonce: (
+      <>
+        {(lienSur(o.url) || lienSur(o.apply_url)) && (
+          <div className="grille-fiche">
+            {lienSur(o.url) && <LibelleValeur libelle="Annonce"><a className="lien" href={lienSur(o.url)} target="_blank" rel="noopener noreferrer">{hote(o.url)}</a></LibelleValeur>}
+            {lienSur(o.apply_url) && <LibelleValeur libelle="Candidater"><a className="lien" href={lienSur(o.apply_url)} target="_blank" rel="noopener noreferrer">{court(o.apply_url)}</a></LibelleValeur>}
+          </div>
+        )}
+        {d.annonce ? (
+          <div>
+            {d.annonce_a_relire && <p className="texte-f d">Texte peut-être coupé</p>}
+            <p className="texte-f annonce-f">{d.annonce}</p>
+          </div>
+        ) : <p className="texte-f">Texte non relevé</p>}
+      </>
+    ),
+    details: (
+      <>
+        <dl className="def">
+          {details.map(([libelle, valeur]) => <Fragment key={libelle}><dt className="lib-champ">{libelle}</dt><dd>{valeur}</dd></Fragment>)}
+        </dl>
+        {d.mesures && <BlocMesures m={d.mesures} />}
+      </>
+    ),
+  };
 
   return (
     <div className="fiche-offre">
-      {avis && <AvisBref {...avis} classe="avis-fiche" />}
       <div className="f-tete">
+        {avis && <AvisBref {...avis} classe="avis-fiche" />}
         <h3>{o.titre || 'Offre sans intitulé'}</h3>
         <p className="f-meta">
-          <span>{libelleSource(o.source)}</span>
-          <span className={`eo ${etape.classe}`}>{etape.nom}</span>
-          {reponse && <span className={reponse.classe}>{reponse.nom}</span>}
-          <span>{RAISONS[o.rattachement] ?? o.rattachement}</span>
-          {(o.etape === 'A_POSTULER' || o.etape === 'SOCLE') && (
-            <button type="button" className="lien-d" disabled={!!occupe} title="Sort l'offre de la file sans y postuler. Elle n'y reviendra pas."
-              onClick={() => agir('ecarter', async () => (await poster(`/candidatures/${encodeURIComponent(cle)}/ignorer`), 'Offre écartée de la file.'))}>Écarter</button>
-          )}
-          {envoi?.statut === 'A_LA_MAIN' && (
-            <button type="button" className="lien-d" disabled={!!occupe} title="Une fois la vérification humaine faite et la candidature envoyée par vous, l'offre passe en « Envoyée »."
-              onClick={() => agir('finie', async () => (await poster(`/candidatures/${encodeURIComponent(cle)}/finie`), 'Candidature comptée envoyée.'))}>Marquer envoyée</button>
-          )}
-          {envoi && ['ECHEC', 'INADAPTEE', 'IGNOREE'].includes(envoi.statut) && (
-            <button type="button" className="lien-d" disabled={!!occupe} title="Efface cette ligne : l'offre repart dans la file et sera rejouée."
-              onClick={() => agir('rendre', async () => (await poster(`/candidatures/${encodeURIComponent(cle)}/rendre`), 'Offre rendue à la file : elle sera rejouée au prochain lot.'))}>Rendre à la file</button>
-          )}
+          {o.entreprise_brute && (o.entreprise_siren && ouvrirEntreprise ? (
+            <button type="button" className="lien" aria-haspopup="dialog" data-ouvre="fiche-entreprise" data-objet={o.entreprise_siren} onClick={() => ouvrirEntreprise(o.entreprise_siren!)}>{o.entreprise_brute}</button>
+          ) : <span className="ent-fo">{o.entreprise_brute}</span>)}
+          <span className={`statut-fo${suivi ? ` s-${suivi.couleur}` : ''}`}>{statut}{depuis && ` · ${depuis}`}</span>
         </p>
       </div>
-      <div className="section-f">
-        <div className="grille-fiche">
-          <LibelleValeur libelle="Entreprise"><span>{o.entreprise_brute || '—'}{o.entreprise_siren && <> <small>SIREN {o.entreprise_siren.replace(/(\d{3})(?=\d)/g, '$1 ')}</small></>}</span></LibelleValeur>
-          <LibelleValeur libelle="Site de l&apos;entreprise">{lienSur(o.site_entreprise) ? <a className="lien" href={lienSur(o.site_entreprise)} target="_blank" rel="noopener noreferrer">{hote(o.site_entreprise!)}</a> : <span>—</span>}</LibelleValeur>
-          <LibelleValeur libelle="Publiée le"><span>{jourMoisIso(o.publiee_le)}</span></LibelleValeur>
-          <LibelleValeur libelle="Lieu"><span>{o.lieu || '—'}{o.dept && ` (${o.dept})`}</span></LibelleValeur>
-          <LibelleValeur libelle="Contrat"><span>{o.contrat || '—'}</span></LibelleValeur>
-          <LibelleValeur libelle="Langue"><span>{o.langue.toUpperCase() || '—'}</span></LibelleValeur>
-          <LibelleValeur libelle="Métiers"><span>{o.metiers.join(', ') || '—'}</span></LibelleValeur>
-          <LibelleValeur libelle="Candidater">{lienSur(o.apply_url) ? <a className="lien" href={lienSur(o.apply_url)} target="_blank" rel="noopener noreferrer">{court(o.apply_url)}</a> : <span>—</span>}</LibelleValeur>
-          <LibelleValeur libelle="Annonce">{lienSur(o.url) ? <a className="lien" href={lienSur(o.url)} target="_blank" rel="noopener noreferrer">{hote(o.url)}</a> : <span>—</span>}</LibelleValeur>
-          <LibelleValeur libelle="Vue par la veille"><span>{jourEtHeure(o.vue_le)}</span></LibelleValeur>
-          <div className="cle-offre"><span className="lib-champ">Clé de dédoublonnage</span><span className="mono">{o.cle}</span></div>
-        </div>
+      <div className="onglets-fo" role="tablist" aria-label="Sections de la fiche">
+        {onglets.map(([c, nom]) => (
+          <button key={c} type="button" role="tab" id={`${id}-${c}`} aria-selected={c === ouvert} aria-controls={`${id}-${c}-vue`} className="onglet-fo" onClick={() => setOnglet(c)}>{nom}</button>
+        ))}
       </div>
-      {d.attribution?.modifiable && <Profils cle={cle} attribution={d.attribution} agir={agir} />}
-      {envoi && (
-        <SectionFiche titre="Candidature">
-          <dl className="def">
-            <dt className="lib-champ">{envoi.statut === 'POSTULEE' ? 'Envoyée le' : 'Tentée le'}</dt><dd>{jourEtHeure(envoi.date)}</dd>
-            {d.suivi && (
-              <>
-                <dt className="lib-champ">Suivi</dt>
-                <dd><span className={`carre s-${d.suivi.couleur}`} /><b>{d.suivi.libelle}</b>{' '}
-                  <span className="d">· {d.suivi.jours === 0 ? "aujourd'hui" : d.suivi.jours === 1 ? 'depuis hier' : `depuis ${d.suivi.jours} jours`}{d.suivi.relances ? ` · ${d.suivi.relances} relance(s)` : ''}</span></dd>
-              </>
-            )}
-            <dt className="lib-champ">Profil employé</dt><dd>{nomProfil(envoi.profil_candidature) || '—'}</dd>
-            <dt className="lib-champ">Profil de recherche</dt><dd>{envoi.profil_recherche || '—'}</dd>
-            <dt className="lib-champ">Gestes</dt><dd>{envoi.aboutis} aboutis sur {envoi.gestes}</dd>
-            {(envoi.motif || (envoi.statut !== 'POSTULEE' && envoi.fin)) && (
-              <><dt className="lib-champ">Motif</dt><dd>{MOTIFS[envoi.motif] ?? envoi.motif}{envoi.fin && <span className="d"> {envoi.fin}</span>}</dd></>
-            )}
-            <dt className="lib-champ">CV déposé</dt>
-            <dd><Piece envoi={envoi} nature="cv" nom={envoi.cv} occupe={occupe === 'cv'} agir={agir} /></dd>
-            <dt className="lib-champ">Lettre</dt>
-            <dd><Piece envoi={envoi} nature="lettre" nom={envoi.lettre_pdf || envoi.lettre_txt} occupe={occupe === 'lettre'} agir={agir} /></dd>
-            <dt className="lib-champ">Compétences retenues</dt>
-            <dd>{envoi.competences_retenues.length ? <span className="puces">{envoi.competences_retenues.map((c) => <span key={c} className="puce">{c}</span>)}</span> : '—'}</dd>
-            <dt className="lib-champ">Compétences manquantes</dt>
-            <dd>{envoi.competences_manquantes.length ? (
-              <span className="puces">
-                {envoi.competences_manquantes.map((c) => envoi.competences_ajoutees.includes(c) ? (
-                  <span key={c} className="puce ajoutee" title="Manquante sur cette candidature-là, ajoutée au profil depuis : les suivantes la trouveront.">{c} ✓</span>
-                ) : (
-                  <span key={c} className="puce manque">{c}<button type="button" aria-haspopup="dialog" title={`Ajouter « ${c} » au profil`} aria-label={`Ajouter « ${c} » au profil`} onClick={() => demander(c)}>+</button></span>
-                ))}
-              </span>
-            ) : '—'}</dd>
-            {envoi.competences_implicites.length > 0 && (
-              <><dt className="lib-champ">Sous-entendues</dt><dd><span className="puces">{envoi.competences_implicites.map((c) => <span key={c} className="puce implicite">{c}</span>)}</span></dd></>
-            )}
-          </dl>
-        </SectionFiche>
-      )}
-      {d.saisies.length > 0 && (
-        <Bloc titre="Ce qui a été saisi" compte={d.saisies.length}>
-          <ul className="liste-f saisies-f">
-            {d.saisies.map((s, n) => (
-              <li key={n}>
-                <span className="q">{s.question || '—'}</span>
-                <span className="v">{s.valeur || '—'}</span>
-                <span className="d">{SOURCES_SAISIE[s.source?.sorte ?? ''] ?? s.source?.sorte}{s.source?.donnee && ` · ${s.source.donnee}`}</span>
-                {s.signalement === 'valide' ? <span className="refus">signalée fausse</span>
-                  : s.signalement === 'en_attente' ? <span className="d">signalée, en attente</span>
-                    : signalable(s) && (
-                      <button type="button" className="lien-d" disabled={!!occupe} onClick={() => agir('signaler', () => envoyerSignalement(s))}>Signaler</button>
-                    )}
-              </li>
-            ))}
-          </ul>
-        </Bloc>
-      )}
-      {d.mesures && <BlocMesures m={d.mesures} />}
-      <Bloc titre="Contacts LinkedIn" compte={d.contacts.length || undefined}>
-        {d.contacts.length ? (
-          <ul className="liste-f">{d.contacts.map((c) => (
-            <li key={c.profil_url}>{lienSur(c.profil_url) ? <a className="lien" href={lienSur(c.profil_url)} target="_blank" rel="noopener noreferrer">{c.nom}</a> : c.nom}<span className="d">{c.titre}</span></li>
-          ))}</ul>
-        ) : <p className="texte-f">{NOM_LAPIS} cherche chez l&apos;employeur les personnes aux postes réglés dans {NOM_LAPIS} ; personne n&apos;est contacté.</p>}
-        <Action disabled={occupe === 'lapis'} onClick={() => agir('lapis', async () => {
-          const r = await poster('/lapis/contacts', { offre_cle: cle });
-          return r.lancee ? `${NOM_LAPIS} cherche des contacts chez cet employeur : ils apparaîtront ici.` : `Une passe de ${NOM_LAPIS} tourne déjà.`;
-        })}>Chercher des contacts</Action>
-      </Bloc>
-      {envoi?.statut === 'POSTULEE' && (
-        <Bloc titre="Préparation de l'entretien">
-          {envoi.preparation ? <Preparation texte={envoi.preparation} candidature={envoi.id} setAvis={setAvis} />
-            : <p className="texte-f">Aucun rendez-vous proposé pour l&apos;instant : la préparation se rédige quand un mail en propose un.</p>}
-          <Action disabled={occupe === 'preparer'} onClick={() => agir('preparer', async () => {
-            await poster(`/candidatures/${envoi.id}/preparation`);
-            return "Préparation de l'entretien rédigée.";
-          })}>{occupe === 'preparer' ? 'Rédaction en cours…' : envoi.preparation ? 'Refaire la préparation' : 'Préparer'}</Action>
-        </Bloc>
-      )}
-      {d.mails.length > 0 && (
-        <Bloc titre="Courrier" compte={d.mails.length}>
-          <ul className="liste-f">
-            {d.mails.map((m) => (
-              <li key={m.message_id}>
-                <span className="sujet">{m.sens === 'sortant' ? '↗ ' : ''}{m.sujet || '(sans objet)'}</span>
-                <span className="d">{m.expediteur.replace(/^.*<(.+)>.*$/, '$1')} · {jourMoisIso(dateUtc(m.recu_le).toISOString())}</span>
-                <button type="button" className="lien-d" disabled={!!occupe} title="Sort tout ce fil de l'offre ; ni la relève ni « Rattacher » ne l'y remettront."
-                  onClick={() => agir('detacher', async () => {
-                    const r = await poster('/mails/fil/offre', { message_id: m.message_id, offre_cle: '' });
-                    return `${r.mails} mail(s) du fil détaché(s) de l'offre.`;
-                  })}>Détacher</button>
-              </li>
-            ))}
-          </ul>
-        </Bloc>
-      )}
-      <Bloc titre="L'annonce">
-        {d.annonce ? (
-          <>
-            {d.annonce_a_relire && <p className="texte-f d">Relevée avant que l&apos;annonce ne se lise entière : ce texte peut être coupé, il se relira à la prochaine lecture de l&apos;offre.</p>}
-            <p className="texte-f annonce-f">{d.annonce}</p>
-          </>
-        ) : <p className="texte-f">Le texte n&apos;a pas été relevé sur cette offre : les plateformes le retirent. L&apos;annonce en lien fait foi.</p>}
-      </Bloc>
+      {onglets.map(([c]) => (
+        <div key={c} className="vue-fo" role="tabpanel" id={`${id}-${c}-vue`} aria-labelledby={`${id}-${c}`} hidden={c !== ouvert}>{vues[c]}</div>
+      ))}
     </div>
   );
 }
@@ -380,7 +444,7 @@ function Profils({ cle, attribution, agir }: { cle: string; attribution: Attribu
   );
 }
 
-// Une pièce du dossier : téléchargeable, remplaçable par un fichier du poste
+// Une pièce du dossier : vue en aperçu, remplaçable par un fichier du poste
 function Piece({ envoi, nature, nom, occupe, agir }: { envoi: Envoi; nature: 'cv' | 'lettre'; nom: string; occupe: boolean; agir: Agir }) {
   const choix = useRef<HTMLInputElement>(null);
   const remplacer = (fichier: File) => agir(nature, async () => {
@@ -389,10 +453,14 @@ function Piece({ envoi, nature, nom, occupe, agir }: { envoi: Envoi; nature: 'cv
     return `${nature === 'cv' ? 'CV remplacé' : 'Lettre remplacée'} par ${lu.nom}.`;
   });
   return (
-    <>
-      {nom ? (
-        <button type="button" className="lien" onClick={() => agir(nature, async () => (await telecharger(`/productions/${envoi.id}/${nature}`), `${nom} téléchargé.`))}>{nom}</button>
-      ) : <span className="d">{nature === 'cv' ? '—' : 'non jointe'}</span>}{' '}
+    <li>
+      {ICONES.offre}
+      <span className="nom-fo">
+        <span className="lib-champ">{nature === 'cv' ? 'CV' : 'Lettre'}</span>
+        {nom ? (
+          <a className="lien" href={`${RACINE}/productions/${envoi.id}/${nature}`} target="_blank" rel="noopener noreferrer" title={nom}>{nom}</a>
+        ) : nature === 'lettre' && <span className="d">non jointe</span>}
+      </span>
       <button type="button" className="lien-d" disabled={occupe} title="Envoyer un autre fichier de votre poste : il entre dans la base, l'ancien en part."
         onClick={() => choix.current?.click()}>{nom ? 'Changer' : 'Choisir'}</button>
       <input ref={choix} type="file" hidden accept={nature === 'cv' ? '.pdf' : '.pdf,.txt'} aria-label={nature === 'cv' ? 'CV à déposer' : 'Lettre à déposer'}
@@ -401,35 +469,36 @@ function Piece({ envoi, nature, nom, occupe, agir }: { envoi: Envoi; nature: 'cv
           e.target.value = '';
           if (fichier) void remplacer(fichier);
         }} />
-    </>
+    </li>
   );
 }
 
+// Mesures de la candidature, coûts et appels ; rien de mesuré, rien de rendu
 function BlocMesures({ m }: { m: Mesures }) {
   const x = m.mesures;
+  const fabrication = [x.cv_s && `CV ${Math.round(x.cv_s)} s`, x.lettre_s && `lettre ${Math.round(x.lettre_s)} s`].filter(Boolean).join(', ');
+  if (!x.site && !m.couts.length && !m.appels.length) return null;
   return (
-    <Bloc titre="Mesures" compte={m.couts.length || m.appels.length ? dollars(m.cout_total) : undefined}>
-      <dl className="def">
-        <dt className="lib-champ">Jobboard d&apos;origine</dt>
-        <dd>{libelleSource(m.origine.source)}{m.origine.vue_sur.length > 0 && <span className="d"> vue aussi sur {m.origine.vue_sur.map(libelleSource).join(', ')}</span>}</dd>
-        <dt className="lib-champ">Détectée le</dt><dd>{jourEtHeure(m.origine.detectee_le)}</dd>
-        {x.site && (
-          <>
-            <dt className="lib-champ">Candidature</dt><dd>{dureeOuTiret(x.duree_s)} sur {x.site} <span className="d">workflow : {x.reglage || '—'}</span></dd>
-            <dt className="lib-champ">Modèle</dt><dd>{x.tours} tour(s), JADE {x.jade} appel(s)</dd>
-            <dt className="lib-champ">Gestes</dt><dd>{x.gestes}, dont {x.rejoues} rejoué(s) sans l&apos;IA{x.conversation != null && <span className="d"> {x.conversation} % conversés</span>}</dd>
-            <dt className="lib-champ">Infos utilisées</dt><dd>{x.remplis} champ(s) remplis, dont {x.remplis_ia} par l&apos;IA</dd>
-            <dt className="lib-champ">Fabrication</dt><dd>CV {x.cv_s ? `${Math.round(x.cv_s)} s` : '—'}, lettre {x.lettre_s ? `${Math.round(x.lettre_s)} s` : '—'}</dd>
-          </>
-        )}
-      </dl>
+    <SectionFiche titre={<>Mesures{(m.couts.length > 0 || m.appels.length > 0) && <span className="compteur">{dollars(m.cout_total)}</span>}</>}>
+      {x.site && (
+        <dl className="def">
+          <dt className="lib-champ">Candidature</dt><dd>{x.duree_s ? `${dureeOuTiret(x.duree_s)} sur ` : ''}{x.site}{x.reglage && <span className="d"> workflow : {x.reglage}</span>}</dd>
+          <dt className="lib-champ">Modèle</dt><dd>{x.tours} tour(s), JADE {x.jade} appel(s)</dd>
+          <dt className="lib-champ">Gestes</dt><dd>{x.gestes}, dont {x.rejoues} rejoué(s) sans l&apos;IA{x.conversation != null && <span className="d"> {x.conversation} % conversés</span>}</dd>
+          <dt className="lib-champ">Infos utilisées</dt><dd>{x.remplis} champ(s) remplis, dont {x.remplis_ia} par l&apos;IA</dd>
+          {fabrication && <><dt className="lib-champ">Fabrication</dt><dd>{fabrication}</dd></>}
+        </dl>
+      )}
       {m.couts.length > 0 && (
         <ul className="liste-f">{m.couts.map((p) => (
           <li key={p.poste}>{POSTES_FICHE[p.poste] ?? p.poste}<span className="d">{p.appels} appel(s) · {dollars(p.cout)}</span></li>
         ))}</ul>
       )}
-      {m.appels.length > 0 && <p className="texte-f">Appels : {m.appels.map((a) => `${jourEtHeure(a.debut)} (${dureeOuTiret(a.duree_s)}${a.analyse ? ', analysé' : ''})`).join(', ')}.</p>}
-    </Bloc>
+      {m.appels.length > 0 && <p className="texte-f">Appels : {m.appels.map((a) => {
+        const precisions = [a.duree_s ? dureeOuTiret(a.duree_s) : '', a.analyse ? 'analysé' : ''].filter(Boolean).join(', ');
+        return `${jourEtHeure(a.debut)}${precisions ? ` (${precisions})` : ''}`;
+      }).join(', ')}.</p>}
+    </SectionFiche>
   );
 }
 

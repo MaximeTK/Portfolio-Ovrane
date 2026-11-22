@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { User } from '../src/models/User.js';
 import { Session } from '../src/models/Session.js';
 import { Reinitialisation } from '../src/models/Reinitialisation.js';
+import { Passage } from '../src/models/Passage.js';
 import { IllusionCandidature } from '../src/models/IllusionCandidature.js';
 import { IllusionFichier } from '../src/models/IllusionFichier.js';
 import { RedirectLog } from '../src/models/RedirectLog.js';
@@ -153,6 +154,7 @@ export const base = {
   users: simuler(User),
   sessions: simuler(Session),
   reinitialisations: simuler(Reinitialisation),
+  passages: simuler(Passage),
   candidatures: simuler(IllusionCandidature),
   fichiers: simuler(IllusionFichier),
   logs: simuler(RedirectLog),

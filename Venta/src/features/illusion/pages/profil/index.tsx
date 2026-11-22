@@ -11,6 +11,7 @@ import type { ProprietesPage } from '../liste';
 import { libelleDonnee, titreProfil, type ChampSchema } from './champs';
 import { EditeurProfil, useEditeur, type EtatProfil, type Profil } from './editeur';
 import { useUIStore } from '@/lib/uiStore';
+import { useModeLogiciel } from '@/features/logiciel/contexte';
 import { useEchap, useGeste } from '../commun';
 import { Action } from '../../elements/Action';
 import { ICONES } from '../../elements/icones';
@@ -55,6 +56,8 @@ function Profils({ admin, depart, fiche, champ, libelle }: { admin: boolean; dep
   const [lus] = useState(() => repris<Record<string, { origine: Profil; etat: EtatProfil }>>('profil:lus', {}));
   useGarder('profil', { profils, incomplets, schema, choisi, origine, etat, lus });
   const { dire, vue } = useAvis('avis', true);
+  // Le logiciel n'a pas la page Compte du site : sa déconnexion est dans Réglages
+  const logiciel = useModeLogiciel();
   const [confirmation, setConfirmation] = useState<'supprimer' | 'dupliquer' | null>(null);
   const [nomCopie, setNomCopie] = useState('');
   const [bandeauFerme, setBandeauFerme] = useState(false);
@@ -217,7 +220,7 @@ function Profils({ admin, depart, fiche, champ, libelle }: { admin: boolean; dep
         <div className="outils">
           <p className="titre-page"><span className="etiquette">Profils de candidature</span><span className="compteur">{profils?.length ?? ''}</span></p>
           <span className="espace" />
-          <Action icone={ICONES.compte} txt title="Pseudo, e-mail et déconnexion" onClick={() => useUIStore.getState().setPage('connexion')}>Compte</Action>
+          {!logiciel && <Action icone={ICONES.compte} txt title="Pseudo, e-mail et déconnexion" onClick={() => useUIStore.getState().setPage('connexion')}>Compte</Action>}
           {choisi && (
             <div className="actions" role="group" aria-label="Actions du profil">
               <Action icone={ICONES.supprimer} txt rouge title="Supprimer le profil" onClick={() => setConfirmation('supprimer')}>Supprimer le profil</Action>

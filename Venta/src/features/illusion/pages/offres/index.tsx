@@ -1,7 +1,7 @@
 'use client';
 
 import './offres.css';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useUIStore } from '@/lib/uiStore';
 import { appeler } from '../../api';
 import { repris, useGarder } from '../../stockage';
@@ -44,6 +44,8 @@ type Ligne = OffreFile | Ecartee;
 // Lignes lues par demande au défilement ; lignes rendues au-delà de l'écran
 const TRANCHE = 50;
 const MARGE = 8;
+// Un rendu toutes les quatre lignes franchies : la marge couvre l'écart
+const PAS = 4;
 // Listes lues gardées en mémoire, au plus 20 : on y revient sans les relire
 const LISTES = 20;
 const AUCUNE: Record<number, Ligne[]> = {};
@@ -124,6 +126,159 @@ function Chrono({ iso }: { iso: string }) {
 // Une case vide par colonne : un colspan créerait des colonnes fantômes
 function Cases({ n }: { n: number }) {
   return <>{Array.from({ length: n }, (_, i) => <td key={i} />)}</>;
+}
+
+// Une ligne ne se rend de nouveau que si son offre ou son état change
+const pareilles = <P extends { o: object }>(a: P, b: P) =>
+  (Object.keys(a) as (keyof P)[]).every((k) => (k === 'o' ? a.o === b.o || JSON.stringify(a.o) === JSON.stringify(b.o) : a[k] === b[k]));
+
+const LigneFile = memo(function LigneFile({ i, o, etape, coche, ouverte, cocher, ouvrirOffre, ouvrirEntreprise }: {
+  i: number; o: OffreFile; etape: string; coche: boolean; ouverte: boolean;
+  cocher: (cle: string, oui: boolean) => void; ouvrirOffre: (cle: string) => void; ouvrirEntreprise: (s: string, cle?: string) => void;
+}) {
+  const sous = [(o.langue ?? '').toUpperCase(), (o.metiers ?? []).join(', ')].filter(Boolean).join(' · ');
+  return (
+    <tr
+      data-rang={i} className={`${coche ? 'coche' : ''}${ouverte ? ' ouverte' : ''}` || undefined} {...ouvrable('fiche-offre', o.cle, () => ouvrirOffre(o.cle))}
+      aria-label={`${o.titre} chez ${o.entreprise_brute} : ouvrir la fiche de l'offre`}
+    >
+      <td onClick={(e) => e.stopPropagation()}>
+        <Case aria-label={`Sélectionner ${o.entreprise_brute}`} checked={coche} onChange={(e) => cocher(o.cle, e.target.checked)} />
+      </td>
+      <td className="d">{jourMoisIso(o.publiee_le)}</td>
+      <td title={o.entreprise_brute}>
+        {o.entreprise_siren ? (
+          <>
+            <button type="button" className="ent" data-ouvre="fiche-entreprise" data-objet={o.entreprise_siren} onClick={(e) => { e.stopPropagation(); ouvrirEntreprise(o.entreprise_siren!, o.cle); }}>{o.entreprise_brute || '—'}</button>
+            <button type="button" className="sous lien-fiche" data-ouvre="fiche-entreprise" data-objet={o.entreprise_siren} onClick={(e) => { e.stopPropagation(); ouvrirEntreprise(o.entreprise_siren!, o.cle); }}>voir la fiche</button>
+          </>
+        ) : (
+          <><b className="ent">{o.entreprise_brute || '—'}</b><span className="sous" title={RAISONS[o.rattachement]?.[1]}>{RAISONS[o.rattachement]?.[0] ?? o.rattachement}</span></>
+        )}
+      </td>
+      <td title={o.titre}>{o.titre || '—'}{sous && <span className="sous">{sous}</span>}</td>
+      <td>{o.lieu || '—'}</td>
+      <td className="d">{nomProfil(o.profil_cv) || (o.cv_auto ? 'automatique' : '—')}{o.cv_auto && o.profil_cv && <span className="auto">auto</span>}</td>
+      <td className="d">{libelleSource(o.source)}</td>
+      <td><span className={`eo ${CLASSE_ETAPE[o.etape] ?? ''}`} title={o.raison || undefined}>{etape}</span></td>
+      <td className={`chrono${o.postule_le ? '' : ' vide'}`} title={o.postule_le ? "Temps écoulé depuis l'envoi : jours:heures:minutes:secondes" : undefined}>
+        {o.postule_le ? <Chrono iso={o.postule_le} /> : '—'}
+      </td>
+    </tr>
+  );
+}, pareilles);
+
+const LigneEcartee = memo(function LigneEcartee({ i, o }: { i: number; o: Ecartee }) {
+  return (
+    <tr data-rang={i}>
+      <td className="d">{jourMoisIso(o.publiee_le)}</td>
+      <td><span className="motif" title={o.detail || undefined}>{libelleMotif(o.motif)}</span></td>
+      <td title={o.entreprise}><b className="ent">{o.entreprise || '—'}</b></td>
+      <td title={o.titre}>{o.titre || '—'}</td>
+      <td>{o.lieu || '—'}</td>
+      <td className="d">{libelleSource(o.source)}</td>
+      <td>{lienSur(o.url) ? <a className="lien-d" href={lienSur(o.url)} target="_blank" rel="noopener noreferrer" aria-label={`Voir l'offre ${o.titre}`}>voir</a> : null}</td>
+    </tr>
+  );
+}, pareilles);
+
+type Selection = { tout: boolean; ids: Set<string> };
+
+// Tableau virtuel : défiler ne rend que lui, pas toute la page
+function Tableau({ plage, hauteurVue, motif, total, lue, lues, lireTranche, passes, choisie, selection, setSelection, cocher, ouverte, ouvrirOffre, ouvrirEntreprise }: {
+  plage: React.RefObject<{ t0: number; t1: number }>; hauteurVue: React.RefObject<number>; motif?: string; total: number;
+  lue: ReponseFile | ReponseEcartees | null; lues: Record<number, Ligne[]>; lireTranche: (k: number) => void; passes: Passe[]; choisie: string;
+  selection: Selection; setSelection: (s: Selection) => void; cocher: (cle: string, oui: boolean) => void; ouverte: (cle: string) => boolean;
+  ouvrirOffre: (cle: string) => void; ouvrirEntreprise: (s: string, cle?: string) => void;
+}) {
+  const table = useRef<HTMLTableElement>(null);
+  // Hauteur réelle d'une ligne (deux étages pour une offre), mesurée au rendu
+  const [hauteur, setHauteur] = useState(hauteurVue.current);
+  const [ecran, setEcran] = useState({ haut: 0, rang: 0 });
+  // Le défileur est le parent du tableau : sa référence n'est pas encore posée
+  const mesurer = useCallback(() => {
+    const el = table.current?.parentElement;
+    if (!el) return;
+    // Un rendu par PAS lignes franchies, pas un par pixel défilé
+    const rang = Math.floor(el.scrollTop / hauteur), haut = el.clientHeight;
+    setEcran((v) => (Math.abs(v.rang - rang) < PAS && v.haut === haut ? v : { haut, rang }));
+  }, [hauteur]);
+  useLayoutEffect(() => {
+    const el = table.current?.parentElement;
+    if (!el) return;
+    mesurer();
+    const obs = new ResizeObserver(mesurer);
+    obs.observe(el);
+    el.addEventListener('scroll', mesurer);
+    return () => {
+      obs.disconnect();
+      el.removeEventListener('scroll', mesurer);
+    };
+  }, [mesurer]);
+  // Remesurée quand des lignes arrivent ou que l'autre tableau prend la place
+  useLayoutEffect(() => {
+    const h = table.current?.querySelector('tbody tr[data-rang]')?.getBoundingClientRect().height;
+    if (!h || Math.abs(h - hauteur) <= 0.5) return;
+    hauteurVue.current = h;
+    setHauteur(h);
+  }, [hauteur, hauteurVue, motif, lue, lues]);
+  const premiere = Math.min(total, Math.max(0, ecran.rang - MARGE));
+  const derniere = Math.min(total, ecran.rang + Math.ceil(ecran.haut / hauteur) + MARGE);
+  const t0 = Math.floor(premiere / TRANCHE), t1 = Math.floor(Math.max(premiere, derniere - 1) / TRANCHE);
+  const ligneDe = (i: number) => (i < TRANCHE ? lue?.offres[i] : lues[Math.floor(i / TRANCHE)]?.[i % TRANCHE]);
+  const rangs = Array.from({ length: Math.max(0, derniere - premiere) }, (_, j) => premiere + j);
+  useEffect(() => {
+    plage.current = { t0, t1 };
+  }, [plage, t0, t1]);
+  // Tranches à l'écran non lues : elles partent ; la première vient des décomptes
+  useEffect(() => {
+    for (let k = Math.max(1, t0); k <= t1; k += 1) {
+      if (!lues[k]) lireTranche(k);
+    }
+  }, [t0, t1, lues, lireTranche]);
+  const { tout, ids } = selection;
+  const cochee = (cle: string) => tout !== ids.has(cle);
+
+  return motif ? (
+    <table ref={table} className="ecartees">
+      <thead><tr><th>Publiée</th><th>Motif</th><th>Entreprise</th><th>Intitulé</th><th>Lieu</th><th>Source</th><th><span className="cache">Ouvrir l&apos;offre</span></th></tr></thead>
+      <tbody>
+        {premiere > 0 && <tr className="espaceur" aria-hidden="true" style={{ height: premiere * hauteur }}><Cases n={7} /></tr>}
+        {rangs.map((i) => {
+          const o = ligneDe(i) as Ecartee | undefined;
+          // Une tranche pas encore arrivée : des lignes vides de même hauteur
+          if (!o) return <tr key={`attente-${i}`} className="attente" aria-hidden="true" style={{ height: hauteur }}><Cases n={7} /></tr>;
+          return <LigneEcartee key={`${i}|${o.cle}`} i={i} o={o} />;
+        })}
+        {derniere < total && <tr className="espaceur" aria-hidden="true" style={{ height: (total - derniere) * hauteur }}><Cases n={7} /></tr>}
+        {lue && !total && <tr className="vide"><td colSpan={7}>Aucune offre écartée à cette passe.</td></tr>}
+      </tbody>
+    </table>
+  ) : (
+    <table ref={table} className="file">
+      <thead>
+        <tr>
+          <th><Case aria-label="Tout sélectionner" checked={tout && !ids.size} onChange={(e) => setSelection({ tout: e.target.checked, ids: new Set() })} /></th>
+          <th>Publiée</th><th>Entreprise</th><th>Intitulé</th><th>Lieu</th><th>Profil</th><th>Source</th><th>Étape</th><th>Timer</th>
+        </tr>
+      </thead>
+      <tbody>
+        {premiere > 0 && <tr className="espaceur" aria-hidden="true" style={{ height: premiere * hauteur }}><Cases n={9} /></tr>}
+        {rangs.map((i) => {
+          const o = ligneDe(i) as OffreFile | undefined;
+          if (!o) return <tr key={`attente-${i}`} className="attente" aria-hidden="true" style={{ height: hauteur }}><Cases n={9} /></tr>;
+          return (
+            <LigneFile key={`${i}|${o.cle}`} i={i} o={o} etape={passes.find((p) => p.cle === o.etape)?.libelle ?? o.etape} coche={cochee(o.cle)} ouverte={ouverte(o.cle)}
+              cocher={cocher} ouvrirOffre={ouvrirOffre} ouvrirEntreprise={ouvrirEntreprise} />
+          );
+        })}
+        {derniere < total && <tr className="espaceur" aria-hidden="true" style={{ height: (total - derniere) * hauteur }}><Cases n={9} /></tr>}
+        {lue && !total && (
+          <tr className="vide"><td colSpan={9}>{choisie ? 'Aucune offre à cette passe.' : 'Aucune offre : démarrez la veille pour en ramener.'}</td></tr>
+        )}
+      </tbody>
+    </table>
+  );
 }
 
 export default function PageOffres({ compte, recherche }: ProprietesPage) {
@@ -226,34 +381,9 @@ function Offres({ admin, direct }: { admin: boolean; direct: boolean }) {
   const enVol = useRef(new Set<string>());
   const generation = useRef(0);
 
-  // Hauteur réelle d'une ligne (deux étages pour une offre), mesurée au rendu
-  const [hauteur, setHauteur] = useState(44);
-  const [ecran, setEcran] = useState({ haut: 0, rang: 0 });
-  const mesurer = useCallback(() => {
-    const el = defile.current;
-    if (!el) return;
-    // Un rendu par ligne franchie, pas un par pixel défilé
-    const rang = Math.floor(el.scrollTop / hauteur), haut = el.clientHeight;
-    setEcran((v) => (v.rang === rang && v.haut === haut ? v : { haut, rang }));
-  }, [hauteur]);
-  useLayoutEffect(() => {
-    const el = defile.current;
-    if (!el) return;
-    mesurer();
-    const obs = new ResizeObserver(mesurer);
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [mesurer]);
-  // Remesurée quand des lignes arrivent ou que l'autre tableau prend la place
-  useLayoutEffect(() => {
-    const h = defile.current?.querySelector('tbody tr[data-rang]')?.getBoundingClientRect().height;
-    if (h && Math.abs(h - hauteur) > 0.5) setHauteur(h);
-  }, [hauteur, motif, lue, lues]);
-  const premiere = Math.min(total, Math.max(0, ecran.rang - MARGE));
-  const derniere = Math.min(total, ecran.rang + Math.ceil(ecran.haut / hauteur) + MARGE);
-  const t0 = Math.floor(premiere / TRANCHE), t1 = Math.floor(Math.max(premiere, derniere - 1) / TRANCHE);
-  const ligneDe = (i: number) => (i < TRANCHE ? lue?.offres[i] : lues[Math.floor(i / TRANCHE)]?.[i % TRANCHE]);
-  const rangs = Array.from({ length: Math.max(0, derniere - premiere) }, (_, j) => premiere + j);
+  // Tranches à l'écran et hauteur de ligne, tenues à jour par le tableau
+  const plage = useRef({ t0: 0, t1: 0 });
+  const hauteurVue = useRef(44);
 
   // Une tranche en vol à la fois ; une réponse rejoint sa liste, même quittée
   const lireTranche = useCallback((k: number) => {
@@ -287,14 +417,8 @@ function Offres({ admin, direct }: { admin: boolean; direct: boolean }) {
   const [sonde, setSonde] = useState(0);
   useSondage(() => {
     setSonde((s) => s + 1);
-    for (let k = Math.max(1, t0); k <= t1; k += 1) lireTranche(k);
+    for (let k = Math.max(1, plage.current.t0); k <= plage.current.t1; k += 1) lireTranche(k);
   }, 5000, !motif);
-  // Les tranches à l'écran pas encore lues partent ; la première vient des décomptes
-  useEffect(() => {
-    for (let k = Math.max(1, t0); k <= t1; k += 1) {
-      if (!lues[k]) lireTranche(k);
-    }
-  }, [t0, t1, lues, lireTranche]);
   useEffect(() => {
     const arret = new AbortController();
     appeler<ReponseFile>(adresseFile, { signal: arret.signal }).then((r) => {
@@ -379,13 +503,13 @@ function Offres({ admin, direct }: { admin: boolean; direct: boolean }) {
   // Gestes sur les candidatures : sélection, échecs et historique
   // « Tout » ne coche rien : il retient les décochées, le nombre en découle
   const { tout, ids } = selection;
-  const cochee = (cle: string) => tout !== ids.has(cle);
-  const cocher = (cle: string, oui: boolean) => {
-    const suite = new Set(ids);
-    if (oui !== tout) suite.add(cle);
+  // Stable pour les lignes mémorisées : elle part de la sélection du moment
+  const cocher = useCallback((cle: string, oui: boolean) => setSelection(({ tout: t, ids: i }) => {
+    const suite = new Set(i);
+    if (oui !== t) suite.add(cle);
     else suite.delete(cle);
-    setSelection({ tout, ids: suite });
-  };
+    return { tout: t, ids: suite };
+  }), []);
   const nChoisies = tout ? Math.max(0, total - ids.size) : ids.size;
   const agir = (faire: () => Promise<string>) => geste(async () => dire(await faire()), () => {
     setConfirmation(null);
@@ -450,7 +574,6 @@ function Offres({ admin, direct }: { admin: boolean; direct: boolean }) {
     const montrer = () => {
       // La nouvelle liste se lit depuis son début
       defile.current?.scrollTo({ top: 0 });
-      setEcran((v) => ({ ...v, rang: 0 }));
       setPasse(c === passe ? '' : c);
     };
     arreterPassage();
@@ -537,84 +660,9 @@ function Offres({ admin, direct }: { admin: boolean; direct: boolean }) {
         )}
         {question && <ConfirmerQuestion question={question} fermer={fermer} />}
         <Tuiles tuiles={tuiles} label="Parcours des offres : chaque tuile filtre le tableau" passe={choisie.cle} choisir={choisir} groupeActif={groupeActif} compte={compte} />
-        <div className="defile" ref={defile} onScroll={mesurer}>
-          {motif ? (
-            <table className="ecartees">
-              <thead><tr><th>Publiée</th><th>Motif</th><th>Entreprise</th><th>Intitulé</th><th>Lieu</th><th>Source</th><th><span className="cache">Ouvrir l&apos;offre</span></th></tr></thead>
-              <tbody>
-                {premiere > 0 && <tr className="espaceur" aria-hidden="true" style={{ height: premiere * hauteur }}><Cases n={7} /></tr>}
-                {rangs.map((i) => {
-                  const o = ligneDe(i) as Ecartee | undefined;
-                  // Une tranche pas encore arrivée : des lignes vides de même hauteur
-                  if (!o) return <tr key={`attente-${i}`} className="attente" aria-hidden="true" style={{ height: hauteur }}><Cases n={7} /></tr>;
-                  return (
-                    <tr key={`${i}|${o.cle}`} data-rang={i}>
-                      <td className="d">{jourMoisIso(o.publiee_le)}</td>
-                      <td><span className="motif" title={o.detail || undefined}>{libelleMotif(o.motif)}</span></td>
-                      <td title={o.entreprise}><b className="ent">{o.entreprise || '—'}</b></td>
-                      <td title={o.titre}>{o.titre || '—'}</td>
-                      <td>{o.lieu || '—'}</td>
-                      <td className="d">{libelleSource(o.source)}</td>
-                      <td>{lienSur(o.url) ? <a className="lien-d" href={lienSur(o.url)} target="_blank" rel="noopener noreferrer" aria-label={`Voir l'offre ${o.titre}`}>voir</a> : null}</td>
-                    </tr>
-                  );
-                })}
-                {derniere < total && <tr className="espaceur" aria-hidden="true" style={{ height: (total - derniere) * hauteur }}><Cases n={7} /></tr>}
-                {lue && !total && <tr className="vide"><td colSpan={7}>Aucune offre écartée à cette passe.</td></tr>}
-              </tbody>
-            </table>
-          ) : (
-            <table className="file">
-              <thead>
-                <tr>
-                  <th><Case aria-label="Tout sélectionner" checked={tout && !ids.size} onChange={(e) => setSelection({ tout: e.target.checked, ids: new Set() })} /></th>
-                  <th>Publiée</th><th>Entreprise</th><th>Intitulé</th><th>Lieu</th><th>Profil</th><th>Source</th><th>Étape</th><th>Timer</th>
-                </tr>
-              </thead>
-              <tbody>
-                {premiere > 0 && <tr className="espaceur" aria-hidden="true" style={{ height: premiere * hauteur }}><Cases n={9} /></tr>}
-                {rangs.map((i) => {
-                  const o = ligneDe(i) as OffreFile | undefined;
-                  if (!o) return <tr key={`attente-${i}`} className="attente" aria-hidden="true" style={{ height: hauteur }}><Cases n={9} /></tr>;
-                  const sous = [(o.langue ?? '').toUpperCase(), (o.metiers ?? []).join(', ')].filter(Boolean).join(' · ');
-                  const etape = passes.find((p) => p.cle === o.etape)?.libelle ?? o.etape;
-                  return (
-                    <tr
-                      key={`${i}|${o.cle}`} data-rang={i} className={`${cochee(o.cle) ? 'coche' : ''}${ouverte(o.cle) ? ' ouverte' : ''}` || undefined} {...ouvrable('fiche-offre', o.cle, () => ouvrirOffre(o.cle))}
-                      aria-label={`${o.titre} chez ${o.entreprise_brute} : ouvrir la fiche de l'offre`}
-                    >
-                      <td onClick={(e) => e.stopPropagation()}>
-                        <Case aria-label={`Sélectionner ${o.entreprise_brute}`} checked={cochee(o.cle)} onChange={(e) => cocher(o.cle, e.target.checked)} />
-                      </td>
-                      <td className="d">{jourMoisIso(o.publiee_le)}</td>
-                      <td title={o.entreprise_brute}>
-                        {o.entreprise_siren ? (
-                          <>
-                            <button type="button" className="ent" data-ouvre="fiche-entreprise" data-objet={o.entreprise_siren} onClick={(e) => { e.stopPropagation(); ouvrirEntreprise(o.entreprise_siren!, o.cle); }}>{o.entreprise_brute || '—'}</button>
-                            <button type="button" className="sous lien-fiche" data-ouvre="fiche-entreprise" data-objet={o.entreprise_siren} onClick={(e) => { e.stopPropagation(); ouvrirEntreprise(o.entreprise_siren!, o.cle); }}>voir la fiche</button>
-                          </>
-                        ) : (
-                          <><b className="ent">{o.entreprise_brute || '—'}</b><span className="sous" title={RAISONS[o.rattachement]?.[1]}>{RAISONS[o.rattachement]?.[0] ?? o.rattachement}</span></>
-                        )}
-                      </td>
-                      <td title={o.titre}>{o.titre || '—'}{sous && <span className="sous">{sous}</span>}</td>
-                      <td>{o.lieu || '—'}</td>
-                      <td className="d">{nomProfil(o.profil_cv) || (o.cv_auto ? 'automatique' : '—')}{o.cv_auto && o.profil_cv && <span className="auto">auto</span>}</td>
-                      <td className="d">{libelleSource(o.source)}</td>
-                      <td><span className={`eo ${CLASSE_ETAPE[o.etape] ?? ''}`} title={o.raison || undefined}>{etape}</span></td>
-                      <td className={`chrono${o.postule_le ? '' : ' vide'}`} title={o.postule_le ? "Temps écoulé depuis l'envoi : jours:heures:minutes:secondes" : undefined}>
-                        {o.postule_le ? <Chrono iso={o.postule_le} /> : '—'}
-                      </td>
-                    </tr>
-                  );
-                })}
-                {derniere < total && <tr className="espaceur" aria-hidden="true" style={{ height: (total - derniere) * hauteur }}><Cases n={9} /></tr>}
-                {lue && !total && (
-                  <tr className="vide"><td colSpan={9}>{choisie.cle ? 'Aucune offre à cette passe.' : 'Aucune offre : démarrez la veille pour en ramener.'}</td></tr>
-                )}
-              </tbody>
-            </table>
-          )}
+        <div className="defile" ref={defile}>
+          <Tableau key={cheminTranche} plage={plage} hauteurVue={hauteurVue} motif={motif} total={total} lue={lue} lues={lues} lireTranche={lireTranche} passes={passes}
+            choisie={choisie.cle} selection={selection} setSelection={setSelection} cocher={cocher} ouverte={ouverte} ouvrirOffre={ouvrirOffre} ouvrirEntreprise={ouvrirEntreprise} />
         </div>
         {avis}
       </Fenetre>

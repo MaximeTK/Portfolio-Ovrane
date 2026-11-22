@@ -14,6 +14,9 @@ export function middleware(request: NextRequest, event: NextFetchEvent) {
   }
   if (path.startsWith('/api/')) return NextResponse.next();
 
+  // La route du logiciel ne s'ouvre pas dans un navigateur (next.config.ts)
+  if (path === '/logiciel' || path.startsWith('/logiciel/')) return NextResponse.redirect(new URL('/', request.url));
+
   // Mots-clés redirect (cv, cvdesign, linkedin, github, portfolio) avec jeton
   const link = parseRedirectPath(path);
   if (!link) return NextResponse.next();

@@ -11,16 +11,14 @@ import { PageDock } from '../../activite/PageDock';
 import { LienIllusion } from '../../partage/LienIllusion';
 import { Action } from '../../elements/Action';
 import { useAvis } from '../../elements/Avis';
-import { Champ, ChampSaisie, SectionFiche } from '../../elements/Champ';
+import { Champ, ChampSaisie, Puces, SectionFiche } from '../../elements/Champ';
 import { ChoixCherche, Menu, OptionMenu, useMenu, type OptionChoix } from '../../elements/Menu';
 import { ActionOnglet, useOuvreur } from '../../elements/Groupes';
 import { ICONES } from '../../elements/icones';
 import { LANGUES, message, nomFichier, nomLangue, sansJson } from '../../elements/format';
 import { useCartes, useParametresVeille, type ProfilRecherche } from '../offres/commun';
-import { useGeste, useLecture } from '../commun';
+import { useGeste } from '../commun';
 
-// Ce que /veille/jobboards rend : les miens, ni ceux des autres ni ceux d'Illusion
-type MonJobboard = { url: string; nom: string };
 type ProfilDispo = { nom: string; chemin: string };
 type Incomplets = Record<string, { cle: string; libelle: string }[]>;
 
@@ -47,7 +45,7 @@ const versProfil = (nom?: string) => `profil?${nom ? `fiche=${encodeURIComponent
 
 export default function PageRecherche() {
   return (
-    <PageDock id="recherche" principal="recherche" panneau="jobboards">
+    <PageDock id="recherche" principal="recherche" panneau={null}>
       <Recherche />
     </PageDock>
   );
@@ -56,14 +54,8 @@ export default function PageRecherche() {
 function Recherche() {
   const { estOuvert, ouvrir, fermer } = usePanneau();
   const ouvreur = useOuvreur();
-  const { lu, erreur, relire } = useLecture<MonJobboard[]>('recherche', 'jobboards', '/veille/jobboards');
-  const { dire, vue } = useAvis('avis', true, erreur);
+  const { dire, vue } = useAvis('avis', true);
   const { occupe, geste } = useGeste((t) => dire(t, true));
-  const [url, setUrl] = useState('');
-  const [nom, setNom] = useState('');
-  useEffect(() => {
-    void relire();
-  }, [relire]);
 
   // Les CV qu'on peut attacher, et ceux à compléter : gardés, le retour ne clignote pas
   const [profils, setProfils] = useState(() => repris<ProfilDispo[]>('recherche:profils', []));
@@ -96,75 +88,21 @@ function Recherche() {
     ouvrir('profil');
   };
 
-  const ajouter = () => geste(async () => {
-    await appeler('/veille/jobboards', { methode: 'POST', corps: { url: url.trim(), nom: nom.trim() } });
-    dire(`${nom.trim() || url.trim()} : ajouté, fouillé avec vos recherches dès le prochain cycle de veille.`);
-    setUrl('');
-    setNom('');
-  }, relire);
-  const retirer = (j: MonJobboard) => geste(async () => {
-    await appeler(`/veille/jobboards?url=${encodeURIComponent(j.url)}`, { methode: 'DELETE' });
-    dire(`${j.nom || j.url} : retiré de votre veille.`);
-  }, relire);
-
-  // Mes jobboards restent au panneau ; l'ajout n'y paraît qu'ouvert
-  const onglets: Onglet[] = [
-    ...(estOuvert('profil') ? [{
-      cle: 'profil', titre: 'Nouveau profil', label: 'Nouveau profil de recherche', groupe: 'profil',
-      corps: (
-        <FormProfil id="pr-neuf" label="Nouveau profil de recherche" b={neuf} poser={(champs) => setNeuf((x) => ({ ...x, ...champs }))}
-          profils={profils} incomplets={incomplets} envoyer={() => {
-            if (pret(neuf) && !occupe) void ranger((cs) => [...cs, neuf], `« ${neuf.nom.trim()} » enregistré.`, fermer);
-          }} />
-      ),
-      pied: (
-        <>
-          <Action onClick={fermer}>Annuler</Action>
-          <Action plein type="submit" form="pr-neuf" iconeApres={ICONES.fleche_pages} title={manque(neuf)} disabled={occupe || !pret(neuf)}>Enregistrer</Action>
-        </>
-      ),
-    }] : []),
-    {
-      cle: 'jobboards', titre: 'Mes jobboards', label: 'Mes jobboards',
-      corps: (
-        <div className="section-f">
-          {lu && !lu.length && <p className="texte-f">Aucun jobboard : ajoutez l&apos;adresse d&apos;un site d&apos;offres, il sera fouillé avec vos recherches à chaque cycle de veille.</p>}
-          <ul className="liste-f jobboards-r">
-            {(lu ?? []).map((j) => (
-              <li key={j.url}>
-                <span className="nom-j"><b title={j.nom}>{j.nom || 'Sans nom'}</b><span className="d" title={j.url}>{j.url.replace(/^https?:\/\/(www\.)?/i, '')}</span></span>
-                <button type="button" className="lien-d" disabled={occupe} title="Il ne sera plus fouillé pour vous" onClick={() => void retirer(j)}>Retirer</button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ),
-      pied: <ActionOnglet cle="jobboard" plein iconeApres={ICONES.plus_pages} title="Ajouter un jobboard">Ajouter un jobboard</ActionOnglet>,
-    },
-    ...(estOuvert('jobboard') ? [{
-      cle: 'jobboard', titre: 'Ajouter un jobboard', label: 'Ajouter un jobboard',
-      corps: (
-        <form id="ajout-jobboard" className="section-f" aria-label="Ajouter un jobboard" onSubmit={(e) => {
-          e.preventDefault();
-          if (url.trim() && !occupe) void ajouter();
-        }}>
-          <ChampSaisie id="jb-url" libelle="Adresse du jobboard" type="url" placeholder="https://…/offres" required value={url} onChange={(e) => setUrl(e.target.value)} />
-          <ChampSaisie id="jb-nom" libelle="Nom" placeholder="Facultatif" value={nom} onChange={(e) => setNom(e.target.value)} />
-          <p className="aide-champ">Le site rejoint la veille : ses offres sont cherchées avec vos profils de recherche, à chaque cycle.</p>
-        </form>
-      ),
-      pied: (
-        <>
-          <Action onClick={() => {
-            setUrl('');
-            setNom('');
-            fermer();
-          }}>Annuler</Action>
-          <Action plein iconeApres={ICONES.plus_pages} type="submit" form="ajout-jobboard" disabled={occupe || !url.trim()}>Ajouter</Action>
-        </>
-      ),
-    }] : []),
-  ];
+  const onglets: Onglet[] = estOuvert('profil') ? [{
+    cle: 'profil', titre: 'Nouveau profil', label: 'Nouveau profil de recherche', groupe: 'profil',
+    corps: (
+      <FormProfil id="pr-neuf" label="Nouveau profil de recherche" b={neuf} poser={(champs) => setNeuf((x) => ({ ...x, ...champs }))}
+        profils={profils} incomplets={incomplets} envoyer={() => {
+          if (pret(neuf) && !occupe) void ranger((cs) => [...cs, neuf], `« ${neuf.nom.trim()} » enregistré.`, fermer);
+        }} />
+    ),
+    pied: (
+      <>
+        <Action onClick={fermer}>Annuler</Action>
+        <Action plein type="submit" form="pr-neuf" iconeApres={ICONES.fleche_pages} title={manque(neuf)} disabled={occupe || !pret(neuf)}>Enregistrer</Action>
+      </>
+    ),
+  }] : [];
 
   // Modifier un profil : sa fenêtre, comme une fiche ; l'objet est son nom
   const elements: Elements = {
@@ -187,7 +125,6 @@ function Recherche() {
         <div className="outils">
           <span className="espace" />
           <div className="actions" role="group" aria-label="Actions">
-            <ActionOnglet cle="jobboards" txt={false} title="Mes jobboards">Mes jobboards</ActionOnglet>
             <ActionOnglet cle="profil" plein iconeApres={ICONES.plus_pages} title="Nouveau profil" {...ouvreur('profil', () => setNeuf(carteRecherche({ actif: true }, false)))}>Nouveau profil</ActionOnglet>
           </div>
         </div>
@@ -326,7 +263,7 @@ function FormProfil({ id, label, b, poser, profils, incomplets, envoyer }: {
             options={pays.some((p) => p.valeur === b.pays) ? pays : [{ valeur: b.pays, nom: nomPays(b.pays) }, ...pays]}
             choisir={(code) => code && code !== b.pays && poser({ pays: code, lieux: [] })} />
         </div>
-        <Champ pour={`${id}-lieux`} libelle="Lieux" aide={`Vide : ${b.pays === 'FR' ? 'toute la France, ou le ciblage général de la Veille' : 'tout le pays'}. Lieux : GeoNames, CC BY 4.0.`}>
+        <Champ pour={`${id}-lieux`} libelle="Lieux">
           <ChampLieux id={`${id}-lieux`} pays={b.pays} valeurs={b.lieux} changer={(lieux) => poser({ lieux })} />
         </Champ>
         <Champ pour={`${id}-cv`} libelle="Profils qui postulent">
@@ -402,32 +339,6 @@ function ChoixMenu({ id, valeur, options, changer }: { id: string; valeur: strin
         </Menu>
       )}
     </div>
-  );
-}
-
-// Une liste en puces : Entrée ou virgule ajoute, × ou Retour arrière retire
-function Puces({ id, libelle, valeurs, changer, invite, classe, requis }: {
-  id: string; libelle: string; valeurs: string[]; changer: (v: string[]) => void; invite: string; classe?: string; requis?: boolean;
-}) {
-  const [saisie, setSaisie] = useState('');
-  const poser = () => {
-    const neufs = saisie.split(',').map((s) => s.trim()).filter((s) => s && !valeurs.some((v) => v.toLowerCase() === s.toLowerCase()));
-    if (neufs.length) changer([...valeurs, ...neufs]);
-    setSaisie('');
-  };
-  return (
-    <span className="saisie saisie-puces">
-      {valeurs.map((v) => (
-        <span key={v} className={`puce${classe ? ` ${classe}` : ''}`}>{v}<button type="button" aria-label={`Retirer ${v}`} onClick={() => changer(valeurs.filter((x) => x !== v))}>×</button></span>
-      ))}
-      <input id={id} className="ajout-puce" aria-required={requis} value={saisie} placeholder={invite} title={`${libelle} : ${invite.toLowerCase()}`} onChange={(e) => setSaisie(e.target.value)} onBlur={poser}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ',') {
-            e.preventDefault();
-            poser();
-          } else if (e.key === 'Backspace' && !saisie && valeurs.length) changer(valeurs.slice(0, -1));
-        }} />
-    </span>
   );
 }
 

@@ -24,7 +24,6 @@ const DU_COMPTE: Champ[] = [
   { cle: 'candidature_par_lot', libelle: 'Candidatures par lancement', sorte: 'nombre', min: 1, max: 100 },
   { cle: 'candidature_paralleles', libelle: 'Candidatures en même temps', sorte: 'nombre', min: 1 },
   { cle: 'candidature_timeout_secondes', libelle: 'Timeout (s)', sorte: 'nombre', min: 60 },
-  { cle: 'candidature_inscription', libelle: "Créer un compte si l'ATS l'exige", sorte: 'inter' },
   { cle: 'candidature_rejeu', libelle: 'Rejouer le chemin appris', sorte: 'inter' },
   { cle: 'creer_fiches', libelle: 'Créer la fiche entreprise', sorte: 'inter' },
 ];

@@ -1,7 +1,9 @@
 'use client';
 
-import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Verre } from '@/features/fenetres/Verre';
+import { useUIStore } from '@/lib/uiStore';
 import { DUREES, ecrire } from '../partage/glyphes';
 import { Fenetre, usePanneau, useVues, type Vue } from './Dock';
 import { Action } from '../elements/Action';
@@ -154,6 +156,8 @@ type ProprietesConfirmer = {
   question: string;
   detail?: React.ReactNode;
   action: string;
+  // Le bouton qui renonce, « Annuler » sauf mention contraire
+  annuler?: string;
   admin?: boolean;
   // État partagé avec la page ; sinon le geste en cours suffit à griser
   occupe?: boolean;
@@ -161,9 +165,34 @@ type ProprietesConfirmer = {
   onAnnuler: () => void;
 };
 
-// Confirmation : prend la place de la rangée .outils tant qu'elle est rendue
-export function Confirmer({ question, detail, action, admin, occupe, onConfirmer, onAnnuler }: ProprietesConfirmer) {
+// Confirmation : fenêtre modale au centre de l'écran, la page attend derrière
+export function Confirmer({ question, detail, action, annuler = 'Annuler', admin, occupe, onConfirmer, onAnnuler }: ProprietesConfirmer) {
   const [enCours, setEnCours] = useState(false);
+  const [hote, setHote] = useState<HTMLElement | null>(null);
+  const boite = useRef<HTMLDialogElement>(null);
+  // Vrai si le geste part du voile : un glisser parti de la fenêtre n'annule rien
+  const debut = useRef(false);
+  const id = useId();
+  // La vue qui se ferme (retour à l'accueil du site) emporte la confirmation
+  const annulerVue = useRef(onAnnuler);
+  useEffect(() => {
+    annulerVue.current = onAnnuler;
+  });
+  useEffect(() => useUIStore.subscribe((s, avant) => {
+    if (avant.page && !s.page) annulerVue.current();
+  }), []);
+  // Dans la racine de la page : thème et jetons la suivent
+  useEffect(() => setHote(document.querySelector<HTMLElement>('.ov:not(.ov-barre)') ?? document.body), []);
+  // Modale : le reste devient inerte ; fermée, le focus revient où il était
+  useLayoutEffect(() => {
+    const d = boite.current;
+    if (!d) return;
+    d.showModal();
+    d.style.setProperty('--fw', `${d.offsetWidth}px`);
+    d.style.setProperty('--fh', `${d.offsetHeight}px`);
+    d.querySelector<HTMLElement>('.confirmer-gestes button')?.focus();
+    return () => d.close();
+  }, [hote]);
   const confirmer = async () => {
     setEnCours(true);
     try {
@@ -172,20 +201,42 @@ export function Confirmer({ question, detail, action, admin, occupe, onConfirmer
       setEnCours(false);
     }
   };
-  return (
-    <div className="confirmer" role="alertdialog" aria-label={question} onKeyDown={(e) => {
-      if (e.key !== 'Escape') return;
-      // Échap ferme la barre seule, pas le panneau qui la porte
-      e.preventDefault();
-      onAnnuler();
-    }}>
-      <p>
-        <b>{question}</b>
-        {admin && <MarqueAdmin />}
-        {detail && <> {detail}</>}
-      </p>
-      <Action onClick={onAnnuler} autoFocus>Annuler</Action>
-      <Action className="rouge-plein" onClick={confirmer} disabled={occupe || enCours}>{action}</Action>
-    </div>
+  if (!hote) return null;
+  return createPortal(
+    <Verre as="dialog" ref={boite} className="confirmer-f" role="alertdialog" aria-labelledby={`${id}q`} aria-describedby={detail ? `${id}d` : undefined}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        // Échap ferme la fenêtre seule, pas le panneau qui l'a ouverte
+        e.preventDefault();
+        onAnnuler();
+      }}
+      // Échap qu'un autre écouteur a arrêté : le navigateur ferme la modale, Annuler
+      onCancel={(e) => {
+        e.preventDefault();
+        onAnnuler();
+      }}
+      onPointerDown={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        debut.current = e.target === e.currentTarget && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+      }}
+      onClick={(e) => {
+        // Seul un clic commencé et fini sur le voile, hors de la fenêtre, vaut Annuler
+        if (!debut.current || e.target !== e.currentTarget) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onAnnuler();
+      }}>
+      <span className="ouv-ligne" aria-hidden="true" />
+      <span className="ouv-ligne" aria-hidden="true" />
+      <h2 id={`${id}q`} className="confirmer-titre">
+        <span className="confirmer-signe">{ICONES.attention}</span>
+        <span>{question}{admin && <MarqueAdmin />}</span>
+      </h2>
+      {detail && <p id={`${id}d`} className="confirmer-detail">{detail}</p>}
+      <div className="confirmer-gestes">
+        <Action onClick={onAnnuler}>{annuler}</Action>
+        <Action className="rouge-plein" onClick={confirmer} disabled={occupe || enCours}>{action}</Action>
+      </div>
+    </Verre>,
+    hote,
   );
 }

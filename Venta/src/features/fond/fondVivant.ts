@@ -526,20 +526,24 @@ export function lancerFond(toile: HTMLCanvasElement, lirePalette: () => ColorPal
       sale = true;
     }
     if (fondu < 1) fondu = Math.min(1, (ms / 1000 - debutFondu) / FONDU);
-    // L'œil et les zones protégées : lus à l'écran, à l'échelle de la toile
-    const b = toile.getBoundingClientRect(), z = b.width / W || 1;
-    const r = document.querySelector('.z-\\[45\\] svg[fill="none"]:not([data-cache]) > polygon')?.getBoundingClientRect();
-    present = !!r?.width;
-    // Effacé, l'œil garde sa dernière place le temps que sa protection s'estompe
-    if (r?.width) {
-      if (!oeil.w) vu = 1;
-      oeil = { x: (r.left - b.left + r.width / 2) / z, y: (r.top - b.top + r.height / 2) / z, w: r.width / z, h: r.height / z };
-    }
-    lues = new Map();
-    for (const el of document.querySelectorAll<HTMLElement>('[data-tchat], [data-protege]')) {
-      // Une boîte garde 16 px d'air autour de ce qu'elle protège
-      const rt = el.closest('[inert]') ? null : el.getBoundingClientRect(), forme = el.dataset.protege, marge = forme === 'boite' ? 16 : 0;
-      if (rt?.width) lues.set(el, { x: (rt.left - b.left) / z - marge, y: (rt.top - b.top) / z - marge, w: rt.width / z + 2 * marge, h: rt.height / z + 2 * marge, boite: marge > 0, logo: forme === 'logo' });
+    // Bokeh seuls : aucune lecture, elle forcerait la page à chaque image
+    const voit = details();
+    if (voit) {
+      // L'œil et les zones protégées : lus à l'écran, à l'échelle de la toile
+      const b = toile.getBoundingClientRect(), z = b.width / W || 1;
+      const r = document.querySelector('.z-\\[45\\] svg[fill="none"]:not([data-cache]) > polygon')?.getBoundingClientRect();
+      present = !!r?.width;
+      // Effacé, l'œil garde sa dernière place le temps que sa protection s'estompe
+      if (r?.width) {
+        if (!oeil.w) vu = 1;
+        oeil = { x: (r.left - b.left + r.width / 2) / z, y: (r.top - b.top + r.height / 2) / z, w: r.width / z, h: r.height / z };
+      }
+      lues = new Map();
+      for (const el of document.querySelectorAll<HTMLElement>('[data-tchat], [data-protege]')) {
+        // Une boîte garde 16 px d'air autour de ce qu'elle protège
+        const rt = el.closest('[inert]') ? null : el.getBoundingClientRect(), forme = el.dataset.protege, marge = forme === 'boite' ? 16 : 0;
+        if (rt?.width) lues.set(el, { x: (rt.left - b.left) / z - marge, y: (rt.top - b.top) / z - marge, w: rt.width / z + 2 * marge, h: rt.height / z + 2 * marge, boite: marge > 0, logo: forme === 'logo' });
+      }
     }
     // Mouvement réduit : image fixe, redessinée quand la scène change
     if (calme) {
@@ -553,7 +557,7 @@ export function lancerFond(toile: HTMLCanvasElement, lirePalette: () => ColorPal
     if (t0 < 0 && eveil()) t0 = t;
     croit = calme ? 1 : t0 < 0 ? 0.02 : Math.max(0.02, 1 - Math.pow(1 - Math.min(1, (t - t0) / ARRIVEE), 3));
     // Mouvement réduit : pas d'ondes, comme pour celles de l'œil
-    if (!calme) ecouter();
+    if (!calme && voit) ecouter();
     ctx.setTransform(k, 0, 0, k, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;

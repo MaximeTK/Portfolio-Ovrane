@@ -352,7 +352,7 @@ function ChoixSecteur({ id, secteurs, valeur, changer }: { id: string; secteurs:
 }
 
 // La passe : ses recherches, réglées puis lancées ; le modèle est à l'admin
-function useOngletReglages({ actif, fermer, dire, relire, suivre }: {
+export function useOngletReglages({ actif, fermer, dire, relire, suivre }: {
   actif: boolean; fermer: () => void; dire: Dire; relire: () => Promise<void>; suivre: () => Promise<void>;
 }): { onglet: Onglet; admin: Onglet } {
   // Réglages gardés d'une visite à l'autre, relus à la première ouverture.
@@ -364,6 +364,7 @@ function useOngletReglages({ actif, fermer, dire, relire, suivre }: {
   const [erreur, setErreur] = useState('');
   const { occupe, geste } = useGeste(setErreur);
   const relu = useRef(false);
+  const finie = useRef(false);
   const lire = useCallback(async (ouverture = false) => {
     try {
       // Secteurs et postes RH par défaut : lus à l'ouverture seulement
@@ -379,6 +380,7 @@ function useOngletReglages({ actif, fermer, dire, relire, suivre }: {
       setModeles(p.modeles ?? []);
       if (o) setOptions(o);
       setErreur('');
+      finie.current = true;
     } catch (e) {
       // Une lecture ratée se retente à la prochaine ouverture
       relu.current = false;
@@ -389,6 +391,10 @@ function useOngletReglages({ actif, fermer, dire, relire, suivre }: {
     if (!actif || relu.current) return;
     relu.current = true;
     void lire(true);
+    // Une lecture coupée avec la section ne finit jamais : elle se refait
+    return () => {
+      if (!finie.current) relu.current = false;
+    };
   }, [actif, lire]);
   // Le modèle se règle dans l'onglet Admin ; chaque onglet envoie ses champs
   const sansModele = (x: Formulaire | null) => JSON.stringify(x && { ...x, modele: '' });

@@ -4,6 +4,7 @@ export const TRAIT = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor
 export const ICONES = {
   arret: <svg {...TRAIT}><path d="M7 7h10v10H7z" fill="currentColor" /></svg>,
   arreter: <svg {...TRAIT}><rect x="6" y="6" width="12" height="12" /></svg>,
+  attention: <svg {...TRAIT}><path d="M12 3.5 2.5 20.5h19zM12 9.5v5M12 17.5v.5" /></svg>,
   auto: <svg {...TRAIT}><path d="m5 5 7 7-7 7M13 5l7 7-7 7" /></svg>,
   bouclier: <svg {...TRAIT}><path d="M12 3 4 6v6c0 4.5 3.4 7.8 8 9 4.6-1.2 8-4.5 8-9V6z" /><path d="m8.5 12 2.5 2.5 4.5-5" /></svg>,
   chevron: <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>,

@@ -1,0 +1,124 @@
+import { create } from 'zustand';
+import { lireJson, posterJson } from '@/lib/reseau';
+import { effacerBrouillons } from '@/features/illusion/stockage';
+import { SANS_SESSION } from './contexte';
+
+// Ce que le logiciel Ovrane dit de lui-même, comme sa fenêtre le lisait
+export type EtatLogiciel = {
+  etat: 'connexion' | 'pret' | 'marche' | 'attente' | 'erreur';
+  envois: number;
+  libelle: string;
+  lignes: string[];
+  besoin_connexion: boolean;
+  maj: '' | 'en_cours' | 'finie';
+  progression: number;
+  relance_dans: number;
+  version: string;
+  recherche: string;
+  suivante: string;
+  email?: string;
+  erreur?: string;
+  reglages: { navigateur: string; navigateurs: [string, string][]; lancement: boolean; alertes: boolean };
+  profil: { repris: string; proposer: boolean; navigateur: string; mode: string };
+};
+export type Refus = { ok?: boolean; erreur?: string };
+
+// Les seules fonctions du logiciel ouvertes à la page ; le coffre n'en est pas
+export type Pont = {
+  etat(): Promise<EtatLogiciel>;
+  basculer(): Promise<EtatLogiciel>;
+  ondes_finies(): Promise<void>;
+  regler(cle: string, valeur: unknown): Promise<void>;
+  choisir_profil(mode: string): Promise<Refus>;
+  ignorer_profil(): Promise<void>;
+  chercher_mise_a_jour(): Promise<EtatLogiciel>;
+  ouvrir_coffre(): Promise<void>;
+  deconnecter(): Promise<void>;
+  passage(): Promise<{ passage?: string; erreur?: string }>;
+};
+
+declare global {
+  interface Window {
+    pywebview?: { api: Pont };
+  }
+}
+
+export const ABSENT = 'Le logiciel Ovrane ne répond pas.';
+
+// L'état relu, partagé par l'œil de l'en-tête et le groupe Logiciel
+export const useLogiciel = create<{ etat: EtatLogiciel | null; absent: boolean }>(() => ({ etat: null, absent: false }));
+
+let attente: Promise<Pont> | null = null;
+// Le pont n'arrive qu'après le chargement : attendu 10 s au plus
+export function pont(): Promise<Pont> {
+  attente ??= new Promise<Pont>((ok, echec) => {
+    // L'objet api naît vide : il n'est prêt qu'avec ses fonctions
+    if (typeof window.pywebview?.api?.etat === 'function') return ok(window.pywebview.api);
+    window.addEventListener('pywebviewready', () => ok(window.pywebview!.api), { once: true });
+    setTimeout(() => echec(new Error(ABSENT)), 10_000);
+  }).catch((e) => {
+    attente = null;
+    throw e;
+  });
+  return attente;
+}
+
+let generation = 0;
+let gestes = 0;
+// Un changement fait ici l'emporte sur les relevés partis avant ou pendant lui
+export async function poser(maj: (e: EtatLogiciel) => EtatLogiciel, geste?: Promise<unknown>) {
+  generation += 1;
+  useLogiciel.setState((s) => (s.etat ? { etat: maj(s.etat) } : s));
+  if (!geste) return;
+  gestes += 1;
+  try {
+    await geste;
+  } finally {
+    gestes -= 1;
+    generation += 1;
+  }
+}
+
+// Les deux sessions se ferment : celle du site, puis celle du logiciel
+export async function deconnecterTout() {
+  await posterJson('/api/auth/logout').catch(() => undefined);
+  effacerBrouillons();
+  await (await pont()).deconnecter();
+}
+
+let suivi = false;
+// L'état du logiciel, relu toutes les 700 ms comme le faisait sa fenêtre
+export function suivreLogiciel() {
+  if (suivi) return;
+  suivi = true;
+  const relire = async () => {
+    const depart = generation;
+    try {
+      const etat = await (await pont()).etat();
+      if (depart === generation && !gestes) useLogiciel.setState({ etat, absent: false });
+    } catch {
+      useLogiciel.setState({ absent: true });
+    }
+    setTimeout(relire, 700);
+  };
+  void relire();
+}
+
+let alignement: Promise<void> | null = null;
+// La session du site suit celle du logiciel, par un laissez-passer au besoin
+export function alignerSession(): Promise<void> {
+  alignement ??= (async () => {
+    const api = await pont();
+    const [vu, lu] = await Promise.all([api.etat(), lireJson<{ compte?: { email?: string } | null }>('/api/auth/compte')]);
+    const email = lu?.compte?.email?.toLowerCase();
+    if (email && (!vu.email || vu.email.toLowerCase() === email)) return;
+    if (email) await posterJson('/api/auth/logout');
+    const { passage, erreur } = await api.passage();
+    if (!passage) throw new Error(erreur || SANS_SESSION);
+    if (!(await posterJson('/api/auth/passage', { passage })).ok) throw new Error(SANS_SESSION);
+  })().catch((e) => {
+    alignement = null;
+    throw e;
+  });
+  return alignement;
+}

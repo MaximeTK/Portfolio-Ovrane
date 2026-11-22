@@ -28,30 +28,24 @@
 .ov [data-fen=fiches] td.vide{color:rgb(var(--encre) / .28)}
 .ov [data-fen=fiches] .vide-tableau td{height:auto;padding:28px 20px;white-space:normal;color:rgb(var(--encre) / .6);cursor:default}
 .ov [data-fen=fiches] .vide-tableau:hover td{background:none}
-/* Recherche sans cadre, un trait fin dessous */
-.ov [data-fen=fiches] .cherche{display:inline-flex;align-items:center;gap:7px;height:28px;margin-left:20px;border-bottom:1px solid rgb(var(--encre) / .2);color:rgb(var(--encre) / .6)}
-.ov [data-fen=fiches] .cherche:focus-within{border-color:rgb(var(--encre));color:rgb(var(--encre))}
-.ov [data-fen=fiches] .ico-cherche svg{display:block;width:13px;height:13px}
-.ov [data-fen=fiches] .cherche input{width:160px;height:26px;border:0;background:none;padding:0;font-size:var(--t-corps,12.5px);color:rgb(var(--encre))}
-.ov [data-fen=fiches] .cherche input::placeholder{color:rgb(var(--encre) / .5)}
-.ov [data-fen=fiches] .cherche input:focus{outline:none}
-.ov [data-fen=fiches]:is([data-l=s],[data-l=xs]) .cherche{flex:0 1 auto;min-width:0;margin-left:14px}
-.ov [data-fen=fiches]:is([data-l=s],[data-l=xs]) .cherche input{width:136px;min-width:0}
-/* Menus des filtres sous le filtre, alignés à gauche, avec leur compte */
-.ov [data-fen=fiches] .menu{left:0;right:auto;min-width:190px}
-.ov [data-fen=fiches] .menu-option .compte{margin-left:auto;padding-left:18px;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);color:rgb(var(--encre) / .55)}
-/* Le lot qui tourne s'écrit en cyan, ceux qu'il bloque s'effacent */
-.ov [data-fen=fiches] .action.encours{color:var(--accent)}
-.ov [data-fen=fiches] .action.encours .ico .barres{height:11px}
-.ov [data-fen=fiches] .etat-a{margin-left:2px;font-size:var(--t-petit,10.5px);font-weight:500;color:rgb(var(--cyan) / .75)}
-.ov [data-fen=fiches] .action:disabled{opacity:.38}
-.ov [data-fen=fiches]:not(:has(tbody .case:checked)) .nb-sel{display:none}
-/* Note discrète après la pagination, remplacée par un avis */
-.ov [data-fen=fiches] .note-bas{margin-left:auto;font-size:var(--t-petit,11.5px);color:rgb(var(--encre) / .5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.ov [data-fen=fiches] .note-bas b{font-weight:500;color:rgb(var(--encre) / .75)}
-.ov [data-fen=fiches] .note-bas.avis{color:rgb(var(--encre) / .85)}
-.ov [data-fen=fiches] .note-bas.erreur{color:rgb(var(--rouge))}
-.ov [data-fen=fiches] .pagination{min-width:0}
+/* Sans droit d'admin, la colonne des cases se retire */
+.ov [data-fen=fiches] .fiches.sans-coches :is(thead th,tbody tr:not(.vide-tableau) td):first-child{display:none}
+/* Défilement : espaceurs nus, lignes d'une tranche attendue sans survol. */
+.ov [data-fen=fiches] tr.espaceur td{height:auto;padding:0;border:0}
+.ov [data-fen=fiches] tr:is(.espaceur,.attente) td{cursor:default}
+.ov [data-fen=fiches] tr:is(.espaceur,.attente):hover td{background:none}
+/* Recherche libre en tête de rangée, comme Offres : elle ne se replie pas. */
+.ov [data-fen=fiches] .recherche{display:inline-flex;align-items:center;gap:8px;flex:0 1 340px;min-width:220px;height:34px;margin-right:18px;color:rgb(var(--encre) / .6);cursor:text}
+.ov [data-fen=fiches] .recherche svg{flex:none;width:13px;height:13px}
+.ov [data-fen=fiches] .recherche input{flex:1;width:auto;min-width:0;height:28px;padding:0;border:0;background:none;font:inherit;font-size:var(--t-corps,12.5px);color:rgb(var(--encre))}
+.ov [data-fen=fiches] .recherche input::placeholder{color:rgb(var(--encre) / .6)}
+.ov [data-fen=fiches] .recherche input:focus{outline:none}
+.ov [data-fen=fiches] .recherche:focus-within{color:rgb(var(--encre))}
+/* Onglet Admin : le lot qui tourne en cyan, ceux qu'il bloque s'effacent */
+.ov [data-fen=fiches]~[data-fen^=panneau] .action.encours{color:var(--accent)}
+.ov [data-fen=fiches]~[data-fen^=panneau] .action.encours .ico .barres{height:11px}
+.ov [data-fen=fiches]~[data-fen^=panneau] .etat-a{margin-left:2px;font-size:var(--t-petit,10.5px);font-weight:500;color:rgb(var(--cyan) / .75)}
+.ov [data-fen=fiches]~[data-fen^=panneau] .action:disabled{opacity:.38}
 
 /* Onglets du panneau des trois pages. */
 .ov .pf .catalogue{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-height:32px;padding:4px;border:1px solid rgb(var(--encre) / .16);background:rgb(var(--noir) / .25)}
@@ -135,23 +129,17 @@
 .ov.trame [data-fen=fiches] .marques{gap:4px}
 .ov.trame [data-fen=fiches] .marques svg{width:16px;height:16px;opacity:.5}
 .ov.trame [data-fen=fiches] .marques .on svg{opacity:1}
-/* Recherche : une cible de 44 px au trait plein, comme la planche. */
-.ov.trame [data-fen=fiches] .cherche{height:44px;gap:8px;margin-left:8px;border-bottom-color:var(--contour);color:var(--texte-2)}
-.ov.trame [data-fen=fiches] .cherche:focus-within{border-color:var(--primaire);color:var(--texte)}
-/* Verre : la recherche perd son trait clair, qui revient blanc au focus. */
-.ov.th-verre [data-fen=fiches] .cherche:not(:focus-within){border-bottom-color:transparent}
-.ov.trame [data-fen=fiches] .ico-cherche svg{width:18px;height:18px}
-.ov.trame [data-fen=fiches] .cherche input{height:42px;color:var(--texte)}
-.ov.trame [data-fen=fiches] .cherche input::placeholder{color:var(--texte-2);opacity:1}
-/* Menus, lots et gestes éteints : lisibles sans changer de place. */
-.ov.trame [data-fen=fiches] .menu-option .compte{color:var(--texte-2)}
-.ov.trame [data-fen=fiches] .etat-a{font-size:.75rem;color:var(--primaire)}
+/* Recherche : la pilule d'Offres, cible de 44 px. */
+.ov.trame [data-fen=fiches] .recherche{min-height:44px;height:auto;margin-right:8px;padding:0 12px;border:1px solid var(--contour);border-radius:22px;color:var(--texte-2)}
+.ov.trame [data-fen=fiches] .recherche svg{width:18px;height:18px}
+.ov.trame [data-fen=fiches] .recherche input{height:auto;min-height:40px;font-size:.875rem;color:var(--texte)}
+.ov.trame [data-fen=fiches] .recherche input::placeholder{color:var(--texte-2);opacity:1}
+.ov.trame [data-fen=fiches] .recherche:focus-within{color:var(--texte)}
+.ov.trame [data-fen=fiches] .recherche:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.ov.trame [data-fen=fiches] .recherche input:focus-visible{outline:none}
+/* Lots et gestes éteints : lisibles sans changer de place. */
+.ov.trame [data-fen=fiches]~[data-fen^=panneau] .etat-a{font-size:.75rem;color:var(--primaire)}
 .ov.trame [data-fen=fiches] .action:disabled,.ov.trame [data-fen=fiches]~[data-fen^=panneau] .action:disabled{opacity:1;color:rgb(var(--encre) / .62)}
-.ov.trame [data-fen=fiches] .pl:disabled{opacity:1;color:rgb(var(--encre) / .62)}
-.ov.trame [data-fen=fiches] .note-bas{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
-.ov.trame [data-fen=fiches] .note-bas b{color:var(--texte)}
-.ov.trame [data-fen=fiches] .note-bas.avis{color:var(--texte)}
-.ov.trame [data-fen=fiches] .note-bas.erreur{color:var(--erreur)}
 
 /* Panneau des trois pages : catalogue à contour, propositions pleines. */
 .ov.trame [data-fen=fiches]~[data-fen^=panneau] .p-onglets{flex-wrap:wrap}

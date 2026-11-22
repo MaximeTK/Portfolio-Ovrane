@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { horsAccueil, useUIStore } from '@/lib/uiStore';
 import { TRAIT_ROND, etatLueur, useGlyphes } from './elements';
+import { useModeLogiciel } from '@/features/logiciel/contexte';
 
 // Canaux d'Illusion, chargés pour un compte qui y a accès
 const EnteteIllusion = dynamic(() => import('@/features/illusion/ossature/Entete').then((m) => m.Entete));
@@ -70,7 +71,9 @@ export function SiteHeader() {
   // L'emplacement central s'ouvre dès que l'œil quitte le centre de l'écran
   const ouvert = useUIStore(horsAccueil);
   const compteIllusion = useUIStore((s) => s.compteIllusion);
-  const illusion = useUIStore((s) => s.cote === 'illusion');
+  // Le logiciel n'a que les canaux d'Illusion : ceux d'Ovrane restent éteints
+  const logiciel = useModeLogiciel();
+  const illusion = useUIStore((s) => s.cote === 'illusion') || logiciel;
   const canaux = useRef<HTMLElement>(null);
   // Arrivée : les canaux s'écrivent en glyphes
   useGlyphes(canaux, awake);
@@ -107,8 +110,10 @@ export function SiteHeader() {
       </div>
       {/* Hors de la bascule des canaux ; sur mobile, une icône à chaque bout */}
       <div className="coin-site pointer-events-none absolute inset-x-2 top-2 flex justify-between gap-1 sm:left-auto sm:right-[9.4px] sm:justify-end">
-        <IconeCoin page={compteIllusion ? 'illusion/reglages' : 'reglages'} label="Réglages" icone={ICONE_REGLAGES} />
-        <IconeCoin page="connexion" label="Compte" icone={ICONE_COMPTE} />
+        {(compteIllusion || !logiciel) && (
+          <IconeCoin page={compteIllusion ? 'illusion/reglages' : 'reglages'} label="Réglages" icone={ICONE_REGLAGES} />
+        )}
+        {!logiciel && <IconeCoin page="connexion" label="Compte" icone={ICONE_COMPTE} />}
       </div>
     </header>
   );

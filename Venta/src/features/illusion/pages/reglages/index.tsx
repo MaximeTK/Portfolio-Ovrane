@@ -4,70 +4,48 @@ import './reglages.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { appeler, televerser } from '../../api';
 import { repris, useGarder } from '../../stockage';
-import { Fenetre, usePanneau } from '../../dock/Dock';
-import { Confirmer, MarqueAdmin, Panneau, type Onglet } from '../../dock/Panneau';
+import { Fenetre } from '../../dock/Dock';
+import { Confirmer, MarqueAdmin } from '../../dock/Panneau';
 
-import { useSondage } from '../../activite/sondage';
-import type { ProprietesPage } from '../liste';
+import { NOM_LAPIS, type ProprietesPage } from '../liste';
 import { FENETRES_REGLAGES, useApparenceReglages } from './apparence';
-import { FILTRES, TableComptes, lignesDe, ongletTester, useOngletAjout, versEnvoi, type Essai, type Identifiant, type Ligne } from './comptes';
+import { ReglagesLogiciel } from './logiciel';
+import { useModeLogiciel } from '@/features/logiciel/contexte';
 import { useEchap, useGeste } from '../commun';
 import { FONDS } from '../documents/commun';
 import { COULEURS_NATURE, GenererRegles, MOTS_ETIQUETTES, NATURES } from '../mails/panneaux';
-import { egal, useFormParametres } from './useFormParametres';
-import { MenuFiltre, TitreGroupe } from '../../elements/Menu';
+import { AUDIT, COLLECTE, PARSER, REGLAGES, prochainePage } from '../entreprises';
+import { CorpsReglages, PiedReglages, useReglages } from '../collecte/fiches';
+import { useOngletReglages as useReglagesRadar } from '../lapis';
+import { useFormParametres } from './useFormParametres';
+import { TitreGroupe } from '../../elements/Menu';
 import { Action } from '../../elements/Action';
 import { Champ, Interrupteur, SectionFiche } from '../../elements/Champ';
 import { ICONES } from '../../elements/icones';
-import { ActionSupprimer } from '../../elements/Action';
 import { SaisieSecrete } from '../../elements/Champ';
 import { useAvis } from '../../elements/Avis';
 import { avecAbsent, message, optionsModele } from '../../elements/format';
-import { ActionOnglet, CorpsGroupes, PiedGroupe, Rubrique } from '../../elements/Groupes';
+import { CorpsGroupes, PiedGroupe, Rubrique } from '../../elements/Groupes';
 import { PageDock } from '../../activite/PageDock';
 
-type Parametres = Record<string, unknown> & { modeles: { nom: string; modele?: string }[]; identifiants: Identifiant[] };
+type Parametres = Record<string, unknown> & { modeles: { nom: string; modele?: string }[] };
 type Sorte = 'inter' | 'nombre' | 'texte' | 'liste' | 'secret' | 'choix' | 'modele' | 'texte_long' | 'couleurs' | 'mots';
 type Champ = { cle: string; libelle: string; sorte: Sorte; aide?: string; admin?: boolean; choix?: [string, string][]; vide?: string; min?: number; max?: number };
 type Section = { titre: string; champs: Champ[]; admin?: boolean; pieces?: boolean };
-type Groupe = { cle: string; titre: string; aide?: string; sections?: Section[] };
+type Groupe = { cle: string; titre: string; aide?: string; admin?: boolean; sections?: Section[] };
 type Piece = { nom: string; taille: number };
-type Confirmation = { sorte: 'sites' } | { sorte: 'piece'; nom: string } | null;
+type Confirmation = { sorte: 'piece'; nom: string } | null;
 
 const poids = (o: number) => (o < 1024 ? `${o} o` : `${(o / 1024).toFixed(1).replace('.', ',')} Ko`);
+// Radar enregistre seul ; ici, ni galerie à relire ni passe à suivre
+const rien = () => {};
+const sansSuite = async () => {};
 
-// Réglages du compte par groupe ; « Modèle » et ceux du serveur sont à l'admin.
+// Réglages par page, dans l'ordre de l'en-tête ; modèles et serveur à l'admin.
 const GROUPES: Groupe[] = [
-  { cle: 'comptes', titre: 'Comptes des plateformes' },
-  { cle: 'mails', titre: 'Mails',
-    sections: [
-      { titre: 'Réponses', champs: [
-        { cle: 'mail_timeout_secondes', libelle: 'Timeout (s)', sorte: 'nombre', min: 30 },
-        { cle: 'mail_reponses', libelle: 'Rédiger les réponses', sorte: 'inter', aide: "Demandes d'informations et refus d'une adresse qui lit ses réponses : le brouillon attend d'être relu dans le fil, il ne part pas tout seul. Désactivé : étiquetage seul, sans tokens." },
-        { cle: 'mail_modele', libelle: 'Modèle', sorte: 'modele', admin: true, aide: 'Celui qui tranche les mails que les règles laissent et rédige les brouillons.' },
-        { cle: 'mail_signature', libelle: 'Signature', sorte: 'texte', aide: 'Reprise à la fin des brouillons rédigés. Vide : aucune.' },
-        { cle: 'mail_relance_jours', libelle: 'Relancer après (jours)', sorte: 'nombre', min: 0, aide: 'Une candidature restée sans nouvelles N jours reçoit un brouillon de relance, deux au plus, jamais vers un no-reply. 0 : aucune relance.' },
-        { cle: 'mail_preparation', libelle: 'Préparer les entretiens', sorte: 'inter', aide: "Un mail qui propose un rendez-vous fait rédiger la préparation de l'entretien, à lire dans la fiche de l'offre." },
-      ] },
-      { titre: 'Tri par mots-clés', champs: [
-        { cle: 'mail_mots_etiquettes', libelle: 'Tri par mots-clés', sorte: 'mots', aide: "Un mot lu dans l'objet ou le corps d'un mail reçu lui pose ce tag d'office, sans appeler le modèle." },
-      ] },
-    ] },
-  { cle: 'liens', titre: 'Liens suivis',
-    aide: "Les liens LinkedIn, GitHub et portfolio de chaque CV et lettre passent par le portfolio avec un jeton propre à l'offre : le clic d'un recruteur se compte, et le portfolio se présente selon la candidature.",
-    sections: [{ titre: 'Liens suivis', champs: [
-      { cle: 'liens_suivis', libelle: 'Suivre les liens des CV', sorte: 'inter', aide: "À n'activer qu'une fois Ovrane déployé avec ses routes « redirectgithub » et « redirectportfolio », et la base partagée renseignée. Les CV déjà envoyés gardent leurs liens." },
-      { cle: 'ovrane_url', libelle: 'Adresse du portfolio', sorte: 'texte', aide: 'Celle que portent les liens des CV.' },
-    ] }] },
-  { cle: 'appels', titre: 'Appels',
-    aide: "Les appels transcrits en direct par AssemblyAI, chaque voix séparée, puis analysés. AssemblyAI facture à la durée de la session ; seul le texte est gardé, jamais l'audio.",
-    sections: [{ titre: 'RUBY', champs: [
-      { cle: 'ruby_cle', libelle: 'Clé AssemblyAI', sorte: 'secret', aide: 'Sur assemblyai.com : 50 $ offerts à l’inscription.' },
-      { cle: 'ruby_modele_parole', libelle: 'Modèle de transcription', sorte: 'choix', choix: [['universal-streaming-multilingual', 'Multilingual · 0,15 $/h'], ['universal-3-6-pro', '3.6 Pro · 0,45 $/h']],
-        aide: 'Multilingual : français, anglais, espagnol, allemand, italien, portugais. 3.6 Pro : plus précis sur un haut-parleur de téléphone. Séparer les voix ajoute 0,12 $/h.' },
-      { cle: 'ruby_modele', libelle: "Modèle de l'analyse", sorte: 'modele', admin: true, vide: 'Aucun : celui des mails' },
-    ] }] },
-  { cle: 'candidatures', titre: 'Candidatures',
+  // Ceux de la page Entreprises, tous à l'admin, rendus par ses composants
+  { cle: 'entreprises', titre: 'Entreprises', admin: true },
+  { cle: 'candidatures', titre: 'Offres',
     aide: "La candidature remplit le formulaire d'une offre dans un navigateur piloté, joint le CV et la lettre, puis soumet. Une offre hors du profil est écartée sans qu'on y postule.",
     sections: [
       { titre: 'Candidatures', champs: [
@@ -86,6 +64,8 @@ const GROUPES: Groupe[] = [
         { cle: 'jade_modele', libelle: 'Modèle de JADE', sorte: 'modele', admin: true, vide: 'Celui de la candidature', aide: "JADE juge l'offre et répond aux questions du formulaire." },
       ] },
     ] },
+  // L'éditeur des recherches de Radar, enregistré à chaque changement
+  { cle: 'radar', titre: NOM_LAPIS },
   { cle: 'documents', titre: 'Documents',
     aide: 'Ce qui vaut pour tous les CV et toutes les lettres de ce compte. Laissé vide, le constructeur décide : le tirage fait que deux CV ne se ressemblent pas.',
     sections: [
@@ -97,6 +77,32 @@ const GROUPES: Groupe[] = [
         { cle: 'constructeur_modele', libelle: 'Modèle', sorte: 'modele', admin: true, vide: 'Aucun : le gabarit', aide: 'Celui qui rédige les lettres.' },
         { cle: 'constructeur_prompt_lettre', libelle: 'Prompt de la lettre', sorte: 'texte_long', aide: "Vide : la lettre est assemblée par le gabarit, qui ne sait pas lire l'annonce." },
         { cle: 'constructeur_notes_lettre', libelle: 'Vos notes (PROJETS)', sorte: 'texte_long', aide: 'Pour chaque projet : le contexte, les choix techniques, les difficultés, les chiffres, les liens vérifiables.' },
+      ] },
+      { titre: 'Liens suivis', champs: [
+        { cle: 'liens_suivis', libelle: 'Suivre les liens des CV', sorte: 'inter', aide: "Les liens LinkedIn, GitHub et portfolio de chaque CV et lettre passent par le portfolio avec un jeton propre à l'offre : le clic d'un recruteur se compte, et le portfolio se présente selon la candidature. À n'activer qu'une fois Ovrane déployé avec ses routes « redirectgithub » et « redirectportfolio », et la base partagée renseignée. Les CV déjà envoyés gardent leurs liens." },
+        { cle: 'ovrane_url', libelle: 'Adresse du portfolio', sorte: 'texte', aide: 'Celle que portent les liens des CV.' },
+      ] },
+    ] },
+  { cle: 'appels', titre: 'Appels',
+    aide: "Les appels transcrits en direct par AssemblyAI, chaque voix séparée, puis analysés. AssemblyAI facture à la durée de la session ; seul le texte est gardé, jamais l'audio.",
+    sections: [{ titre: 'RUBY', champs: [
+      { cle: 'ruby_cle', libelle: 'Clé AssemblyAI', sorte: 'secret', aide: 'Sur assemblyai.com : 50 $ offerts à l’inscription.' },
+      { cle: 'ruby_modele_parole', libelle: 'Modèle de transcription', sorte: 'choix', choix: [['universal-streaming-multilingual', 'Multilingual · 0,15 $/h'], ['universal-3-6-pro', '3.6 Pro · 0,45 $/h']],
+        aide: 'Multilingual : français, anglais, espagnol, allemand, italien, portugais. 3.6 Pro : plus précis sur un haut-parleur de téléphone. Séparer les voix ajoute 0,12 $/h.' },
+      { cle: 'ruby_modele', libelle: "Modèle de l'analyse", sorte: 'modele', admin: true, vide: 'Aucun : celui des mails' },
+    ] }] },
+  { cle: 'mails', titre: 'Mails',
+    sections: [
+      { titre: 'Réponses', champs: [
+        { cle: 'mail_timeout_secondes', libelle: 'Timeout (s)', sorte: 'nombre', min: 30 },
+        { cle: 'mail_reponses', libelle: 'Rédiger les réponses', sorte: 'inter', aide: "Demandes d'informations et refus d'une adresse qui lit ses réponses : le brouillon attend d'être relu dans le fil, il ne part pas tout seul. Désactivé : étiquetage seul, sans tokens." },
+        { cle: 'mail_modele', libelle: 'Modèle', sorte: 'modele', admin: true, aide: 'Celui qui tranche les mails que les règles laissent et rédige les brouillons.' },
+        { cle: 'mail_signature', libelle: 'Signature', sorte: 'texte', aide: 'Reprise à la fin des brouillons rédigés. Vide : aucune.' },
+        { cle: 'mail_relance_jours', libelle: 'Relancer après (jours)', sorte: 'nombre', min: 0, aide: 'Une candidature restée sans nouvelles N jours reçoit un brouillon de relance, deux au plus, jamais vers un no-reply. 0 : aucune relance.' },
+        { cle: 'mail_preparation', libelle: 'Préparer les entretiens', sorte: 'inter', aide: "Un mail qui propose un rendez-vous fait rédiger la préparation de l'entretien, à lire dans la fiche de l'offre." },
+      ] },
+      { titre: 'Tri par mots-clés', champs: [
+        { cle: 'mail_mots_etiquettes', libelle: 'Tri par mots-clés', sorte: 'mots', aide: "Un mot lu dans l'objet ou le corps d'un mail reçu lui pose ce tag d'office, sans appeler le modèle." },
       ] },
     ] },
 ];
@@ -110,61 +116,28 @@ export default function PageReglages({ compte, recherche }: ProprietesPage) {
 }
 
 function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
-  const { onglet, ouvrir, estOuvert, fermer } = usePanneau();
-  // Réglages, groupe, filtre, tests et pièces gardés d'une visite à l'autre.
+  // Réglages, groupe et pièces gardés d'une visite à l'autre.
   const depart = repris<Parametres | null>('reglages:lus', null);
   const { dire, vue } = useAvis('avis', true);
-  const [lignes, setLignes] = useState<Ligne[]>(() => (depart ? lignesDe(depart.identifiants ?? []) : []));
-  const [selection, setSelection] = useState<Set<number>>(new Set());
   const surErreur = useCallback((e: string) => {
     if (e) dire(e, true);
   }, [dire]);
   const champsVus = GROUPES.flatMap((g) => (g.sections ?? []).filter((s) => admin || !s.admin).flatMap((s) => s.champs.filter((c) => admin || !c.admin)));
-  const { lus, valeurs, poser: poserValeur, changes, corps, secret, reprendre } = useFormParametres({
-    depart, champs: champsVus, surErreur,
-    surLu: (p) => {
-      setLignes(lignesDe(p.identifiants ?? []));
-      setSelection(new Set());
-    },
+  const { lus, valeurs, poser: poserValeur, changes, corps, secret, reprendre } = useFormParametres({ depart, champs: champsVus, surErreur });
+  const groupes = GROUPES.filter((x) => admin || !x.admin);
+  // Le groupe Logiciel n'existe que dans la fenêtre du logiciel Ovrane
+  const logiciel = useModeLogiciel();
+  // Le groupe du lien, sinon celui de la dernière visite ; inconnu, le premier
+  const [groupe, setGroupe] = useState(() => {
+    const c = voulu ?? repris('reglages:groupe', '');
+    return c === 'apparence' || (logiciel && c === 'logiciel') || groupes.some((x) => x.cle === c) ? c : groupes[0].cle;
   });
-  // Un lien vers un groupe l'ouvre, sinon celui de la dernière visite
-  const [groupe, setGroupe] = useState(() => GROUPES.find((x) => x.cle === voulu)?.cle ?? repris('reglages:groupe', 'comptes'));
-  const [filtre, setFiltre] = useState(() => repris('reglages:filtre', 'tous'));
-  const [essais, setEssais] = useState(() => repris<Record<string, Essai>>('reglages:essais', {}));
-  const [testEnCours, setTestEnCours] = useState(() => repris('reglages:testEnCours', ''));
-  const [teste, setTeste] = useState(() => repris('reglages:teste', ''));
   const [pieces, setPieces] = useState(() => repris<Piece[] | null>('reglages:pieces', null));
-  useGarder('reglages', { lus, groupe, filtre, essais, testEnCours, teste, pieces });
+  useGarder('reglages', { lus, groupe, pieces });
   const [renomme, setRenomme] = useState<{ nom: string; nouveau: string } | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation>(null);
   const { occupe, geste } = useGeste((t) => dire(`Enregistrement refusé : ${t}`, true));
   const fichiers = useRef<HTMLInputElement>(null);
-
-  // Verdicts des tests suivis toutes les 2 s tant qu'un test tourne.
-  const lireTests = useCallback(async () => {
-    try {
-      const vu = await appeler<{ essais: Record<string, Essai>; occupe: string }>('/vues/reglages/tests');
-      setEssais(vu.essais);
-      setTestEnCours(vu.occupe);
-    } catch {
-      setTestEnCours('');
-    }
-  }, []);
-  useEffect(() => {
-    void lireTests();
-  }, [lireTests]);
-  useSondage(lireTests, 2000, testEnCours !== '');
-
-  const tester = async (site: string) => {
-    setTeste(site);
-    ouvrir('tester');
-    try {
-      await appeler(`/identifiants/${encodeURIComponent(site)}/tester`, { methode: 'POST' });
-    } catch (e) {
-      dire(message(e), true);
-    }
-    await lireTests();
-  };
 
   const lirePieces = useCallback(() => {
     appeler<Piece[]>('/pieces-lettre').then(setPieces).catch((e) => dire(message(e), true));
@@ -173,23 +146,27 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
     if (groupe === 'documents') lirePieces();
   }, [groupe, lirePieces]);
 
-  // Échap ferme la confirmation, sinon le panneau
+  // Entreprises et Radar : leurs réglages, avec les composants de leur page
+  const entreprises = useReglages('entreprises', REGLAGES, dire);
+  const radar = useReglagesRadar({ actif: groupe === 'radar', fermer: rien, dire, relire: sansSuite, suivre: sansSuite });
+  const [curseur, setCurseur] = useState<Record<string, number> | null>(null);
+  useEffect(() => {
+    if (admin && groupe === 'entreprises') appeler<Record<string, number>>('/pipeline/curseur-collecte').then(setCurseur).catch((e) => dire(message(e), true));
+  }, [admin, groupe, dire]);
+
+  // Échap ferme la confirmation
   useEchap(() => {
     if (confirmation) setConfirmation(null);
-    else if (onglet) fermer();
   });
 
-  const comptesChanges = lus !== null && !egal(versEnvoi(lignes), versEnvoi(lignesDe(lus.identifiants ?? [])));
-  const libelles = [...(comptesChanges ? ['Comptes des plateformes'] : []), ...changes.map((c) => c.libelle)];
+  const libelles = changes.map((c) => c.libelle);
 
-  const enregistrer = (voulues = lignes) => {
+  const enregistrer = () => {
     const envoi = corps();
-    if (lus && !egal(versEnvoi(voulues), versEnvoi(lignesDe(lus.identifiants ?? [])))) envoi.identifiants = versEnvoi(voulues);
     if (!Object.keys(envoi).length) return;
     return geste(async () => {
       const r = await appeler<Parametres & { rejeu_bannis?: { ecartees?: number }; rejeu_mails?: number }>('/parametres', { methode: 'PUT', corps: envoi });
       reprendre(r);
-      setConfirmation(null);
       // Mots bannis rejoués sur le stock : on le dit, sinon des offres disparaissent.
       const bannis = r.rejeu_bannis?.ecartees ? ` — mots bannis rejoués : ${r.rejeu_bannis.ecartees} offre(s) sortie(s) de la file` : '';
       // Mots-clés des tags rejoués sur la boîte : des mails changent de tag.
@@ -319,92 +296,73 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
     </Champ>
   );
 
-  // L'apparence, un groupe de la grande fenêtre hors des paramètres du serveur
-  const g = GROUPES.find((x) => x.cle === groupe) ?? { cle: 'apparence', titre: 'Apparence' };
-  const coches = lignes.filter((l) => selection.has(l.uid));
-  const garde = FILTRES.find((f) => f.cle === filtre)!;
-  const ligneTestee = lignes.find((l) => l.site === teste);
+  // Apparence et Logiciel, des groupes de la grande fenêtre hors du serveur
+  const g = GROUPES.find((x) => x.cle === groupe) ?? (groupe === 'logiciel' ? { cle: 'logiciel', titre: 'Logiciel' } : { cle: 'apparence', titre: 'Apparence' });
   const apparence = useApparenceReglages({ actif: groupe === 'apparence', dire });
-  const ajout = useOngletAjout({ actif: estOuvert('ajout'), lignes, ajouter: (l) => setLignes((ls) => [...ls, l]), fermer, dire });
-  // Seul l'onglet ouvert se montre ; deux ouvreurs ne tiennent pas dans 400 px.
-  const onglets: Onglet[] = [...(teste ? [ongletTester({ site: teste, essai: essais[teste], ligne: ligneTestee, occupe: testEnCours !== '', tester, fermer })] : []), ajout]
-    .filter((o) => estOuvert(o.cle));
 
   return (
-    <>
-      <Fenetre id="reglages" className={`reglages-page${onglet ? ' resserre' : ''}`} titrePrise="Glisser pour détacher les réglages">
-        <div className="outils">
-          <TitreGroupe titre={g.titre} />
-          {groupe === 'comptes' && (
-            <MenuFiltre lib="État" titre="État des comptes" classeMenu="menu-etat" icone={ICONES.chevron_reglages} valeur={`${garde.libelle} · ${lignes.filter((l) => garde.garde(l, essais[l.site])).length}`}
-              choix={FILTRES.map((f) => ({ cle: f.cle, libelle: f.libelle, n: lignes.filter((l) => f.garde(l, essais[l.site])).length }))}
-              courant={filtre} actif={filtre !== 'tous'} choisir={setFiltre} />
-          )}
-          <span className="espace" />
-          {groupe === 'comptes' && (
-            <div className="actions" role="group" aria-label="Actions des comptes">
-              {coches.length > 0 && (
-                <ActionSupprimer n={coches.length} title={`Supprimer ${coches.length} site(s)`} onClick={() => setConfirmation({ sorte: 'sites' })} />
-              )}
-              <ActionOnglet cle="ajout" iconeApres={ICONES.plus} plein>
-                Ajouter un site
-              </ActionOnglet>
+    <Fenetre id="reglages" className="reglages-page" titrePrise="Glisser pour détacher les réglages">
+      <div className="outils">
+        <TitreGroupe titre={g.titre} />
+      </div>
+      {confirmation?.sorte === 'piece' && (
+        <Confirmer question={`Supprimer ${confirmation.nom} ?`} detail="Il ne servira plus, et la suppression ne se défait pas." action="Supprimer"
+          onAnnuler={() => setConfirmation(null)} onConfirmer={() => {
+            const nom = confirmation.nom;
+            setConfirmation(null);
+            void pieceGeste(() => appeler(`/pieces-lettre/${encodeURIComponent(nom)}`, { methode: 'DELETE' }), `${nom} supprimé.`);
+          }} />
+      )}
+      <CorpsGroupes nav={<>
+          <Rubrique actif={groupe === 'apparence'} onClick={() => setGroupe('apparence')}>Apparence</Rubrique>
+          {logiciel && <Rubrique actif={groupe === 'logiciel'} onClick={() => setGroupe('logiciel')}>Logiciel</Rubrique>}
+          {groupes.map((x) => <BoutonGroupe key={x.cle} g={x} courant={groupe} choisir={setGroupe} />)}
+      </>}>
+        <div className="groupe-contenu">
+          {groupe === 'apparence' ? <div className="defile">{apparence.corps}</div> : groupe === 'logiciel' ? (
+            <div className="defile"><ReglagesLogiciel dire={dire} /></div>
+          ) : groupe === 'entreprises' ? (
+            <div className="defile">
+              <div className="form-colonnes">
+                <div className="colonne-f"><SectionFiche titre={<>Collecte Sirene<MarqueAdmin /></>}><CorpsReglages champs={COLLECTE} r={entreprises} aide={prochainePage(curseur)} /></SectionFiche></div>
+                <div className="colonne-f"><SectionFiche titre={<>Parser<MarqueAdmin /></>}><CorpsReglages champs={PARSER} r={entreprises} /></SectionFiche></div>
+                <div className="colonne-f"><SectionFiche titre={<>Audit<MarqueAdmin /></>}><CorpsReglages champs={AUDIT} r={entreprises} /></SectionFiche></div>
+              </div>
+            </div>
+          ) : groupe === 'radar' ? (
+            <div className="defile">
+              <div className="form-colonnes">
+                <div className="colonne-f"><SectionFiche titre="Recherches">{radar.onglet.corps}</SectionFiche></div>
+                {admin && <div className="colonne-f">{radar.admin.corps}</div>}
+              </div>
+            </div>
+          ) : !lus ? <p className="aide-groupe">Lecture des réglages…</p> : (
+            <div className="defile">
+              {g.aide && <p className="aide-groupe">{g.aide}</p>}
+              <div className="form-colonnes">
+                {groupe === 'mails' && !!lus.adresses_facade && <GenererRegles dire={dire} />}
+                {(g.sections ?? []).filter((s) => admin || !s.admin).map((s) => (
+                  <div key={s.titre} className="colonne-f">
+                    <SectionFiche titre={<>{s.titre}{s.admin && <MarqueAdmin />}</>}>
+                      {s.champs.filter((c) => admin || !c.admin).map(controle)}
+                      {s.pieces && piecesLettre}
+                    </SectionFiche>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
+          {groupe === 'apparence' ? (
+            <footer className="f-pied">{apparence.pied}</footer>
+          ) : groupe === 'entreprises' ? (
+            <footer className="f-pied"><PiedReglages r={entreprises} /></footer>
+          ) : groupe !== 'radar' && groupe !== 'logiciel' && (
+            <PiedGroupe libelles={libelles} disabled={!libelles.length || occupe} onClick={() => enregistrer()} />
+          )}
         </div>
-        {confirmation?.sorte === 'sites' && (
-          <Confirmer question={`Supprimer ${coches.length} site(s) ?`} detail="Leurs mots de passe quittent le coffre ; les autres changements partent avec." action="Supprimer"
-            occupe={occupe} onAnnuler={() => setConfirmation(null)} onConfirmer={() => enregistrer(lignes.filter((l) => !coches.includes(l)))} />
-        )}
-        {confirmation?.sorte === 'piece' && (
-          <Confirmer question={`Supprimer ${confirmation.nom} ?`} detail="Il ne servira plus, et la suppression ne se défait pas." action="Supprimer"
-            onAnnuler={() => setConfirmation(null)} onConfirmer={() => {
-              const nom = confirmation.nom;
-              setConfirmation(null);
-              void pieceGeste(() => appeler(`/pieces-lettre/${encodeURIComponent(nom)}`, { methode: 'DELETE' }), `${nom} supprimé.`);
-            }} />
-        )}
-        <CorpsGroupes nav={<>
-            <Rubrique actif={groupe === 'apparence'} onClick={() => setGroupe('apparence')}>Apparence</Rubrique>
-            {GROUPES.map((x) => <BoutonGroupe key={x.cle} g={x} courant={groupe} choisir={setGroupe} />)}
-        </>}>
-          <div className="groupe-contenu">
-            {groupe === 'apparence' ? <div className="defile">{apparence.corps}</div> : !lus ? <p className="aide-groupe">Lecture des réglages…</p> : groupe === 'comptes' ? (
-              <div className="defile">
-                <TableComptes lignes={lignes} setLignes={setLignes} essais={essais} filtre={filtre} selection={selection} setSelection={setSelection}
-                  teste={onglet === 'tester' ? teste : null} tester={tester} />
-                <div className="sous-tab">
-                  <Interrupteur libelle="Créer un compte si l&apos;ATS l&apos;exige" checked={!!valeurs.candidature_inscription} onChange={(e) => poserValeur('candidature_inscription', e.target.checked)} />
-                  <p className="aide-champ">Coupé, la candidature s&apos;arrête devant l&apos;écran d&apos;inscription : le dossier reste à finir à la main. L&apos;ordre des lignes, changé par ⠿, est celui des essais.</p>
-                </div>
-              </div>
-            ) : (
-              <div className="defile">
-                {g.aide && <p className="aide-groupe">{g.aide}</p>}
-                <div className="form-colonnes">
-                  {groupe === 'mails' && !!lus.adresses_facade && <GenererRegles dire={dire} />}
-                  {(g.sections ?? []).filter((s) => admin || !s.admin).map((s) => (
-                    <div key={s.titre} className="colonne-f">
-                      <SectionFiche titre={<>{s.titre}{s.admin && <MarqueAdmin />}</>}>
-                        {s.champs.filter((c) => admin || !c.admin).map(controle)}
-                        {s.pieces && piecesLettre}
-                      </SectionFiche>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            {groupe === 'apparence' ? (
-              <footer className="f-pied">{apparence.pied}</footer>
-            ) : (
-              <PiedGroupe libelles={libelles} disabled={!libelles.length || occupe} onClick={() => enregistrer()} />
-            )}
-          </div>
-        </CorpsGroupes>
-        {vue}
-      </Fenetre>
-      <Panneau onglets={onglets} />
-    </>
+      </CorpsGroupes>
+      {vue}
+    </Fenetre>
   );
 }
 

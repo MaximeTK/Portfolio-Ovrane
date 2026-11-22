@@ -1,13 +1,13 @@
 /* Page Workflows : l'arbre appris d'un site par page, puis le panneau. */
 
 /* Panneau de 480 px pour les tableaux de la Vérification, 540 en grand. */
-.ov:has([data-fen=arbre].workflows){--panneau:480px}
-@media (min-width:1700px){.ov:has([data-fen=arbre].workflows){--panneau:540px}}
+.ov .dock[data-page=workflows]{--panneau:480px}
+@media (min-width:1700px){.ov .dock[data-page=workflows]{--panneau:540px}}
 /* Ses onglets passent à la ligne plutôt que de se couper. */
-.ov:has([data-fen=arbre].workflows) [data-fen^=panneau] .p-tete{height:auto;min-height:44px;align-items:flex-start}
-.ov:has([data-fen=arbre].workflows) [data-fen^=panneau] .p-onglets{flex-wrap:wrap;column-gap:16px;row-gap:0}
-.ov:has([data-fen=arbre].workflows) [data-fen^=panneau] .p-onglet{flex:none;height:42px}
-.ov:has([data-fen=arbre].workflows) [data-fen^=panneau] .p-tete .f-btn{margin-top:7px}
+.ov .dock[data-page=workflows] [data-fen^=panneau] .p-tete{height:auto;min-height:44px;align-items:flex-start}
+.ov .dock[data-page=workflows] [data-fen^=panneau] .p-onglets{flex-wrap:wrap;column-gap:16px;row-gap:0}
+.ov .dock[data-page=workflows] [data-fen^=panneau] .p-onglet{flex:none;height:42px}
+.ov .dock[data-page=workflows] [data-fen^=panneau] .p-tete .f-btn{margin-top:7px}
 
 /* Recherche en texte seul avec loupe ; un trait fin paraît à la saisie. */
 .ov .workflows .outils{position:relative}
@@ -133,10 +133,10 @@
 .ov .wf-p .comparaison dd{display:flex;flex-wrap:wrap;gap:4px 8px}
 
 /* Thèmes plats : le panneau centre sa croix, ses gestes éteints se lisent. */
-.ov.trame:has([data-fen=arbre].workflows) [data-fen^=panneau] .p-tete{align-items:center}
-.ov.trame:has([data-fen=arbre].workflows) [data-fen^=panneau] .p-onglet{height:auto}
-.ov.trame:has([data-fen=arbre].workflows) [data-fen^=panneau] .p-tete .f-btn{margin-top:0}
-.ov.trame:has([data-fen=arbre].workflows) [data-fen^=panneau] .action:disabled{opacity:1;color:rgb(var(--encre) / .62)}
+.ov.trame .dock[data-page=workflows] [data-fen^=panneau] .p-tete{align-items:center}
+.ov.trame .dock[data-page=workflows] [data-fen^=panneau] .p-onglet{height:auto}
+.ov.trame .dock[data-page=workflows] [data-fen^=panneau] .p-tete .f-btn{margin-top:0}
+.ov.trame .dock[data-page=workflows] [data-fen^=panneau] .action:disabled{opacity:1;color:rgb(var(--encre) / .62)}
 /* Recherche et résumé : cibles de 44 px, trait primaire à la saisie. */
 .ov.trame .workflows .cherche{height:44px;gap:4px;color:var(--texte-2)}
 .ov.trame .workflows .cherche .loupe{width:44px;height:44px;border-radius:50%}

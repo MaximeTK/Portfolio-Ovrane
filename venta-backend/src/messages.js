@@ -108,6 +108,7 @@ export const ERROR_MESSAGES = {
   // Le même message que le compte existe ou non
   invalidCredentials: 'Identifiant ou mot de passe incorrect.',
   reinitInvalide: 'Ce lien est invalide, déjà utilisé ou expiré. Demandez-en un nouveau.',
+  passageInvalide: 'Ce passage du logiciel est invalide, déjà utilisé ou expiré.',
   verificationInvalide: 'Ce lien de vérification est invalide, déjà utilisé ou expiré. Demandez-en un nouveau depuis la page de connexion.',
 
   // Chat et TTS

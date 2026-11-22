@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import { useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { avecAbsent, optionsModele } from './format';
 
 // Un champ de formulaire : libellé, saisie, aide ; `groupe` s'il ne vise pas une seule saisie
@@ -27,6 +27,32 @@ export function ChampListe({ id, libelle, titre, aide, classeChamp, ...select }:
 
 export function ChampZone({ id, libelle, titre, aide, classeChamp, ...zone }: ComponentPropsWithoutRef<'textarea'> & EnteteChamp) {
   return <Champ pour={id} libelle={libelle} titre={titre} aide={aide} className={classeChamp}><textarea id={id} className="saisie" {...zone} /></Champ>;
+}
+
+// Une liste en puces : Entrée ou virgule ajoute, × ou Retour arrière retire
+export function Puces({ id, libelle, valeurs, changer, invite, classe, requis }: {
+  id: string; libelle: string; valeurs: string[]; changer: (v: string[]) => void; invite: string; classe?: string; requis?: boolean;
+}) {
+  const [saisie, setSaisie] = useState('');
+  const poser = () => {
+    const neufs = saisie.split(',').map((s) => s.trim()).filter((s) => s && !valeurs.some((v) => v.toLowerCase() === s.toLowerCase()));
+    if (neufs.length) changer([...valeurs, ...neufs]);
+    setSaisie('');
+  };
+  return (
+    <span className="saisie saisie-puces">
+      {valeurs.map((v) => (
+        <span key={v} className={`puce${classe ? ` ${classe}` : ''}`}>{v}<button type="button" aria-label={`Retirer ${v}`} onClick={() => changer(valeurs.filter((x) => x !== v))}>×</button></span>
+      ))}
+      <input id={id} className="ajout-puce" aria-required={requis} value={saisie} placeholder={invite} title={`${libelle} : ${invite.toLowerCase()}`} onChange={(e) => setSaisie(e.target.value)} onBlur={poser}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ',') {
+            e.preventDefault();
+            poser();
+          } else if (e.key === 'Backspace' && !saisie && valeurs.length) changer(valeurs.slice(0, -1));
+        }} />
+    </span>
+  );
 }
 
 // Une section de panneau : son titre, puis son contenu

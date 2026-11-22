@@ -74,9 +74,6 @@
   .ov [data-fen=serveur] .form-colonnes .saisie{height:28px}
 }
 
-/* Fenêtre étroite : la confirmation passe sur deux lignes. */
-.ov [data-fen=serveur]:not([data-l=l]) .confirmer{flex-wrap:wrap;height:auto;min-height:36px;row-gap:4px;padding:6px 12px}
-.ov [data-fen=serveur]:not([data-l=l]) .confirmer p{flex:1 1 100%;white-space:normal}
 
 /* L'avis du dernier geste, posé au-dessus du pied ; un clic le ferme. */
 

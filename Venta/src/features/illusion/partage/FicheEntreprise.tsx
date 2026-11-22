@@ -223,7 +223,7 @@ function QuestionEnTete({ siren }: { siren: string }) {
   const hotes = useFicheEntreprise((s) => s.hotes);
   const { fermer } = usePanneau();
   if (!question || hotes > 0 || (question.siren && question.siren !== siren)) return null;
-  return <div className="question-f"><ConfirmerQuestion question={question} fermer={fermer} /></div>;
+  return <ConfirmerQuestion question={question} fermer={fermer} />;
 }
 
 function Lien({ url }: { url: string | null }) {

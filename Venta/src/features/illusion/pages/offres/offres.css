@@ -152,9 +152,6 @@
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .puce-p:has(:focus-visible){outline:1px solid rgb(var(--encre));outline-offset:1px}
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .puce-lien{color:inherit}
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .puce-lien:hover{text-decoration:underline;text-underline-offset:2px}
-/* Barre de retrait d'une carte : prend la place du pied, passe à la ligne. */
-.ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .carte-f .confirmer{height:auto;min-height:36px;margin:8px 0 0;padding:6px 12px;white-space:normal;flex-wrap:wrap;gap:6px 18px}
-.ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .carte-f .confirmer p{flex:1 1 100%;overflow:visible}
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .saisie.fichier{height:auto;padding:5px 10px}
 
 /* Thèmes plats : file de la planche, deux étages sur 52 px, 14 px de texte. */

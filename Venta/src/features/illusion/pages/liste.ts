@@ -12,8 +12,10 @@ export const SLUG_LAPIS = NOM_LAPIS.toLowerCase();
 // Pages des canaux sans composants : l'en-tête les liste sans les charger
 export const MON_ESPACE: InfoPage[] = [
   { slug: 'offres', titre: 'Offres' },
-  { slug: 'recherche', titre: 'Recherche' },
+  { slug: 'recherche', titre: 'Recherches' },
+  { slug: 'jobboards', titre: 'Jobboards' },
   { slug: 'documents', titre: 'Documents' },
+  { slug: 'entreprises', titre: 'Entreprises' },
   { slug: 'mails', titre: 'Mails' },
   { slug: 'adresses', titre: 'Adresses' },
   { slug: 'appels', titre: 'Appels' },
@@ -24,7 +26,6 @@ export const MON_ESPACE: InfoPage[] = [
 ];
 
 export const ADMINISTRATION: InfoPage[] = [
-  { slug: 'entreprises', titre: 'Entreprises' },
   { slug: 'veille', titre: 'Veille' },
   { slug: 'workflows', titre: 'Workflows' },
   { slug: 'constructeur', titre: 'Constructeur' },
