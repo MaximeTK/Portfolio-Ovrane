@@ -13,21 +13,80 @@
 .ov .eo.f-par{color:rgb(var(--violet))}.ov .eo.f-aud{color:rgb(var(--orange))}.ov .eo.f-comp{color:rgb(var(--vert))}
 .ov .eo:is(.f-par,.f-aud,.f-comp)::before{opacity:1;box-shadow:0 0 6px currentColor}
 
-/* Fiche : en-tête, champs, audit à côté dès que la place le permet */
-.ov .fiche-ent{container-type:inline-size}
-.ov .fiche-ent .f-meta{margin:0 0 12px !important;gap:6px 14px}
-.ov .fiche-ent .f-meta .siren{display:inline;font-size:var(--t-petit,11px)}
-.ov .fiche-ent .f-meta .d{margin-left:auto;font-size:var(--t-petit,11.5px)}
-.ov .fiche-ent .fiche-2{display:grid;grid-template-columns:minmax(0,1fr);row-gap:14px;align-items:start}
-@container (min-width:500px){.ov .fiche-ent .fiche-2:has(>.audit-f){grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}}
-.ov .fiche-ent .fiche-2 .liste-f>li{min-height:32px}
-.ov .fiche-ent .fiche-2+:is(.section-f,details){margin-top:14px;padding-top:14px;border-top:1px solid rgb(var(--encre) / .08)}
+/* Fiche : tête, gestes et onglets fixes ; seule la vue choisie défile */
+.ov .p-vue>.f-corps:has(>.fiche-ent){display:flex;flex-direction:column;padding:0}
+.ov .fiche-ent{flex:1;min-height:0;display:flex;flex-direction:column;container-type:inline-size}
+/* Teinte d'une étape, reprise par l'hexagone et les traits de l'historique */
+.ov .fiche-ent .f-col{--t:var(--info)}.ov .fiche-ent .f-par{--t:rgb(var(--violet))}.ov .fiche-ent .f-aud{--t:var(--attente)}
+.ov .fiche-ent .f-comp{--t:var(--ok)}.ov .fiche-ent .eca{--t:var(--neutre)}.ov .fiche-ent .evt{--t:var(--contour)}
+/* Tête : initiales teintées, nom, SIREN et étape, puis la navigation */
+.ov .fe-tete{flex:none;display:flex;align-items:center;gap:12px;padding:12px 6px 8px 16px}
+.ov .fiche-ent .hexa-fe{flex:none;display:grid;place-items:center;width:48px;height:42px;border-radius:12px;background:color-mix(in srgb,var(--t) 18%,transparent);font-size:15px;font-weight:600;line-height:1;color:var(--t)}
+.ov.th-verre .fiche-ent .hexa-fe{clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);text-shadow:0 0 8px var(--t)}
+.ov .fe-titre{flex:1;min-width:0}
+.ov .fe-titre h3{margin:0;font-size:1.125rem;line-height:1.5rem;font-weight:500;color:var(--texte);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov .fe-meta{display:flex;align-items:center;gap:12px;min-width:0;margin-top:2px;white-space:nowrap}
+.ov .fe-meta .siren{display:inline;font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov .fe-nav{flex:none;display:flex;align-items:center}
+.ov .fe-nav .fe-haut svg{transform:rotate(180deg)}
+/* Gestes : boutons sombres égaux ; étroite, la fiche n'en garde que l'icône */
+.ov .fe-actions{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;padding:0 16px 12px}
+.ov.trame .fe-actions .action{min-width:0;min-height:44px;padding:0 8px;border:1px solid var(--filet);color:var(--texte)}
+.ov .fe-actions .action .txt{min-width:0;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:360px){.ov .fe-actions .action .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+.ov.th-verre .fe-actions .action{background:rgb(var(--noir) / .25)}
+.ov.th-verre .fe-actions .action:hover{border-color:var(--contour);background:rgb(var(--noir) / .35)}
+.ov.th-plein .fe-actions .action:hover{background:var(--surface-moyenne)}
+/* Avis et question posés sous les gestes, faute de rangée d'outils */
+.ov .fiche-ent .avis-f{margin:0 16px 12px !important;padding-left:10px;border-left:2px solid rgb(var(--encre) / .5);font-size:var(--t-corps,12px);line-height:1.45;color:rgb(var(--encre) / .85)}
+.ov .fiche-ent .vue-fe>.avis-f{margin:0 !important}
+.ov .fiche-ent .question-f{flex:none;margin:0 16px 12px;padding:10px 12px;border-left:2px solid rgb(var(--rouge-3));background:rgb(var(--rouge-3) / .08)}
+.ov .fiche-ent .note-f{margin-bottom:12px !important;padding-left:10px;border-left:2px solid rgb(var(--encre) / .25);font-size:var(--t-corps,12px);line-height:1.45;color:rgb(var(--encre) / .65)}
+.ov .fiche-ent .texte-f:last-child{margin-bottom:0 !important}
+/* Onglets soulignés, posés sur un filet ; le choisi s'allume */
+.ov .onglets-fe{flex:none;display:flex;flex-wrap:wrap;padding:0 4px;border-bottom:1px solid var(--filet)}
+.ov .onglet-fe{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border-radius:24px;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte-2);white-space:nowrap;transition:background-color .15s var(--courbe)}
+.ov .onglet-fe:hover{background:var(--surface-moyenne)}
+.ov .onglet-fe[aria-selected=true]{color:var(--primaire)}
+.ov .onglet-fe[aria-selected=true]::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--primaire)}
+.ov.th-verre .onglet-fe[aria-selected=true]{text-shadow:0 0 8px rgb(var(--encre) / .55)}
+.ov.th-verre .onglet-fe[aria-selected=true]::after{box-shadow:0 0 8px rgb(var(--encre) / .7)}
+/* Vue d'un onglet : sections empilées à 20 px, sans marge propre */
+.ov .vue-fe{flex:1;min-height:0;display:flex;flex-direction:column;gap:20px;overflow-x:hidden;overflow-y:auto;padding:16px}
+.ov .vue-fe[hidden]{display:none}
+@supports not selector(::-webkit-scrollbar){.ov.trame .vue-fe{scrollbar-width:thin;scrollbar-color:rgb(var(--encre) / .28) transparent}}
+.ov.trame .fiche-ent .vue-fe>:is(.section-f,details)+:is(.section-f,details){margin-top:0}
+.ov .fiche-ent .vue-fe>.texte-f{margin-bottom:0 !important}
+/* Infos : rangées à gauche, canaux et résumé à côté si la place le permet */
+.ov .grille-fe{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+@container (min-width:620px){.ov .grille-fe{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}}
 .ov .fiche-ent .liste-f .lib-champ{flex:none}
 .ov .fiche-ent .liste-f .d{min-width:0;text-align:right;overflow-wrap:anywhere}
+.ov .fiche-ent .rangs-fe .d{color:var(--texte)}
 .ov .fiche-ent .liste-f .d.pile{display:flex;flex-direction:column;align-items:flex-end}
 .ov .fiche-ent .inter.large{flex:1}
 .ov .fiche-ent .couleurs{display:inline-flex;gap:4px;vertical-align:middle}
 .ov .fiche-ent .couleurs i{width:14px;height:14px;border:1px solid rgb(var(--encre) / .3)}
+.ov .cote-fe{display:flex;flex-direction:column;gap:12px}
+.ov .canaux-fe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ov .canal-fe{display:flex;align-items:center;gap:10px;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--filet);border-radius:8px;font-size:.875rem;color:var(--contour)}
+.ov .canal-fe svg{flex:none;width:16px;height:16px}
+.ov .canal-fe>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov .canal-fe.on{border-color:var(--contour);color:var(--texte)}
+.ov.th-verre .canal-fe{background:rgb(var(--noir) / .25)}
+.ov.th-verre .canal-fe.on svg{filter:drop-shadow(0 0 3px rgb(var(--encre) / .6))}
+.ov.th-plein .canal-fe.on{background:var(--selection)}
+.ov.th-plein .canal-fe.on svg{color:var(--primaire)}
+.ov .fiche-ent .resume-fe{margin:0 !important;font-size:.875rem;line-height:1.25rem;color:var(--texte-2)}
+/* Historique : un trait à la couleur de l'étape, la date au-dessus */
+.ov .histo-fe{display:flex;flex-direction:column}
+.ov .histo-fe>li{position:relative;display:flex;flex-direction:column;gap:2px;padding:10px 0 10px 14px;border-top:1px solid var(--filet);font-size:.875rem;line-height:1.25rem;color:var(--texte)}
+.ov .histo-fe>li:first-child{border-top:0}
+.ov .histo-fe>li::before{content:"";position:absolute;left:0;top:12px;width:3px;height:13px;background:var(--t)}
+.ov .histo-fe>li.eca::before{background:repeating-linear-gradient(var(--t) 0 2px,transparent 2px 4px)}
+.ov.th-verre .histo-fe>li:not(.eca)::before{box-shadow:0 0 6px var(--t)}
+.ov.th-plein .histo-fe>li::before{border-radius:2px}
+.ov .histo-fe time{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
 .ov .fiche-ent .audit-f section+section{margin-top:10px}
 .ov .fiche-ent .audit-f h4{margin:0 0 3px;font-size:var(--t-petit,9.5px);font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgb(var(--encre) / .62)}
 .ov .fiche-ent .audit-f p{font-size:var(--t-corps,12px);line-height:1.42;color:rgb(var(--encre) / .88);overflow-wrap:anywhere}
@@ -41,7 +100,6 @@
 .ov .fiche-ent .cmd[open]>summary::after{content:" −"}
 .ov .fiche-ent .cmd code{display:block;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);color:rgb(var(--encre) / .7);white-space:pre-wrap;overflow-wrap:anywhere}
 .ov .fiche-ent .geste-f{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px 22px;margin-top:8px}
-.ov .fiche-ent .section-f h3 .compteur{margin-left:8px;letter-spacing:0}
 .ov .fiche-ent .section-f h3 .marque-admin{letter-spacing:.16em}
 /* Offres : sur deux étages quand la fiche est étroite */
 .ov .fiche-ent .offres-f>li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"titre titre lien" "date lieu lien";gap:0 10px;align-items:center;padding:6px 0;cursor:pointer}
@@ -56,14 +114,6 @@
 }
 .ov .fiche-ent .offres-f>li:hover .o-titre{text-decoration:underline;text-decoration-color:rgb(var(--encre) / .35);text-underline-offset:3px}
 .ov .fiche-ent .lien-f{font-size:var(--t-corps,12px);text-decoration:underline;text-decoration-color:rgb(var(--encre) / .3);text-underline-offset:3px}
-/* Avis et question posés dans la fiche faute de rangée d'outils */
-.ov .fiche-ent .avis-f{margin:0 0 12px !important;padding-left:10px;border-left:2px solid rgb(var(--encre) / .5);font-size:var(--t-corps,12px);line-height:1.45;color:rgb(var(--encre) / .85)}
-.ov .fiche-ent .question-f{margin-bottom:14px;padding:10px 12px;border-left:2px solid rgb(var(--rouge-3));background:rgb(var(--rouge-3) / .08)}
-.ov .fiche-ent .note-f{margin-bottom:12px !important;padding-left:10px;border-left:2px solid rgb(var(--encre) / .25);font-size:var(--t-corps,12px);line-height:1.45;color:rgb(var(--encre) / .65)}
-.ov .fiche-ent .texte-f:last-child{margin-bottom:0 !important}
-/* Pied de la fiche : ses gestes passent à la ligne plutôt que d'être coupés. */
-.ov .pied-fiche{flex:1;min-width:0;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px 20px}
-.ov .pied-fiche .gauche{margin-right:auto}
 
 /* Thèmes plats : canaux, compte et états sans lueur, en jetons lisibles. */
 .ov.trame .marques svg{opacity:.38}
@@ -73,11 +123,7 @@
 .ov.trame .eo.f-par{background:color-mix(in srgb,rgb(var(--violet)) 14%,var(--surface));color:rgb(var(--violet))}
 .ov.trame .eo.f-aud{background:var(--attente-doux);color:var(--attente)}
 .ov.trame .eo.f-comp{background:var(--ok-doux);color:var(--ok)}
-/* La fiche : filets, audit et dépliants dans le langage des autres blocs. */
-.ov.trame .fiche-ent .f-meta .siren{font-size:.75rem}
-.ov.trame .fiche-ent .f-meta .d{font-size:.875rem}
-.ov.trame .fiche-ent .fiche-2 .liste-f>li{min-height:44px}
-.ov.trame .fiche-ent .fiche-2+:is(.section-f,details){border-top-color:var(--filet)}
+/* La fiche : audit et dépliants dans le langage des autres blocs. */
 .ov.trame .fiche-ent .couleurs{gap:6px}
 .ov.trame .fiche-ent .couleurs i{width:20px;height:20px;border-color:var(--contour);border-radius:50%}
 .ov.trame .fiche-ent .audit-f h4{margin-bottom:4px;font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
@@ -86,7 +132,6 @@
 .ov.trame .fiche-ent .cmd>summary::after{color:var(--texte-2)}
 .ov.trame .fiche-ent .cmd code{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
 .ov.trame .fiche-ent .geste-f{gap:4px}
-.ov.trame .fiche-ent .section-f h3 .compteur{margin-left:8px}
 /* Offres de la fiche : titre souligné au survol, date et lieu en second. */
 .ov.trame .fiche-ent .offres-f>li{min-height:44px;padding:4px 0}
 .ov.trame .fiche-ent .offres-f .o-titre{font-weight:500}
@@ -100,5 +145,3 @@
 /* Avis, question et note : surfaces teintées à la place du trait à gauche. */
 .ov.trame .fiche-ent .question-f{padding:12px 16px;border-left:0;border-radius:12px;background:var(--erreur-douce);color:var(--sur-erreur-douce)}
 .ov.trame .fiche-ent .note-f{padding:8px 12px;border-left:0;border-radius:8px;background:var(--surface-basse);font-size:.875rem;line-height:1.25rem;color:var(--texte-2)}
-.ov.trame .pied-fiche{gap:4px}
-.ov.trame .fiche-ent .f-meta{margin:0 0 12px !important;gap:6px 10px}

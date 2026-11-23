@@ -24,8 +24,8 @@
 .ov [data-fen=appels] tr:focus-visible{outline:1px solid rgb(var(--encre));outline-offset:-1px}
 .ov [data-fen=appels] .analyse-faite{font-size:var(--t-petit,11.5px);color:var(--accent)}
 /* L'appel qui tourne : cyan, un voyant qui bat devant. */
-.ov [data-fen=appels] .direct-c{display:inline-flex;align-items:center;gap:7px;color:var(--accent)}
-.ov [data-fen=appels] .direct-c::before,.ov .ruby-f .voyant-live{content:"";flex:none;width:6px;height:6px;background:var(--accent);box-shadow:0 0 6px var(--accent);animation:ov-pouls 1.4s infinite}
+.ov :is([data-fen=appels],.ruby-f) .direct-c{display:inline-flex;align-items:center;gap:7px;color:var(--accent)}
+.ov :is([data-fen=appels],.ruby-f) .direct-c::before,.ov .ruby-f .voyant-live{content:"";flex:none;width:6px;height:6px;background:var(--accent);box-shadow:0 0 6px var(--accent);animation:ov-pouls 1.4s infinite}
 .ov [data-fen=appels] tr.vide-f td{height:auto;padding:16px 20px;white-space:normal;color:rgb(var(--encre) / .6);cursor:default}
 .ov [data-fen=appels] tr.vide-f:hover td{background:none}
 /* Défilement : espaceurs nus, lignes d'une tranche attendue sans survol. */
@@ -81,21 +81,11 @@
 .ov .ruby-f .lieu-f:has(:focus-visible){outline:1px solid rgb(var(--encre));outline-offset:2px}
 .ov .ruby-f .champ>label .marque-admin{vertical-align:1px}
 .ov .ruby-f .avis-f{margin:0 0 12px !important;padding-left:10px;border-left:2px solid rgb(var(--encre) / .5);font-size:var(--t-corps,12px);line-height:1.4;color:rgb(var(--encre) / .88)}
-/* Nouvel appel : le rappel de la transcription, puis l'aide du partage. */
-.ov .ruby-f .aide-champ+.aide-champ{margin-top:8px}
-/* Appel en cours : voyant et durée, puis la transcription qui arrive. */
+/* Appel en cours : voyant et durée, puis l'étape du logiciel. */
 .ov .ruby-f .live-tete{display:flex;align-items:center;gap:9px;font-size:var(--t-corps,13px);font-weight:600}
 .ov .ruby-f .live-titre{flex:1;min-width:0}
 .ov .ruby-f .live-tete time{flex:none;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-corps,12px);font-weight:500;color:var(--accent)}
 .ov .ruby-f .meta-f{margin-top:4px !important;font-size:var(--t-corps,12px);color:rgb(var(--encre) / .7)}
-.ov .ruby-f .tours-direct{display:flex;flex-direction:column;gap:8px;margin:12px 0 4px !important}
-.ov .ruby-f .tours-direct li{font-size:var(--t-corps,12.5px);line-height:1.45;color:rgb(var(--encre) / .9);overflow-wrap:anywhere}
-.ov .ruby-f .tours-direct b{margin-right:6px;font-weight:600}
-.ov .ruby-f .tours-direct .partiel{color:rgb(var(--encre) / .55)}
-.ov .ruby-f .points{display:inline-flex;gap:3px;margin-left:5px;vertical-align:middle}
-.ov .ruby-f .points i{width:4px;height:4px;background:var(--accent);animation:ov-pouls 1.2s infinite}
-.ov .ruby-f .points i:nth-child(2){animation-delay:.15s}
-.ov .ruby-f .points i:nth-child(3){animation-delay:.3s}
 
 /* Thèmes plats : liste et détail aux valeurs de la planche, verre intact. */
 .ov.trame [data-fen=appels]{--ligne:56px}
@@ -122,9 +112,9 @@
 .ov.trame [data-fen=appels] tr.choisi td:first-child{box-shadow:inset 3px 0 0 var(--primaire)}
 .ov.trame [data-fen=appels] tr:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
 .ov.trame [data-fen=appels] .analyse-faite{font-size:.75rem;color:var(--info)}
-.ov.trame [data-fen=appels] .direct-c{gap:6px;font-weight:500;color:var(--ok)}
-.ov.trame [data-fen=appels] .direct-c::before,.ov.trame .ruby-f .voyant-live{width:8px;height:8px;border-radius:50%;background:var(--ok)}
-.ov.th-plein [data-fen=appels] .direct-c::before,.ov.th-plein .ruby-f .voyant-live{box-shadow:none}
+.ov.trame :is([data-fen=appels],.ruby-f) .direct-c{gap:6px;font-weight:500;color:var(--ok)}
+.ov.trame :is([data-fen=appels],.ruby-f) .direct-c::before,.ov.trame .ruby-f .voyant-live{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.ov.th-plein :is([data-fen=appels],.ruby-f) .direct-c::before,.ov.th-plein .ruby-f .voyant-live{box-shadow:none}
 .ov.trame [data-fen=appels] tr.vide-f td{color:var(--texte-2)}
 /* Détail : le titre entre la prise et la croix, à 52 px de chaque bord. */
 .ov.trame [data-fen=appel]{padding:8px 16px 12px}
@@ -164,7 +154,3 @@
 .ov.trame .ruby-f .live-tete{gap:8px;font-size:.875rem;font-weight:500}
 .ov.trame .ruby-f .live-tete time{font-size:.875rem;font-weight:400;color:var(--texte-2)}
 .ov.trame .ruby-f .meta-f{font-size:.875rem;color:var(--texte-2)}
-.ov.trame .ruby-f .tours-direct li{font-size:.875rem;line-height:1.25rem;color:var(--texte)}
-.ov.trame .ruby-f .tours-direct b{font-weight:500}
-.ov.trame .ruby-f .tours-direct .partiel{color:var(--texte-2)}
-.ov.trame .ruby-f .points i{border-radius:50%;background:var(--primaire)}

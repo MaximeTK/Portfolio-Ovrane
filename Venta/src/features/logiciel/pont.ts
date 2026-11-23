@@ -20,6 +20,11 @@ export type EtatLogiciel = {
   erreur?: string;
   reglages: { navigateur: string; navigateurs: [string, string][]; lancement: boolean; alertes: boolean };
   profil: { repris: string; proposer: boolean; navigateur: string; mode: string };
+  // L'appel enregistré puis transcrit sur ce PC ; `debut` en secondes epoch
+  appel?: {
+    numero: number; mode: 'pc' | 'telephone'; etape: 'enregistre' | 'modele' | 'transcrit' | 'range' | 'analyse' | 'fini' | 'erreur';
+    debut: number; duree: number; progression: number; analyse: boolean; erreur: string;
+  } | null;
 };
 export type Refus = { ok?: boolean; erreur?: string };
 
@@ -35,6 +40,11 @@ export type Pont = {
   ouvrir_coffre(): Promise<void>;
   deconnecter(): Promise<void>;
   passage(): Promise<{ passage?: string; erreur?: string }>;
+  // Un appel à la fois : refusé si un autre tourne déjà
+  demarrer_appel(numero: number, mode: string): Promise<{ ok: boolean; erreur?: string }>;
+  terminer_appel(): Promise<{ ok: boolean; erreur?: string }>;
+  // Relance un appel en erreur
+  reprendre_appel(): Promise<{ ok: boolean; erreur?: string }>;
 };
 
 declare global {

@@ -83,7 +83,7 @@ export function CorpsCouts({ page }: { page: PageMetriques }) {
   const somme = (c: keyof Jetons | 'appels') => postes.reduce((n, p) => n + p[c], 0);
   const jeton = (p: Poste, c: keyof Jetons) => (p.entree || p.sortie ? nombre(p[c]) : '—');
   return (
-    <CorpsMetrique intro={<>{periodeTexte(page.periode)} : jetons écrits et reçus par poste, au prix de chaque modèle. La transcription se paie à la minute.</>}>
+    <CorpsMetrique intro={<>{periodeTexte(page.periode)} : jetons écrits et reçus par poste, au prix de chaque modèle. La transcription des anciens appels se payait à la minute.</>}>
       {page.resume.sans_prix.length > 0 && <p className="alerte-f">Sans prix, donc comptés zéro : {page.resume.sans_prix.join(', ')}.</p>}
       {postes.length ? (
         <table className="compact tab-couts">

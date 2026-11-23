@@ -11,7 +11,8 @@ import { ECART } from '../../dock/moteur';
 import { BoutonFermer, Confirmer, Panneau, type Elements, type Onglet } from '../../dock/Panneau';
 import { ongletFicheOffre } from '../../partage/FicheOffre';
 import type { ProprietesPage } from '../liste';
-import { demarrer, nomEnDirect, oublierAvis, terminer, useDirect, type Mode, type Tour } from './direct';
+import { demarrer, oublierAvis, reprendre, terminer, useDirect, type AppelEnCours, type Mode, type Tour } from './direct';
+import { useModeLogiciel } from '@/features/logiciel/contexte';
 import { useParametresOuverts, duree, useEchap, useGeste } from '../commun';
 import { Action } from '../../elements/Action';
 import { ChampSaisie, ChampListe, OptionsModele, SectionFiche } from '../../elements/Champ';
@@ -43,14 +44,17 @@ type DetailAppel = {
   id: number; titre: string; mode: Mode; debut: string; fin: string | null; offre_cle: string; offre: string; cout: number;
   analyse: string; segments: (Tour & { nom: string })[];
 };
-type Parametres = { ruby_cle: boolean; ruby_modele_parole: string; ruby_modele: string; modeles: { nom: string; modele?: string }[] };
+type Parametres = { ruby_modele: string; modeles: { nom: string; modele?: string }[] };
 
 // Lignes lues par demande au défilement ; lignes rendues au-delà de l'écran
 const TRANCHE = 50;
 const MARGE = 8;
 const SANS_FILTRE: Filtres = { du: '', au: '', offre: '', mode: '', analyse: '' };
 const MODES: Record<string, string> = { pc: 'sur PC', telephone: 'au téléphone' };
-const MODELES_PAROLE = ['universal-streaming-multilingual', 'universal-3-6-pro'];
+// Les étapes de l'appel dans le logiciel, erreur à part
+const ETAPES: Record<string, string> = {
+  enregistre: 'Enregistrement', modele: 'Téléchargement du modèle', transcrit: 'Transcription', range: 'Rangement', analyse: 'Analyse',
+};
 
 const minutes = (ms: number) => `${String(Math.floor(ms / 60000)).padStart(2, '0')}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const libelleOffre = (o: OffreEnvoyee) => `${o.entreprise} — ${o.titre} · ${jourMois(o.envoyee_le)}`;
@@ -83,9 +87,9 @@ function Cases({ n }: { n: number }) {
 }
 
 export default function PageAppels({ compte }: ProprietesPage) {
-  const direct = useDirect();
+  const { appel } = useDirect();
   return (
-    <PageDock id="appels" principal="appels" arbre={ARBRE} panneau={direct.appel ? 'direct' : compte.admin ? 'reglages' : null}
+    <PageDock id="appels" principal="appels" arbre={ARBRE} panneau={appel ? 'direct' : compte.admin ? 'admin' : null}
       fenetres={{ appels: { mini: [420, 220], pref: [560, 360], flot: [640, 480] }, appel: { mini: [400, 260], pref: [520, 400], flot: [560, 620] } }}>
       <Appels admin={compte.admin} />
     </PageDock>
@@ -97,6 +101,9 @@ function Appels({ admin }: { admin: boolean }) {
   const { vues, focus, fermerVue } = useVues();
   const ouvreur = useOuvreur();
   const direct = useDirect();
+  const logiciel = useModeLogiciel();
+  // L'appel que le logiciel tient encore ; en erreur, un autre peut partir
+  const tenu = direct.appel;
   const { dire, vue: avis } = useAvis('avis-appels', true);
   // Ce qui a été lu et choisi reste d'une visite à l'autre, relu en arrière-plan
   const [choisi, setChoisi] = useState(() => repris<number | null>('appels:choisi', null));
@@ -123,16 +130,18 @@ function Appels({ admin }: { admin: boolean }) {
     setVersion((v) => v + 1);
     return lireOffres();
   }, [lireOffres]);
-  // Lus à l'arrivée et après chaque geste ; l'appel terminé s'affiche vite.
+  // Lus à l'arrivée et après chaque geste
   useEffect(() => {
-    if (direct.analyse !== null) setChoisi(direct.analyse);
-    else void relire();
-  }, [direct.analyse, relire]);
+    void relire();
+  }, [relire]);
+  // L'appel fini se dit, se montre et se relit au serveur.
   useEffect(() => {
     if (!direct.avis) return;
     dire(direct.avis.texte, direct.avis.erreur);
+    setChoisi(direct.avis.appel);
+    void relire();
     oublierAvis();
-  }, [direct.avis, dire]);
+  }, [direct.avis, dire, relire]);
 
   // La première tranche lit les décomptes avec elle ; les suivantes, sans
   const critere = new URLSearchParams({ ...filtres, q }).toString();
@@ -220,7 +229,7 @@ function Appels({ admin }: { admin: boolean }) {
 
   // L'appel en cours rouvre son direct ; un autre va dans la fenêtre active.
   const ouvrirLigne = (a: LigneAppel) => {
-    if (direct.appel?.id === a.id) {
+    if (tenu?.numero === a.id) {
       ouvrir('direct');
       return;
     }
@@ -282,10 +291,13 @@ function Appels({ admin }: { admin: boolean }) {
             <ActionOnglet cle="filtres" icone={ICONES.filtres} title="Filtrer les appels : date, offre, mode, analyse">
               {nFiltres ? `Filtres · ${nFiltres}` : 'Filtres'}
             </ActionOnglet>
-            <Action plein iconeApres={ICONES.plus_pages} aria-haspopup="dialog" aria-expanded={estOuvert('nouvel') || estOuvert('direct')} {...ouvreur(direct.appel ? 'direct' : 'nouvel')}>
-              Nouvel appel
-            </Action>
-            <ActionOnglet cle="reglages" txt={false} icone={ICONES.reglages} title="Réglages" aria-label="Réglages" />
+            {logiciel && (
+              <Action plein iconeApres={ICONES.plus_pages} aria-haspopup="dialog" aria-expanded={estOuvert('nouvel') || estOuvert('direct')}
+                {...ouvreur(!tenu || tenu.etape === 'erreur' ? 'nouvel' : 'direct')}>
+                Nouvel appel
+              </Action>
+            )}
+            {admin && <ActionOnglet cle="admin" txt={false} icone={ICONES.reglages} title="Réglages" aria-label="Réglages" />}
           </div>
         </div>
         <div className="defile" ref={defile} onScroll={mesurer}>
@@ -297,11 +309,11 @@ function Appels({ admin }: { admin: boolean }) {
                 const a = ligneDe(i);
                 // Une tranche pas encore arrivée : des lignes vides de même hauteur
                 if (!a) return <tr key={`attente-${i}`} className="attente" aria-hidden="true" style={{ height: hauteur }}><Cases n={5} /></tr>;
-                const enDirect = direct.appel?.id === a.id;
+                const enDirect = tenu?.numero === a.id;
                 const classe = (enDirect && onglet === 'direct') || (onglet === 'appel' && objet === String(a.id)) ? 'ouverte' : onglet === null && a.id === choisi ? 'choisi' : '';
                 const offre = [a.entreprise, a.intitule].filter(Boolean).join(' · ');
                 return (
-                  <tr key={`${i}|${a.id}`} data-rang={i} className={classe} {...ouvrable('appel', a.id, () => ouvrirLigne(a))} aria-selected={classe !== ''} title={enDirect ? 'Voir la transcription en direct' : undefined}>
+                  <tr key={`${i}|${a.id}`} data-rang={i} className={classe} {...ouvrable('appel', a.id, () => ouvrirLigne(a))} aria-selected={classe !== ''} title={enDirect ? "Voir l'appel en cours" : undefined}>
                     <td className="mono d">{quand(a.debut)}</td>
                     <td><span className="t-appel" title={a.titre || 'Appel'}>{a.titre || 'Appel'}</span><span className={`offre-appel${offre ? '' : ' sans'}`} title={offre || undefined}>{offre || 'aucune offre'}</span></td>
                     <td className="d">{a.fin ? duree(a.duree_s) : <span className="direct-c">en cours</span>}</td>
@@ -312,7 +324,7 @@ function Appels({ admin }: { admin: boolean }) {
               })}
               {derniere < total && <tr className="espaceur" aria-hidden="true" style={{ height: (total - derniere) * hauteur }}><Cases n={5} /></tr>}
               {lue && !total && (
-                <tr className="vide-f"><td colSpan={5}>{q || nFiltres ? 'Aucun appel ne répond à la recherche ou aux filtres.' : 'Aucun appel enregistré : démarrez le premier par « Nouvel appel ».'}</td></tr>
+                <tr className="vide-f"><td colSpan={5}>{q || nFiltres ? 'Aucun appel ne répond à la recherche ou aux filtres.' : 'Aucun appel enregistré.'}</td></tr>
               )}
             </tbody>
           </table>
@@ -368,7 +380,9 @@ function ContenuAppel({ id, offres, version, dire, relire, supprime }: Propriete
   const [confirmer, setConfirmer] = useState(false);
   const { geste: effacer } = useGeste((t) => dire(t, true));
   const base = useId();
-  const analyseEnCours = direct.analyse === id;
+  // Tenu par le logiciel ; tant qu'il le traite, le détail attend sa fin
+  const tenu = direct.appel?.numero === id ? direct.appel : null;
+  const traite = tenu && tenu.etape !== 'erreur' ? tenu.etape : null;
 
   const montrer = useCallback((d: DetailAppel) => {
     detailVu.current = d;
@@ -377,7 +391,7 @@ function ContenuAppel({ id, offres, version, dire, relire, supprime }: Propriete
     setNoms(nomsDe(d));
   }, []);
   useEffect(() => {
-    if (analyseEnCours) return;
+    if (traite) return;
     let vivant = true;
     appeler<DetailAppel>(`/appels/${id}`).then((d) => {
       if (!vivant) return;
@@ -392,7 +406,7 @@ function ContenuAppel({ id, offres, version, dire, relire, supprime }: Propriete
     return () => {
       vivant = false;
     };
-  }, [id, version, analyseEnCours, montrer]);
+  }, [id, version, traite, montrer]);
 
   const lu = detail && detail.id === id ? detail : null;
   const modifier = async (corps: Record<string, unknown>, texte: string) => {
@@ -418,9 +432,9 @@ function ContenuAppel({ id, offres, version, dire, relire, supprime }: Propriete
     }
   };
   const clore = () => faire('clore', async (a) => {
-    // La durée facturée est perdue avec la page : la transcription la remplace.
+    // Clos sans le logiciel : la durée est celle du dernier tour transcrit
     const secondes = Math.max(0, ...a.segments.map((s) => s.fin)) / 1000;
-    await appeler(`/appels/${a.id}/fin`, { methode: 'POST', corps: { secondes: secondes * (a.mode === 'pc' ? 2 : 1), secondes_voix: secondes, analyser: a.segments.length > 0 } });
+    await appeler(`/appels/${a.id}/fin`, { methode: 'POST', corps: { secondes, secondes_voix: 0, analyser: a.segments.length > 0 } });
     return 'Appel clos.';
   });
   const analyser = () => faire('analyser', async (a) => {
@@ -438,12 +452,12 @@ function ContenuAppel({ id, offres, version, dire, relire, supprime }: Propriete
 
   const voix = Object.keys(noms);
   const lues = lu?.analyse ? parties(lu.analyse) : null;
-  const enDirect = lu !== null && direct.appel?.id === lu.id;
+  const enDirect = tenu !== null;
 
   return (
     <div className="appel-d">
-      {analyseEnCours ? (
-        <p className="vide-appel" role="status"><b>Analyse de la conversation…</b>Elle prend une minute au plus.</p>
+      {traite ? (
+        <p className="vide-appel" role="status"><b>{ETAPES[traite]}…</b></p>
       ) : erreur ? (
         <p className="vide-appel" role="alert"><b>Appel illisible.</b>{erreur}</p>
       ) : !lu ? (
@@ -503,7 +517,7 @@ function ContenuAppel({ id, offres, version, dire, relire, supprime }: Propriete
           )}
           <div className="pied-appel">
             {!lu.fin && !enDirect && (
-              <Action plein iconeApres={ICONES.coche} disabled={geste !== null} title="L'appel s'est interrompu sans « Terminer » (onglet fermé, coupure) : il se clôt sur la durée de sa transcription, estimée à son dernier tour de parole." onClick={() => void clore()}>
+              <Action plein iconeApres={ICONES.coche} disabled={geste !== null} title="L'appel s'est interrompu sans « Terminer » (logiciel fermé, coupure) : il se clôt sur la durée de sa transcription, estimée à son dernier tour de parole." onClick={() => void clore()}>
                 {geste === 'clore' ? 'Clôture…' : "Clore l'appel"}
               </Action>
             )}
@@ -523,21 +537,23 @@ type ProprietesPanneau = {
   connue: (id: number) => LigneAppel | undefined; oublier: (id: number) => void; filtres: Onglet;
 };
 
-// Panneau : éléments, Nouvel appel ou En direct, Réglages, Filtres ouverts.
+// Panneau : éléments, Nouvel appel ou appel en cours, Admin, Filtres ouverts.
 function PanneauAppels({ admin, offres, version, dire, relire, connue, oublier, filtres }: ProprietesPanneau) {
   const { ouvrir, estOuvert, fermer } = usePanneau();
   const { vues, fermerVue } = useVues();
   const ouverts = vues[0].objets;
-  const direct = useDirect();
-  const reglages = useOngletReglages(admin, estOuvert('reglages') || estOuvert('admin'), fermer, dire);
+  const { appel } = useDirect();
+  const logiciel = useModeLogiciel();
+  const reglages = useOngletReglages(estOuvert('admin'), fermer, dire);
   const nouvel = useOngletNouvel(offres, () => {
     ouvrir('direct');
     void relire();
   }, fermer);
-  // L'appel terminé, toute fenêtre du direct se ferme, panneau compris.
+  // Sans appel au logiciel, toute fenêtre du direct se ferme, panneau compris.
+  const sansAppel = appel === null;
   useEffect(() => {
-    if (!direct.appel) vues.filter((v) => v.cle === 'direct' && !v.ferme).forEach((v) => fermerVue(v.id));
-  }, [vues, direct.appel, fermerVue]);
+    if (sansAppel) vues.filter((v) => v.cle === 'direct' && !v.ferme).forEach((v) => fermerVue(v.id));
+  }, [vues, sansAppel, fermerVue]);
   const elements: Elements = {
     appel: (n) => {
       const ligne = connue(Number(n));
@@ -550,7 +566,10 @@ function PanneauAppels({ admin, offres, version, dire, relire, connue, oublier, 
   };
   // Les onglets d'actions ne restent que s'ils sont ouverts.
   const parGeste = Object.keys(elements).some((c) => ouverts[c] !== undefined);
-  const onglets = [direct.appel ? ongletDirect() : nouvel, ...(admin ? [reglages.admin] : []), reglages.onglet, ...(estOuvert('filtres') ? [filtres] : [])].filter((o) => !parGeste || estOuvert(o.cle));
+  // Un nouvel appel, dans le logiciel seul, quand aucun n'y tourne
+  const libre = logiciel && (!appel || appel.etape === 'erreur');
+  const onglets = [...(appel ? [ongletDirect(appel, dire)] : []), ...(libre ? [nouvel] : []), ...(admin ? [reglages] : []), ...(estOuvert('filtres') ? [filtres] : [])]
+    .filter((o) => !parGeste || estOuvert(o.cle));
   return <Panneau elements={elements} onglets={onglets} />;
 }
 
@@ -587,8 +606,6 @@ function useOngletNouvel(offres: OffreEnvoyee[], demarre: () => void, fermer: ()
             {offres.map((o) => <option key={o.cle} value={o.cle}>{libelleOffre(o)}</option>)}
           </ChampListe>
         <ChampSaisie id="nouvel-titre" libelle="Titre" placeholder="Premier échange RH" value={titre} onChange={(e) => setTitre(e.target.value)} />
-        <p className="aide-champ">Seul le texte est gardé, jamais l&apos;audio : prévenez votre interlocuteur que l&apos;appel est transcrit.</p>
-        <p className="aide-champ">Sur le PC, le navigateur demande quel onglet ou quel écran partager : choisissez celui de l&apos;appel et cochez « Partager l&apos;audio ». Un casque évite que le micro reprenne la voix de l&apos;interlocuteur.</p>
       </form>
     ),
     pied: (
@@ -600,145 +617,93 @@ function useOngletNouvel(offres: OffreEnvoyee[], demarre: () => void, fermer: ()
   };
 }
 
-function ongletDirect(): Onglet {
-  return { cle: 'direct', titre: 'En direct', label: 'Appel en cours', groupe: 'direct', corps: <EnDirect />, pied: <PiedDirect /> };
+function ongletDirect(appel: AppelEnCours, dire: Dire): Onglet {
+  const geste = appel.etape === 'enregistre' || appel.etape === 'erreur';
+  return {
+    cle: 'direct', titre: 'Appel en cours', label: 'Appel en cours', groupe: 'direct',
+    corps: <EnDirect appel={appel} />, pied: geste && <PiedDirect erreur={appel.etape === 'erreur'} dire={dire} />,
+  };
 }
 
-// La transcription qui arrive : tours finis, puis la phrase en cours estompée.
-function EnDirect() {
-  const direct = useDirect();
+// L'appel en cours : voyant et durée, puis l'étape du logiciel.
+function EnDirect({ appel }: { appel: AppelEnCours }) {
   const [maintenant, setMaintenant] = useState(() => Date.now());
-  const liste = useRef<HTMLOListElement>(null);
+  const enregistre = appel.etape === 'enregistre';
   useEffect(() => {
+    if (!enregistre) return;
     const t = setInterval(() => document.visibilityState === 'visible' && setMaintenant(Date.now()), 1000);
     return () => clearInterval(t);
-  }, []);
-  useEffect(() => {
-    liste.current?.lastElementChild?.scrollIntoView({ block: 'nearest' });
-  }, [direct.tours.length, direct.partiels]);
-  const appel = direct.appel;
-  if (!appel) return null;
-  const mode = appel.mode;
+  }, [enregistre]);
+  const pourcent = appel.etape === 'modele' || appel.etape === 'transcrit' ? ` ${Math.round(appel.progression)} %` : '';
   return (
     <div className="ruby-f">
-      <p className="live-tete"><span className="voyant-live" aria-hidden="true" /><span className="live-titre">{appel.titre || 'Appel'} — transcription en cours</span>
-        <time aria-label="Durée de l'appel">{minutes(Math.max(0, maintenant - direct.debut))}</time></p>
-      <p className="meta-f">{[mode === 'pc' ? "Sur le PC · micro et son de l'appel" : 'Téléphone en haut-parleur · micro seul, voix séparées', appel.offre].filter(Boolean).join(' · ')}</p>
+      {appel.etape === 'erreur' && <p className="avis-f erreur" role="alert">{appel.erreur || 'Erreur du logiciel Ovrane.'}</p>}
+      <p className="live-tete">{enregistre && <span className="voyant-live" aria-hidden="true" />}<span className="live-titre">{appel.titre || 'Appel'}</span>
+        {enregistre && <time aria-label="Durée de l'appel">{minutes(Math.max(0, maintenant - appel.debut * 1000))}</time>}</p>
+      {!enregistre && appel.etape !== 'erreur' && (
+        <p className="meta-f"><span className="direct-c">{ETAPES[appel.etape]}{pourcent}</span></p>
+      )}
+      <p className="meta-f">{[appel.mode === 'pc' ? "Sur le PC · micro et son de l'appel" : 'Téléphone en haut-parleur · micro seul', appel.offre].filter(Boolean).join(' · ')}</p>
       {/* L'annonce dite à voix haute vaut prévention (C. pén., art. 226-1). */}
-      <p className="aide-champ">À dire en premier : « Je prends des notes avec un outil de transcription, cela vous convient ? » S&apos;il refuse, terminez l&apos;appel puis supprimez-le.</p>
-      <ol className="tours-direct" ref={liste} aria-live="polite">
-        {direct.tours.map((t) => (
-          <li key={`${t.piste}-${t.ordre}`}><b className={mode === 'pc' && t.piste === 'micro' ? 'v-moi' : 'v-autre'}>{nomEnDirect(t.piste, t.locuteur, mode)}</b>{t.texte}</li>
-        ))}
-        {direct.partiels.map((p) => (
-          <li key={`partiel-${p.piste}`} className="partiel"><b className={mode === 'pc' && p.piste === 'micro' ? 'v-moi' : 'v-autre'}>{mode === 'pc' && p.piste === 'micro' ? 'Moi' : '…'}</b>
-            {p.texte}<span className="points" aria-hidden="true"><i /><i /><i /></span></li>
-        ))}
-        {!direct.tours.length && !direct.partiels.length && <li className="partiel">En attente de la première phrase…</li>}
-      </ol>
+      {enregistre && <p className="aide-champ">À dire en premier : « Je prends des notes avec un outil de transcription, cela vous convient ? » S&apos;il refuse, terminez l&apos;appel puis supprimez-le.</p>}
     </div>
   );
 }
 
-function PiedDirect() {
-  const direct = useDirect();
-  return (
-    <>
-      <span className="aide-champ gauche">Seul le texte est gardé.</span>
-      <Action rouge icone={ICONES.arreter} disabled={direct.cloture} onClick={() => void terminer()}>{direct.cloture ? 'Clôture…' : "Terminer l'appel"}
-      </Action>
-    </>
+// Terminer pendant l'enregistrement, Réessayer après une erreur
+function PiedDirect({ erreur, dire }: { erreur: boolean; dire: Dire }) {
+  const { occupe, geste } = useGeste((t) => dire(t, true));
+  return erreur ? (
+    <Action plein icone={ICONES.reprendre} disabled={occupe} onClick={() => void geste(reprendre)}>Réessayer</Action>
+  ) : (
+    <Action rouge icone={ICONES.arreter} disabled={occupe} onClick={() => void geste(terminer)}>{occupe ? 'Clôture…' : "Terminer l'appel"}
+    </Action>
   );
 }
 
-// Réglages Appels : clé et modèle de transcription ; l'analyse, dans Admin.
-function useOngletReglages(admin: boolean, actif: boolean, fermer: () => void, dire: Dire): { onglet: Onglet; admin: Onglet } {
+// Réglages Appels de l'admin, comme dans Offres : le modèle de l'analyse.
+function useOngletReglages(actif: boolean, fermer: () => void, dire: Dire): Onglet {
   // Réglages gardés d'une visite à l'autre, relus à l'ouverture.
   const [lus, setLus] = useState(() => repris<Parametres | null>('appels:reglages', null));
-  const [cle, setCle] = useState('');
-  const [parole, setParole] = useState(() => lus?.ruby_modele_parole ?? '');
   const [modele, setModele] = useState(() => lus?.ruby_modele ?? '');
   useGarder('appels', { reglages: lus });
   const [erreur, setErreur] = useState('');
   const { occupe, geste } = useGeste(setErreur);
   const prendre = (p: Parametres) => {
     setLus(p);
-    setCle('');
-    setParole(p.ruby_modele_parole);
     setModele(p.ruby_modele);
   };
   useParametresOuverts<Parametres>(actif, prendre, setErreur);
-  const changes = lus ? {
-    ...(cle ? { ruby_cle: cle } : {}),
-    ...(parole !== lus.ruby_modele_parole ? { ruby_modele_parole: parole } : {}),
-  } : {};
-  const serveur = lus && admin && modele !== lus.ruby_modele ? { ruby_modele: modele } : {};
-  // Chaque formulaire envoie ses champs ; l'autre garde sa saisie
-  const enregistrer = (envoi: Record<string, unknown>, reprendre: (p: Parametres) => void) => (e: React.FormEvent) => {
+  const serveur = lus && modele !== lus.ruby_modele ? { ruby_modele: modele } : {};
+  const enregistrer = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!Object.keys(envoi).length) return;
+    if (!Object.keys(serveur).length) return;
     return geste(async () => {
-      const r = await appeler<Parametres>('/parametres', { methode: 'PUT', corps: envoi });
-      setLus(r);
-      reprendre(r);
+      prendre(await appeler<Parametres>('/parametres', { methode: 'PUT', corps: serveur }));
       setErreur('');
       dire('Réglages des appels enregistrés.');
     });
   };
-  const etat = (
-    <>
-      {erreur && <p className="avis-f erreur" role="alert">{erreur}</p>}
-      {!lus && !erreur && <p className="texte-f">Lecture des réglages…</p>}
-    </>
-  );
-  const onglet: Onglet = {
-    cle: 'reglages', titre: 'Réglages · Appels', label: 'Réglages · Appels', groupe: 'reglages',
+  return {
+    cle: 'admin', titre: 'Admin', label: 'Administration de la page Appels', admin: true, groupe: 'reglages',
     corps: (
-      <form id="reglages-appels" className="ruby-f" aria-label="Réglages · Appels" onSubmit={enregistrer(changes, (r) => {
-        setCle('');
-        setParole(r.ruby_modele_parole);
-      })}>
-        {etat}
+      <form id="reglages-appels-admin" className="ruby-f" aria-label="Réglages du serveur" onSubmit={enregistrer}>
+        {erreur && <p className="avis-f erreur" role="alert">{erreur}</p>}
+        {!lus && !erreur && <p className="texte-f">Lecture des réglages…</p>}
         {lus && (
-          <SectionFiche titre="RUBY">
-            <ChampSaisie id="ruby-cle" libelle="Clé AssemblyAI" aide="Sur assemblyai.com : 50 $ offerts à l&apos;inscription, soit environ 180 heures d&apos;appels en multilingual." type="password" autoComplete="off" placeholder={lus.ruby_cle ? 'enregistrée' : 'non renseignée'} value={cle} onChange={(e) => setCle(e.target.value)} />
-            <ChampListe id="ruby-parole" libelle="Modèle de transcription" aide="Multilingual : 0,15 $/h, français, anglais, espagnol, allemand, italien, portugais. 3.6 Pro : 0,45 $/h, plus précis sur un haut-parleur de téléphone. Séparer les voix ajoute 0,12 $/h." value={parole} onChange={(e) => setParole(e.target.value)}>
-                {MODELES_PAROLE.map((m) => <option key={m} value={m}>{m}</option>)}
-              </ChampListe>
+          <SectionFiche titre="Serveur">
+            <ChampListe id="ruby-modele" libelle="Modèle de l'analyse" aide="Celui qui lit la transcription et en tire le résumé, les questions, les engagements et ce qu'il reste à faire. Vide : celui des mails." value={modele} onChange={(e) => setModele(e.target.value)}>
+              <OptionsModele modeles={lus.modeles ?? []} vide="— celui des mails —" valeur={modele} />
+            </ChampListe>
           </SectionFiche>
         )}
       </form>
     ),
     pied: (
       <>
-        <Action onClick={() => { if (lus) { setCle(''); setParole(lus.ruby_modele_parole); } fermer(); }}>Annuler</Action>
-        <Action plein iconeApres={ICONES.coche} type="submit" form="reglages-appels" disabled={!Object.keys(changes).length || occupe}>Enregistrer</Action>
+        <Action onClick={() => { if (lus) setModele(lus.ruby_modele); fermer(); }}>Annuler</Action>
+        <Action plein iconeApres={ICONES.coche} type="submit" form="reglages-appels-admin" disabled={!Object.keys(serveur).length || occupe}>Enregistrer</Action>
       </>
     ),
-  };
-  // L'admin a son onglet, comme dans Offres : le modèle de l'analyse
-  return {
-    onglet,
-    admin: {
-      cle: 'admin', titre: 'Admin', label: 'Administration de la page Appels', admin: true, groupe: 'reglages',
-      corps: (
-        <form id="reglages-appels-admin" className="ruby-f" aria-label="Réglages du serveur" onSubmit={enregistrer(serveur, (r) => setModele(r.ruby_modele))}>
-          {etat}
-          {lus && (
-            <SectionFiche titre="Serveur">
-              <ChampListe id="ruby-modele" libelle="Modèle de l'analyse" aide="Celui qui lit la transcription et en tire le résumé, les questions, les engagements et ce qu'il reste à faire. Vide : celui des mails." value={modele} onChange={(e) => setModele(e.target.value)}>
-                <OptionsModele modeles={lus.modeles ?? []} vide="— celui des mails —" valeur={modele} />
-              </ChampListe>
-            </SectionFiche>
-          )}
-        </form>
-      ),
-      pied: (
-        <>
-          <Action onClick={() => { if (lus) setModele(lus.ruby_modele); fermer(); }}>Annuler</Action>
-          <Action plein iconeApres={ICONES.coche} type="submit" form="reglages-appels-admin" disabled={!Object.keys(serveur).length || occupe}>Enregistrer</Action>
-        </>
-      ),
-    },
   };
 }

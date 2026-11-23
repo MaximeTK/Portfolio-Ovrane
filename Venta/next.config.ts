@@ -8,8 +8,7 @@ const csp = [
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
   "font-src 'self'",
-  // Le flux de transcription des appels (RUBY) va du navigateur à AssemblyAI
-  "connect-src 'self' wss://streaming.assemblyai.com",
+  "connect-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -43,8 +42,7 @@ const nextConfig: NextConfig = {
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
-      // Micro permis au site seul : RUBY enregistre les appels
-      { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" },
+      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
     ];
     return [
       // Le relais garde la CSP d'Illusion : celle du site la remplacerait

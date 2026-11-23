@@ -4,7 +4,7 @@ import { ETIQUETTE, Info, PageSite, allerA } from './elements';
 import { Verre } from '@/features/fenetres/Verre';
 
 const CONTACT = 'maxime.thiong-kay@proton.me';
-const MAJ = '30 octobre 2026';
+const MAJ = '22 novembre 2026';
 
 const SECTIONS = [
   { id: 'mentions', titre: 'Mentions légales' },
@@ -51,7 +51,7 @@ const TRAITEMENTS = [
   },
   {
     titre: 'Illusion (sur invitation)',
-    donnees: "Pour les comptes qui l'utilisent : le profil de candidature (identité, coordonnées, parcours, réponses types), les CV et lettres produits, les offres et entreprises suivies, les mails de candidature relevés et envoyés, les identifiants des plateformes, chiffrés, et les transcriptions des appels. Les questions sensibles (handicap, origine, casier judiciaire, statut d'ancien combattant) acceptent toujours « Je préfère ne pas répondre ».",
+    donnees: "Pour les comptes qui l'utilisent : le profil de candidature (identité, coordonnées, parcours, réponses types), les CV et lettres produits, les offres et entreprises suivies, les mails de candidature relevés et envoyés, les identifiants des plateformes, chiffrés, et les transcriptions des appels, faites sur votre PC par le logiciel Ovrane une fois l'appel fini : le son ne quitte jamais votre PC, seul le texte va au serveur. Les questions sensibles (handicap, origine, casier judiciaire, statut d'ancien combattant) acceptent toujours « Je préfère ne pas répondre ».",
     pourquoi: "Automatiser votre recherche d'emploi : trouver des offres, préparer et envoyer vos candidatures, suivre les réponses.",
     base: "Exécution du service que vous demandez ; votre consentement explicite pour les réponses aux questions sensibles, que vous retirez en les effaçant.",
     duree: "Jusqu'à la suppression du compte ; un dossier de candidature sans activité depuis 90 jours est effacé automatiquement.",
@@ -62,7 +62,6 @@ const DESTINATAIRES = [
   ['OpenAI', 'vos messages, pour générer les réponses, et la voix en dernier recours'],
   ['Cartesia', 'le texte des réponses, pour la voix'],
   ['ElevenLabs', 'le texte des réponses, quand cette voix prend le relais'],
-  ['AssemblyAI', "pour les comptes d'Illusion : le son des appels que vous choisissez de transcrire, en direct"],
   ["Fournisseurs de modèles d'IA d'Illusion (OpenAI, Anthropic, Google…)", "pour les comptes d'Illusion : les données du profil et de l'offre nécessaires à chaque candidature"],
   ['Resend', 'votre adresse e-mail et votre pseudo, pour envoyer le lien « mot de passe oublié »'],
   ['Vercel, Render, MongoDB', 'l’hébergement du site, du serveur et de la base'],
@@ -142,6 +141,7 @@ export function LegalPage() {
           <p className={`mt-4 ${TEXTE}`}>
             Ces prestataires traitent les données aux États-Unis. Les transferts reposent sur le cadre de protection des données UE–États-Unis
             (Data Privacy Framework) ou sur les clauses contractuelles types de la Commission européenne prévues dans leurs conditions.
+            Le son des appels n&apos;en fait jamais partie : il ne quitte pas votre PC.
           </p>
 
           <h3 className={`${ETIQUETTE} mt-8`}>Vos droits</h3>
@@ -169,7 +169,7 @@ export function LegalPage() {
             <li>Ses réponses sont générées automatiquement par un modèle d&apos;OpenAI à partir de mes contenus. Elles peuvent contenir des erreurs : les pages projets et mon CV font foi.</li>
             <li>La voix est une voix de synthèse, générée par IA.</li>
             <li>Dans Illusion, l&apos;IA rédige les candidatures et remplit les formulaires à partir de votre profil. Une donnée absente du profil n&apos;est supposée que pour un champ obligatoire, et vous est signalée pour être complétée.</li>
-            <li>Un appel n&apos;est transcrit qu&apos;après en avoir prévenu votre interlocuteur ; seul le texte est gardé, jamais le son.</li>
+            <li>Un appel n&apos;est transcrit qu&apos;après en avoir prévenu votre interlocuteur, par le logiciel Ovrane sur votre PC, une fois l&apos;appel fini ; seul le texte va au serveur, jamais le son.</li>
             <li>Ne partagez pas d&apos;informations sensibles dans la conversation.</li>
           </ul>
         </RubriqueLegale>

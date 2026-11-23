@@ -6,6 +6,7 @@ import { lireJson } from '@/lib/reseau';
 import { SiteHeader } from '@/features/site/SiteHeader';
 import { PageView } from '@/features/site/PageView';
 import type { EnvoiAuth } from '@/features/chat/useChatController';
+import { demarrerSansOrganique } from '@/features/fond/backgroundStore';
 import { ModeLogiciel, SANS_SESSION } from './contexte';
 import { alignerSession, deconnecterTout, suivreLogiciel, useLogiciel } from './pont';
 
@@ -21,8 +22,9 @@ export default function LogicielClient() {
   // Sans le pont, se déconnecter ne mènerait nulle part
   const relie = useLogiciel((s) => !!s.etat);
 
-  // À l'arrivée : préférences du navigateur, en-tête éveillé, côté Illusion
+  // À l'arrivée : préférences, en-tête éveillé, côté Illusion, sans fond organique
   useEffect(() => {
+    demarrerSansOrganique();
     reprendrePreferences();
     useUIStore.setState({ appState: 'awake', cote: 'illusion' });
     suivreLogiciel();

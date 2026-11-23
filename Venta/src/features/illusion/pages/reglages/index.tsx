@@ -83,12 +83,9 @@ const GROUPES: Groupe[] = [
         { cle: 'ovrane_url', libelle: 'Adresse du portfolio', sorte: 'texte', aide: 'Celle que portent les liens des CV.' },
       ] },
     ] },
-  { cle: 'appels', titre: 'Appels',
-    aide: "Les appels transcrits en direct par AssemblyAI, chaque voix séparée, puis analysés. AssemblyAI facture à la durée de la session ; seul le texte est gardé, jamais l'audio.",
+  // Le seul réglage des appels est à l'admin : le groupe aussi
+  { cle: 'appels', titre: 'Appels', admin: true,
     sections: [{ titre: 'RUBY', champs: [
-      { cle: 'ruby_cle', libelle: 'Clé AssemblyAI', sorte: 'secret', aide: 'Sur assemblyai.com : 50 $ offerts à l’inscription.' },
-      { cle: 'ruby_modele_parole', libelle: 'Modèle de transcription', sorte: 'choix', choix: [['universal-streaming-multilingual', 'Multilingual · 0,15 $/h'], ['universal-3-6-pro', '3.6 Pro · 0,45 $/h']],
-        aide: 'Multilingual : français, anglais, espagnol, allemand, italien, portugais. 3.6 Pro : plus précis sur un haut-parleur de téléphone. Séparer les voix ajoute 0,12 $/h.' },
       { cle: 'ruby_modele', libelle: "Modèle de l'analyse", sorte: 'modele', admin: true, vide: 'Aucun : celui des mails' },
     ] }] },
   { cle: 'mails', titre: 'Mails',
