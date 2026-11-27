@@ -1,0 +1,25 @@
+/* Comptes (admin) : la recherche, puis un compte par ligne et ses gestes. */
+.ov [data-fen=comptes] .total-c{font-size:var(--t-corps,12px);color:var(--texte-2);white-space:nowrap}
+.ov [data-fen=comptes] tbody tr{cursor:default}
+.ov [data-fen=comptes] thead th:nth-child(1){width:max(90px,calc(100px + (100cqw - 1120px) * .4))}
+.ov [data-fen=comptes] thead th:nth-child(2){width:max(150px,calc(180px + (100cqw - 1120px) * .6))}
+.ov [data-fen=comptes] thead th:nth-child(3){width:96px}
+.ov [data-fen=comptes] thead th:nth-child(4){width:144px}
+.ov [data-fen=comptes] thead th:nth-child(5){width:124px}
+.ov [data-fen=comptes] thead th:nth-child(6){width:48px}
+.ov [data-fen=comptes] thead th:nth-child(7){width:92px}
+.ov [data-fen=comptes] thead th:nth-child(8){width:96px}
+.ov [data-fen=comptes] thead th:nth-child(9){width:262px}
+.ov [data-fen=comptes] .gestes-cp{display:inline-flex;align-items:center;gap:6px}
+.ov [data-fen=comptes] td .action{height:26px;font-size:var(--t-corps,12px)}
+.ov [data-fen=comptes] tr.vide-f td{height:auto;padding:16px 20px;white-space:normal;color:rgb(var(--encre) / var(--opaque, .6))}
+.ov [data-fen=comptes] tr.vide-f:hover td{background:none}
+/* L'avis du dernier geste, posé au bas de la fenêtre ; un clic le ferme. */
+.ov [data-fen=comptes] .avis{position:absolute;left:14px;right:14px;bottom:14px;z-index:6;margin:0;padding:9px 12px;border-left:2px solid rgb(var(--encre));background:rgb(var(--sombre-14) / .92);font-size:var(--t-corps,12.5px);line-height:1.4;color:rgb(var(--encre));cursor:pointer;overflow-wrap:anywhere}
+.ov [data-fen=comptes] .avis.erreur{border-left-color:rgb(var(--rouge-3));color:rgb(var(--rouge-2))}
+
+/* Thèmes : gestes et avis de la charte. */
+.ov.trame [data-fen=comptes] td .action{height:auto;font-size:.875rem}
+.ov.trame [data-fen=comptes] tr.vide-f td{color:var(--texte-2)}
+.ov.trame [data-fen=comptes] .avis{border-left:0;border-radius:12px;background:var(--surface);box-shadow:var(--ombre-3);font-size:.875rem;line-height:1.25rem;color:var(--texte)}
+.ov.trame [data-fen=comptes] .avis.erreur{background:var(--erreur-douce);color:var(--sur-erreur-douce)}

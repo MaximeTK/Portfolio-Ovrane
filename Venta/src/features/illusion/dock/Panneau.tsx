@@ -193,10 +193,12 @@ type ProprietesConfirmer = {
   occupe?: boolean;
   onConfirmer: () => void | Promise<unknown>;
   onAnnuler: () => void;
+  // Saisies exigées par le geste (mot de passe, code) ; Entrée confirme
+  children?: React.ReactNode;
 };
 
 // Confirmation : fenêtre modale au centre de l'écran, la page attend derrière
-export function Confirmer({ question, detail, action, annuler = 'Annuler', admin, occupe, onConfirmer, onAnnuler }: ProprietesConfirmer) {
+export function Confirmer({ question, detail, action, annuler = 'Annuler', admin, occupe, onConfirmer, onAnnuler, children }: ProprietesConfirmer) {
   const [enCours, setEnCours] = useState(false);
   const [hote, setHote] = useState<HTMLElement | null>(null);
   const boite = useRef<HTMLDialogElement>(null);
@@ -220,7 +222,7 @@ export function Confirmer({ question, detail, action, annuler = 'Annuler', admin
     d.showModal();
     d.style.setProperty('--fw', `${d.offsetWidth}px`);
     d.style.setProperty('--fh', `${d.offsetHeight}px`);
-    d.querySelector<HTMLElement>('.confirmer-gestes button')?.focus();
+    d.querySelector<HTMLElement>('.confirmer-champs input, .confirmer-gestes button')?.focus();
     return () => d.close();
   }, [hote]);
   const confirmer = async () => {
@@ -262,6 +264,17 @@ export function Confirmer({ question, detail, action, annuler = 'Annuler', admin
         <span>{question}{admin && <MarqueAdmin />}</span>
       </h2>
       {detail && <p id={`${id}d`} className="confirmer-detail">{detail}</p>}
+      {children && (
+        <form className="confirmer-champs" onSubmit={(e) => {
+          // Portée hors de la page, mais l'événement remonterait jusqu'à son formulaire
+          e.preventDefault();
+          e.stopPropagation();
+          if (!occupe && !enCours) void confirmer();
+        }}>
+          {children}
+          <button type="submit" hidden />
+        </form>
+      )}
       <div className="confirmer-gestes">
         <Action onClick={onAnnuler}>{annuler}</Action>
         <Action className="rouge-plein" onClick={confirmer} disabled={occupe || enCours}>{action}</Action>

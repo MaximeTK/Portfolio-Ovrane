@@ -90,6 +90,7 @@ export const ERROR_MESSAGES = {
   internalServerError: 'Erreur interne du serveur',
   serviceUnauthorized: 'Accès non autorisé',
   sessionRequired: 'Session requise',
+  sessionIntrouvable: 'Session introuvable.',
   tooManyRequests: 'Trop de requêtes, réessayez plus tard.',
   defiRequis: 'Vérification du navigateur requise avant l\'arrivée.',
   userNotFound: 'Utilisateur non trouvé',
@@ -98,12 +99,12 @@ export const ERROR_MESSAGES = {
 
   // Authentification
   fieldsRequired: 'Tous les champs sont requis.',
-  inviteInvalid: 'Code d\'invitation invalide.',
+  conditionsRequises: 'Acceptez les conditions d\'utilisation pour créer un compte.',
   emailInvalid: 'Email invalide.',
+  emailJetable: 'Les adresses e-mail jetables ne sont pas acceptées.',
   passwordLength: 'Le mot de passe doit contenir de 12 à 72 caractères, dont 5 différents au moins.',
   pseudoInvalid: 'Pseudo invalide (lettres, chiffres, espace, tiret, underscore, max 25 caractères).',
   pseudoPris: 'Ce pseudo est déjà utilisé.',
-  motDePasseActuel: 'Mot de passe actuel incorrect.',
   photoInvalide: 'Photo refusée : une image JPEG, PNG ou WebP, plus légère.',
   // Le même message que le pseudo ou l'email soit pris
   accountTaken: 'Ce pseudo ou cet email est déjà utilisé.',
@@ -112,7 +113,39 @@ export const ERROR_MESSAGES = {
   invalidCredentials: 'Identifiant ou mot de passe incorrect.',
   reinitInvalide: 'Ce lien est invalide, déjà utilisé ou expiré. Demandez-en un nouveau.',
   passageInvalide: 'Ce passage du logiciel est invalide, déjà utilisé ou expiré.',
+  logicielInvalide: 'Demande du logiciel invalide : relancez la connexion depuis Ovrane.exe.',
   verificationInvalide: 'Ce lien de vérification est invalide, déjà utilisé ou expiré. Demandez-en un nouveau depuis la page de connexion.',
+  codeInvalide: 'Ce code est invalide ou expiré. Demandez-en un nouveau.',
+  verificationTropTot: 'Un e-mail vient de partir : attendez une minute avant d\'en redemander un.',
+  etapeInvalide: 'Cette étape de connexion a expiré : reconnectez-vous.',
+  codeIncorrect: 'Code incorrect.',
+  compteSuspendu: 'Ce compte est suspendu.',
+  // Action sensible : le front redemande le mot de passe sur `preuve: true`
+  preuveRequise: 'Confirmez avec votre mot de passe pour continuer.',
+  preuveInvalide: 'Mot de passe ou code incorrect.',
+  preuveReconnexion: 'Reconnectez-vous pour confirmer cette action.',
+  emailIdentique: 'C\'est déjà l\'adresse de ce compte.',
+  emailPris: 'Cette adresse est déjà utilisée par un autre compte.',
+  lienInvalide: 'Ce lien est invalide, déjà utilisé ou expiré.',
+  illusionRefus: 'Illusion n\'a pas pu suivre ce changement. Réessayez dans un instant.',
+  oauthInconnu: 'Ce fournisseur de connexion n\'est pas proposé.',
+  oauthInvalide: 'La connexion n\'a pas abouti ou a expiré : recommencez.',
+  oauthSansEmail: 'Ce compte ne transmet pas d\'adresse e-mail : utilisez-en un autre.',
+  oauthAutreCompte: 'Ce compte est déjà rattaché à un autre compte Ovrane.',
+  oauthAutreMethode: 'Un compte Ovrane utilise déjà cette adresse : connectez-vous comme d\'habitude, puis rattachez ce fournisseur depuis votre compte.',
+  oauthSansCompte: 'Aucun compte Ovrane pour cette adresse : créez-le depuis l\'inscription, en acceptant les conditions.',
+  dernierMoyen: 'Gardez au moins un moyen de connexion : définissez d\'abord un mot de passe.',
+  deuxiemeFacteurInactif: 'La double authentification n\'est pas active sur ce compte.',
+  deuxiemeFacteurAdmin: 'La double authentification reste obligatoire pour un admin.',
+
+  // Administration
+  adminRequis: 'Réservé aux admins.',
+  adminDeuxiemeFacteur: 'Activez la double authentification pour ouvrir l\'administration.',
+  compteIntrouvable: 'Compte introuvable.',
+  adresseNonVerifiee: 'Cette adresse n\'est pas encore vérifiée : le rôle admin attend sa preuve.',
+  dernierAdmin: 'Le dernier admin ne peut pas être retiré.',
+  adminNonSuspendu: 'Retirez d\'abord l\'accès admin de ce compte.',
+  dejaVerifiee: 'Cette adresse est déjà vérifiée.',
 
   // Chat et TTS
   promptRequired: 'Prompt requis',
@@ -126,7 +159,7 @@ export const ERROR_MESSAGES = {
   illusionNotFound: 'Candidature introuvable',
   illusionAccountRequired: 'Connectez-vous avec votre compte Ovrane pour ouvrir Illusion.',
   illusionEmailNonVerifie: 'Vérifiez d\'abord votre adresse e-mail : le lien est à demander depuis la page de connexion.',
-  illusionDeuxiemeFacteur: 'Ce compte ouvre Illusion avec un second facteur : faites-le enrôler, puis connectez-vous avec le mot de passe suivi du code à 6 chiffres.',
+  illusionDeuxiemeFacteur: 'Ce compte ouvre Illusion avec la double authentification : activez-la depuis votre compte, puis reconnectez-vous.',
   illusionTooLarge: 'Fichier trop lourd : 15 Mo au plus.',
   illusionUnavailable: 'Illusion ne répond pas pour le moment. Réessayez dans un instant.',
   illusionBadGateway: 'Illusion a interrompu sa réponse. Réessayez dans un instant.',
@@ -150,26 +183,82 @@ export const MAILS = {
       '<span style="color:#666666;font-size:13px">Si vous n\'avez rien demandé, ignorez cet e-mail : votre mot de passe ne change pas.</span>',
     ]),
   }),
-  verification: (nom, lien) => ({
+  verification: (nom, lien, code = '') => ({
     sujet: 'Confirmez votre adresse e-mail Ovrane',
-    texte: `Bonjour ${nom},\n\nPour confirmer que cette adresse est bien la vôtre, ouvrez ce lien dans les 24 heures :\n${lien}\n\nSi vous n'avez pas créé de compte Ovrane, ignorez cet e-mail.`,
+    texte: `Bonjour ${nom},\n\nVotre code de vérification, valable 30 minutes : ${code.slice(0, 3)} ${code.slice(3)}\n\nOu ouvrez ce lien dans les 24 heures :\n${lien}\n\nSi vous n'avez pas créé de compte Ovrane, ignorez cet e-mail.`,
     html: paragraphes([
       `Bonjour ${echapper(nom)},`,
-      'Pour confirmer que cette adresse est bien la vôtre, ouvrez ce lien dans les 24 heures :',
+      'Votre code de vérification, valable 30 minutes :',
+      `<span style="display:inline-block;padding:10px 18px;border-radius:10px;background:#f1f2f4;color:#0a0a0e;font:700 26px/1.2 monospace;letter-spacing:6px">${echapper(`${code.slice(0, 3)} ${code.slice(3)}`)}</span>`,
+      'Ou confirmez cette adresse d\'un clic, dans les 24 heures :',
       `<a href="${echapper(lien)}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#0a0a0e;color:#ffffff;text-decoration:none;font-weight:600">Confirmer mon adresse</a>`,
       '<span style="color:#666666;font-size:13px">Si vous n\'avez pas créé de compte Ovrane, ignorez cet e-mail.</span>',
     ]),
   }),
-  motDePasseChange: (nom) => ({
-    sujet: 'Votre mot de passe Ovrane a été changé',
-    texte: `Bonjour ${nom},\n\nLe mot de passe de votre compte Ovrane vient d'être changé, et vos sessions ouvertes ont été fermées.\n\nSi ce n'est pas vous, choisissez-en un nouveau tout de suite depuis « Mot de passe oublié » sur la page de connexion.`,
+  changementEmail: (nom, lien) => ({
+    sujet: 'Confirmez votre nouvelle adresse Ovrane',
+    texte: `Bonjour ${nom},\n\nPour que cette adresse devienne celle de votre compte Ovrane, ouvrez ce lien dans l'heure :\n${lien}\n\nSi vous n'avez rien demandé, ignorez cet e-mail : rien ne change.`,
     html: paragraphes([
       `Bonjour ${echapper(nom)},`,
-      'Le mot de passe de votre compte Ovrane vient d\'être changé, et vos sessions ouvertes ont été fermées.',
-      'Si ce n\'est pas vous, choisissez-en un nouveau tout de suite depuis « Mot de passe oublié » sur la page de connexion.',
+      'Pour que cette adresse devienne celle de votre compte Ovrane, ouvrez ce lien dans l\'heure :',
+      `<a href="${echapper(lien)}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#0a0a0e;color:#ffffff;text-decoration:none;font-weight:600">Confirmer cette adresse</a>`,
+      '<span style="color:#666666;font-size:13px">Si vous n\'avez rien demandé, ignorez cet e-mail : rien ne change.</span>',
+    ]),
+  }),
+  // À l'ancienne adresse : l'annulation sert de « Ce n'était pas moi »
+  emailChange: (nom, nouvelle, lien) => ({
+    sujet: 'L\'adresse de votre compte Ovrane a changé',
+    texte: `Bonjour ${nom},\n\nVotre compte Ovrane se connecte désormais avec ${nouvelle}.\n\nCe n'était pas vous ? Ce lien, valable 7 jours, rétablit cette adresse et ferme toutes les sessions :\n${lien}`,
+    html: paragraphes([
+      `Bonjour ${echapper(nom)},`,
+      `Votre compte Ovrane se connecte désormais avec ${echapper(nouvelle)}.`,
+      'Ce n\'était pas vous ? Ce lien, valable 7 jours, rétablit cette adresse et ferme toutes les sessions :',
+      `<a href="${echapper(lien)}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#0a0a0e;color:#ffffff;text-decoration:none;font-weight:600">Ce n'était pas moi</a>`,
+    ]),
+  }),
+  // L'adresse demandée appartient déjà à ce compte : rien ne change pour lui
+  emailDejaPris: (nom) => ({
+    sujet: 'Votre adresse a été proposée pour un autre compte Ovrane',
+    texte: `Bonjour ${nom},\n\nQuelqu'un a demandé à utiliser votre adresse pour un autre compte Ovrane. Rien n'a changé pour le vôtre : vous pouvez ignorer cet e-mail.`,
+    html: paragraphes([
+      `Bonjour ${echapper(nom)},`,
+      'Quelqu\'un a demandé à utiliser votre adresse pour un autre compte Ovrane. Rien n\'a changé pour le vôtre : vous pouvez ignorer cet e-mail.',
+    ]),
+  }),
+  compteSupprime: (nom) => ({
+    sujet: 'Votre compte Ovrane est supprimé',
+    texte: `Bonjour ${nom},\n\nVotre compte Ovrane, ses sessions et ses données Illusion viennent d'être supprimés.`,
+    html: paragraphes([`Bonjour ${echapper(nom)},`, 'Votre compte Ovrane, ses sessions et ses données Illusion viennent d\'être supprimés.']),
+  }),
+  // Avis de sécurité, avec « Ce n'était pas moi » si la personne a agi
+  avis: (nom, { sujet, phrase }, pasMoi) => ({
+    sujet,
+    texte: `Bonjour ${nom},\n\n${phrase}${pasMoi ? `\n\nCe n'était pas vous ? Ce lien, valable 7 jours, ferme toutes vos sessions et vous envoie de quoi choisir un nouveau mot de passe :\n${pasMoi}` : ''}`,
+    html: paragraphes([
+      `Bonjour ${echapper(nom)},`,
+      echapper(phrase),
+      ...(pasMoi ? ['Ce n\'était pas vous ? Ce lien, valable 7 jours, ferme toutes vos sessions et vous envoie de quoi choisir un nouveau mot de passe :',
+        `<a href="${echapper(pasMoi)}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#0a0a0e;color:#ffffff;text-decoration:none;font-weight:600">Ce n'était pas moi</a>`] : []),
     ]),
   }),
 };
+
+// Sujet et phrase de chaque avis de sécurité
+export const AVIS = {
+  motDePasseChange: { sujet: 'Votre mot de passe Ovrane a été changé', phrase: 'Le mot de passe de votre compte Ovrane vient d\'être changé, et vos sessions ouvertes ont été fermées.' },
+  deuxiemeFacteurActive: { sujet: 'Double authentification activée', phrase: 'La double authentification vient d\'être activée sur votre compte Ovrane.' },
+  deuxiemeFacteurDesactive: { sujet: 'Double authentification désactivée', phrase: 'La double authentification vient d\'être désactivée sur votre compte Ovrane.' },
+  codesSecours: { sujet: 'Nouveaux codes de secours Ovrane', phrase: 'De nouveaux codes de secours viennent d\'être créés pour votre compte Ovrane : les anciens ne valent plus rien.' },
+  roleAdmin: { sujet: 'Accès admin d\'Ovrane', phrase: 'Vous avez désormais l\'accès admin d\'Ovrane. Il s\'ouvre avec la double authentification.' },
+  roleUtilisateur: { sujet: 'Accès admin d\'Ovrane retiré', phrase: 'Votre accès admin d\'Ovrane vient d\'être retiré.' },
+  compteSuspendu: { sujet: 'Votre compte Ovrane est suspendu', phrase: 'Votre compte Ovrane vient d\'être suspendu : la connexion est refusée, vos données sont gardées.' },
+  compteReactive: { sujet: 'Votre compte Ovrane est rétabli', phrase: 'Votre compte Ovrane est de nouveau actif : vous pouvez vous connecter.' },
+  fournisseurRattache: (nom) => ({ sujet: `${nom} rattaché à votre compte Ovrane`, phrase: `Un compte ${nom} vient d'être rattaché à votre compte Ovrane : il permet désormais de vous connecter.` }),
+  fournisseurDetache: (nom) => ({ sujet: `${nom} détaché de votre compte Ovrane`, phrase: `Votre compte ${nom} ne permet plus de vous connecter à Ovrane.` }),
+};
+
+// Noms des fournisseurs de connexion, pour les avis
+export const FOURNISSEURS = { google: 'Google', microsoft: 'Microsoft' };
 
 export const SUCCESS_MESSAGES = {
   healthOK: 'OK',

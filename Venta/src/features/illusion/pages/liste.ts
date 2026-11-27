@@ -36,6 +36,7 @@ export const ADMINISTRATION: InfoPage[] = [
   { slug: 'metriques', titre: 'Métriques' },
   { slug: 'parametres-serveur', titre: 'Paramètres serveur' },
   { slug: 'pages-lourdes', titre: 'Pages lourdes' },
+  { slug: 'comptes', titre: 'Comptes' },
 ];
 
 export const PAGE_DEPART = 'accueil';

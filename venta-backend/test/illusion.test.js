@@ -146,7 +146,7 @@ test('front : relais vers le backend, IP de Traefik seule, JSON jamais en cache,
 
 test('front : robots.txt n\'ouvre que le portfolio', async () => {
   const { default: robots } = await front('../app/robots.ts');
-  assert.deepEqual(robots().rules, { userAgent: '*', allow: '/', disallow: ['/api/', '/illusion', '/connexion', '/redirect'] });
+  assert.deepEqual(robots().rules, { userAgent: '*', allow: '/', disallow: ['/api/', '/illusion', '/connexion', '/auth/', '/redirect'] });
 });
 
 test('format du jeton identique côté front et backend', async () => {

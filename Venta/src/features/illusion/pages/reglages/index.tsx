@@ -29,7 +29,7 @@ import { PageDock } from '../../activite/PageDock';
 
 type Parametres = Record<string, unknown> & { modeles: { nom: string; modele?: string }[] };
 type Sorte = 'inter' | 'nombre' | 'texte' | 'liste' | 'secret' | 'choix' | 'modele' | 'texte_long' | 'couleurs' | 'mots';
-type Champ = { cle: string; libelle: string; sorte: Sorte; aide?: string; admin?: boolean; choix?: [string, string][]; vide?: string; min?: number; max?: number };
+type Champ = { cle: string; libelle: string; sorte: Sorte; aide?: string; admin?: boolean; choix?: [string, string][]; vide?: string; min?: number; max?: number; placeholder?: string };
 type Section = { titre: string; champs: Champ[]; admin?: boolean; pieces?: boolean };
 type Groupe = { cle: string; titre: string; aide?: string; admin?: boolean; sections?: Section[] };
 type Piece = { nom: string; taille: number };
@@ -74,6 +74,13 @@ const GROUPES: Groupe[] = [
         { cle: 'candidature_inscription', libelle: "Créer un compte si l'ATS l'exige", sorte: 'inter', aide: "Coupé, la candidature s'arrête devant l'écran d'inscription : le dossier reste à finir à la main." },
         { cle: 'candidature_rejeu', libelle: 'Rejouer le chemin appris', sorte: 'inter', aide: 'Clics, dépôt et réponses déjà connues partent sans le modèle. Coupé, le modèle pilote tout et rien n’est appris.' },
         { cle: 'creer_fiches', libelle: 'Créer la fiche entreprise', sorte: 'inter', aide: "Une candidature envoyée fabrique la fiche de l'employeur, puis le parser part dessus." },
+      ] },
+      { titre: 'Inscriptions', champs: [
+        { cle: 'inscription_adresse', libelle: 'Adresse des comptes créés', sorte: 'choix',
+          choix: [['secondaire', 'Une adresse Ovrane par site'], ['ovrane', 'Mon adresse Ovrane'], ['personnelle', 'Mon adresse personnelle']] },
+        { cle: 'inscription_adresse_personnelle', libelle: 'Adresse personnelle', sorte: 'texte', placeholder: 'Celle du profil' },
+        { cle: 'inscription_mot_de_passe', libelle: 'Mot de passe des comptes créés', sorte: 'choix',
+          choix: [['genere', 'Généré par Ovrane pour chaque site'], ['fourni', 'Le mien, gardé dans Ovrane']] },
       ] },
       { titre: 'Serveur', admin: true, champs: [
         { cle: 'candidature_tours', libelle: 'Tours de modèle', sorte: 'nombre', admin: true, min: 1, max: 100, aide: 'Tours de modèle avant abandon sur un formulaire.' },
@@ -288,7 +295,7 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
         </div>
       );
     } else {
-      saisie = <input id={id} className="saisie" type="text" maxLength={LIMITES.adresse} value={c.sorte === 'liste' && Array.isArray(v) ? v.join(', ') : String(v ?? '')} onChange={(e) => poser(e.target.value)} />;
+      saisie = <input id={id} className="saisie" type="text" maxLength={LIMITES.adresse} placeholder={c.placeholder} value={c.sorte === 'liste' && Array.isArray(v) ? v.join(', ') : String(v ?? '')} onChange={(e) => poser(e.target.value)} />;
     }
     return (
       <Champ key={c.cle} pour={id} groupe={c.sorte === 'couleurs'} libelle={<>{c.libelle}{c.sorte !== 'couleurs' && marque}</>} aide={c.aide}>

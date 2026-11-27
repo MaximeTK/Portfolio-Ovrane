@@ -16,3 +16,6 @@ export const CHAT_UI = {
   messagingHint: "Cliquez sur l'œil au centre pour ouvrir la messagerie",
   retry: 'Réessayer',
 } as const;
+
+/** Fournisseurs de connexion, par le nom que leur donne le serveur */
+export const FOURNISSEURS: Record<string, string> = { google: 'Google', microsoft: 'Microsoft' };

@@ -3,6 +3,11 @@ import { useEffect, type ReactNode, type RefObject } from 'react';
 // Ce que partagent les pages du site : étiquette, cadre, libellés, lueur
 export const ETIQUETTE = 'text-[10px] font-bold uppercase tracking-[0.25em] text-white/60';
 
+// Lien et boutons des pages de compte : connexion, fournisseurs, Ovrane.exe
+export const LIEN = 'text-sm text-white/70 underline decoration-white/30 underline-offset-4 transition hover:text-white hover:decoration-white disabled:opacity-50';
+export const BOUTON_PLEIN = 'w-full rounded-xl bg-white py-3 text-sm font-semibold text-[#0a0a0e] transition hover:bg-white/85 disabled:opacity-50';
+export const BOUTON_CREUX = 'w-full rounded-xl border border-white/25 py-3 text-sm font-semibold text-white transition hover:border-white/60 disabled:opacity-50';
+
 // Trait arrondi des icônes du site ; épaisseur et taille restent à l'appel
 export const TRAIT_ROND = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
 

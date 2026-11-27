@@ -8,9 +8,12 @@ import { config } from '../config.js';
 
 const PAS = 30_000;
 const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+// Codes de secours : ni 0, O, 1 ni I, qui se confondent à la lecture
+const ALPHABET_SECOURS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 // Clé tirée du secret partagé avec Illusion, qui pourra vérifier le même code
 const cle = () => crypto.createHmac('sha256', config.illusion.secret).update('ovrane:deuxieme-facteur').digest();
+const empreinteSecours = (code) => crypto.createHmac('sha256', cle()).update(`secours:${code}`).digest('base64url');
 
 function chiffrer(octets) {
   const iv = crypto.randomBytes(12);
@@ -82,4 +85,23 @@ export async function activerDeuxiemeFacteur(email, code, maintenant = Date.now(
   await Session.deleteMany({ utilisateur: compte.id });
   oublierComptes();
   return true;
+}
+
+// Dix codes de secours neufs à la place des anciens, gardés en empreinte
+export async function nouveauxCodesSecours(utilisateur) {
+  const codes = Array.from({ length: 10 }, () => Array.from(crypto.randomBytes(10), (octet) => ALPHABET_SECOURS[octet & 31]).join(''));
+  await User.updateOne({ id: utilisateur }, { $set: { 'deuxiemeFacteur.secours': codes.map(empreinteSecours) } });
+  return codes.map((code) => `${code.slice(0, 5)}-${code.slice(5)}`);
+}
+
+// Code de l'application ou code de secours, chacun servi une seule fois
+export async function facteurValide(compte, code) {
+  if (typeof code !== 'string') return false;
+  const saisi = code.replace(/[\s-]/g, '').toUpperCase();
+  if (/^\d{6}$/.test(saisi)) return codeValide(compte, saisi);
+  if (!/^[A-HJ-NP-Z2-9]{10}$/.test(saisi)) return false;
+  // Retiré de la liste d'un seul geste : deux usages simultanés, un seul passe
+  const empreinte = empreinteSecours(saisi);
+  const { matchedCount } = await User.updateOne({ id: compte.id, 'deuxiemeFacteur.secours': empreinte }, { $pull: { 'deuxiemeFacteur.secours': empreinte } });
+  return matchedCount === 1;
 }

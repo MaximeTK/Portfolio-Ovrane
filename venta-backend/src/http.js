@@ -54,11 +54,22 @@ export async function requireSession(req, res, next) {
   try {
     const session = await lireSession(req.get('x-ovrane-session'));
     if (!session) return sendError(res, 401, ERROR_MESSAGES.sessionRequired);
-    req.user = { id: session.utilisateur };
+    req.user = { id: session.utilisateur, session: session._id, preuveLe: session.preuveLe };
     next();
   } catch (error) {
     next(error);
   }
+}
+
+// bcryptjs calcule sur le fil principal : deux calculs à la fois au plus
+let calculs = 0;
+export function calculBorne(req, res, next) {
+  if (calculs >= 2) return sendError(res, 429, ERROR_MESSAGES.tooManyRequests);
+  calculs += 1;
+  res.on('close', () => {
+    calculs -= 1;
+  });
+  next();
 }
 
 export function limite(windowMs, limit, keyGenerator = clePourLimite, options = {}) {

@@ -131,6 +131,8 @@
 .ov .confirmer-signe{flex:none;display:grid;place-items:center;width:24px;height:24px;color:var(--erreur)}
 .ov .confirmer-signe svg{width:22px;height:22px}
 .ov .confirmer-detail{margin:8px 0 0 36px;font-size:var(--t-corps,.875rem);line-height:1.25rem;color:var(--texte-2);overflow-wrap:anywhere}
+.ov .confirmer-champs{margin:16px 0 0 36px}
+.ov .confirmer-champs .erreur-c{margin:0;font-size:var(--t-corps,.875rem);line-height:1.25rem;color:var(--erreur);overflow-wrap:anywhere}
 .ov .confirmer-gestes{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
 .ov.th-plein .verre.confirmer-f{box-shadow:var(--ombre-3)}
 .ov.th-plein .confirmer-f::backdrop{background:rgb(0 0 0 / .32)}

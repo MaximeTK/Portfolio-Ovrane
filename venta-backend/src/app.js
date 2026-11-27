@@ -6,6 +6,9 @@ import { requireService, limite, sendError, sendInternalError } from './http.js'
 import { ERROR_MESSAGES } from './messages.js';
 import { setupHealthRoute } from './routes/health.js';
 import { setupAuthRoutes } from './routes/auth.js';
+import { setupCompteRoutes } from './routes/compte.js';
+import { setupAdminRoutes } from './routes/admin.js';
+import { setupOauthRoutes } from './routes/oauth.js';
 import { setupChatRoutes } from './routes/chat.js';
 import { setupPreferencesRoutes } from './routes/preferences.js';
 import { setupTrackingRoutes } from './routes/tracking.js';
@@ -29,6 +32,9 @@ export function createApp({ openai }) {
   app.use(express.json());
 
   setupAuthRoutes(app);
+  setupCompteRoutes(app);
+  setupAdminRoutes(app);
+  setupOauthRoutes(app);
   setupChatRoutes(app, openai);
   setupPreferencesRoutes(app);
   setupTrackingRoutes(app);

@@ -4,31 +4,28 @@ import bcrypt from 'bcryptjs';
 import { User } from '../models/User.js';
 import { Passage } from '../models/Passage.js';
 import { Session } from '../models/Session.js';
+import { Jeton } from '../models/Jeton.js';
 import { creerSession, empreinte, estJeton, lireSession, oublierComptes, revoquerSession } from '../services/sessions.js';
-import { envoyerMail } from '../services/mails.js';
 import { demanderReinitialisation, reinitialiser } from '../services/reinitialisation.js';
-import { demanderVerification, verifier } from '../services/verification.js';
-import { compterVisite, profilPublic, PROFIL } from '../services/utilisateurs.js';
-import { signerVoix } from '../services/voix.js';
+import { demanderVerification, dernierEnvoi, verifier, verifierCode } from '../services/verification.js';
+import { PROFIL } from '../services/utilisateurs.js';
 import { defiResolu, nouveauDefi } from '../services/defi.js';
-import { appareilDe, marquerAppareil } from '../services/appareils.js';
-import { codeValide } from '../services/deuxiemeFacteur.js';
-import { sendError, egal, limite, requireSession } from '../http.js';
-import { config } from '../config.js';
-import { ERROR_MESSAGES, MAILS, MISC_MESSAGES } from '../messages.js';
+import { appareilDe } from '../services/appareils.js';
+import { codeValide, facteurValide } from '../services/deuxiemeFacteur.js';
+import { accueil, bienvenue, compteVu, connecter, creerJeton, domaineJetable, emailValide, essayerJeton, exigerPreuve, identifiant, journaliser,
+  lierFournisseur, neuf, ouvrirSession, parPreuve, prevenir, PROJECTION_COMPTE, SEPT_JOURS, sessionRecue } from '../services/comptes.js';
+import { calculBorne, sendError, limite, requireSession } from '../http.js';
+import { AVIS, ERROR_MESSAGES } from '../messages.js';
 import * as log from '../log.js';
 
 const QUINZE_MINUTES = 15 * 60 * 1000;
+const CINQ_MINUTES = 5 * 60 * 1000;
 // Comparé quand le compte n'existe pas : la réponse prend le même temps
 const HASH_FACTICE = '$2b$12$0L1gLi8C8ektlGfx8x6i3eeeWUWee6wpIA9Yn3PDcvG/i/M3lACEe';
 
-const identifiant = (valeur) => String(valeur ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 // 12 caractères dont 5 différents (CNIL 2022-100) ; bcrypt ne lit que 72 octets
 const motDePasseValide = (motDePasse) => typeof motDePasse === 'string' && motDePasse.length >= 12
   && Buffer.byteLength(motDePasse) <= 72 && new Set(motDePasse).size >= 5;
-// Longueur bornée avant la regex, quadratique sur une longue suite de points
-const emailValide = (email) => email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-const sessionRecue = (req) => req.get('x-ovrane-session');
 // Photo du compte : un carré réduit par le site, JPEG, PNG ou WebP
 const PHOTO = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
 const PHOTO_MAX = 90 * 1024;
@@ -36,18 +33,6 @@ const SIGNATURES = { jpeg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47] };
 const imageValide = (octets, type) => (type === 'webp'
   ? octets.toString('latin1', 0, 4) === 'RIFF' && octets.toString('latin1', 8, 12) === 'WEBP'
   : SIGNATURES[type].every((octet, i) => octets[i] === octet));
-// L'accueil part signé : la voix du serveur ne lit que ses propres textes
-const dit = (reply) => ({ reply, voix: signerVoix(reply) });
-const accueil = (user) => ({ ...dit(MISC_MESSAGES.welcomeBack(user.name)), userProfile: profilPublic(user, false), activeUserId: user.id });
-const bienvenue = (user) => ({ ...dit(MISC_MESSAGES.welcomeNew(user.name)), userProfile: profilPublic(user), activeUserId: user.id });
-// Compteurs et listes d'un profil neuf, visite d'arrivée comptée
-const neuf = () => ({ visitCount: 1, lastVisit: new Date(), ipHashes: [], visitedLinks: [], preferences: {}, messageCount: 0, conversations: [] });
-
-// Nouvelle session, marque d'appareil ; celle reçue est révoquée (rotation)
-async function ouvrirSession(req, utilisateur, passwordHash) {
-  await revoquerSession(sessionRecue(req));
-  return { session: await creerSession(utilisateur), appareil: marquerAppareil(utilisateur, passwordHash) };
-}
 
 async function reprendreVisiteur(req, res, next) {
   try {
@@ -85,22 +70,11 @@ async function compteVise(req, res, next) {
   try {
     const ident = identifiant(req.body?.identifier);
     req.compte = ident ? await User.findOne({ $or: [{ nameNormalized: ident }, { email: ident }] },
-      { _id: 0, id: 1, passwordHash: 1, deuxiemeFacteur: 1 }).lean() : null;
+      { _id: 0, id: 1, passwordHash: 1, deuxiemeFacteur: 1, etat: 1 }).lean() : null;
     next();
   } catch (error) {
     next(error);
   }
-}
-
-// bcryptjs calcule sur le fil principal : deux connexions à la fois au plus
-let calculs = 0;
-function calculBorne(req, res, next) {
-  if (calculs >= 2) return sendError(res, 429, ERROR_MESSAGES.tooManyRequests);
-  calculs += 1;
-  res.on('close', () => {
-    calculs -= 1;
-  });
-  next();
 }
 
 async function creerVisiteur(req, res, next) {
@@ -121,20 +95,34 @@ export function setupAuthRoutes(app) {
     skip: (req) => appareilDe(req.get('x-ovrane-appareil'), req.compte),
     skipSuccessfulRequests: true,
   });
+  // Codes ratés à l'étape : 10 par compte, quelles que soient l'étape et l'IP
+  const parCompteCode = limite(QUINZE_MINUTES, 10, (req) => req.etape?.utilisateur ?? 'etape-invalide', { skipSuccessfulRequests: true });
+  const etapeVisee = async (req, res, next) => {
+    try {
+      req.etape = await essayerJeton('etape', req.body?.etape);
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
 
   // Seule la création compte dans la limite des visiteurs, défi résolu
   app.post('/api/auth/visitor', reprendreVisiteur, exigerDefi, limite(60 * 60 * 1000, 10), creerVisiteur);
 
   app.post('/api/auth/register', parIp, async (req, res, next) => {
     try {
-      const { pseudo, email, password, inviteCode } = req.body || {};
-      if (!pseudo || !email || !password || !inviteCode) return sendError(res, 400, ERROR_MESSAGES.fieldsRequired);
-      if (!config.inviteCode || !egal(String(inviteCode).trim(), config.inviteCode)) return sendError(res, 403, ERROR_MESSAGES.inviteInvalid);
+      const { pseudo, email, password, conditions } = req.body || {};
+      if (!pseudo || !email || !password) return sendError(res, 400, ERROR_MESSAGES.fieldsRequired);
+      if (conditions !== true) return sendError(res, 400, ERROR_MESSAGES.conditionsRequises);
       const emailNorm = identifiant(email);
       if (!emailValide(emailNorm)) return sendError(res, 400, ERROR_MESSAGES.emailInvalid);
+      if (domaineJetable(emailNorm)) return sendError(res, 400, ERROR_MESSAGES.emailJetable);
       if (!motDePasseValide(password)) return sendError(res, 400, ERROR_MESSAGES.passwordLength);
       const name = String(pseudo).trim();
       if (!/^[a-zA-Z0-9\s\-_]{1,25}$/.test(name)) return sendError(res, 400, ERROR_MESSAGES.pseudoInvalid);
+      // Preuve de travail des visiteurs, à plat ou sous « defi »
+      const preuve = req.body.defi?.constructor === Object ? req.body.defi : req.body;
+      if (!(await defiResolu(preuve.defi, preuve.solution))) return res.status(403).json({ error: ERROR_MESSAGES.defiRequis, ...nouveauDefi() });
 
       const nameNormalized = identifiant(name);
       // Haché avant la recherche : un pseudo ou un email pris ne répond pas plus vite
@@ -142,9 +130,11 @@ export function setupAuthRoutes(app) {
       if (await User.exists({ $or: [{ nameNormalized }, { email: emailNorm }] })) return sendError(res, 409, ERROR_MESSAGES.accountTaken);
 
       const id = crypto.createHash('sha256').update(`name:${nameNormalized}`).digest('hex').slice(0, 16);
-      const user = { name, nameNormalized, id, email: emailNorm, passwordHash, ...neuf() };
+      const maintenant = new Date();
+      const user = { name, nameNormalized, id, email: emailNorm, passwordHash, ...neuf(), conditionsAccepteesLe: maintenant,
+        verifierAvantLe: new Date(maintenant.getTime() + SEPT_JOURS) };
       await User.create(user);
-      res.json({ ...bienvenue(user), ...await ouvrirSession(req, id, passwordHash) });
+      res.json({ ...bienvenue(user), ...await ouvrirSession(req, id, passwordHash), compte: compteVu(user) });
       // Après la réponse : l'adresse se prouve par le lien, avant d'ouvrir Illusion
       demanderVerification({ id, name, email: emailNorm }).catch((error) => log.error('[AUTH] vérification :', error.message));
     } catch (error) {
@@ -159,17 +149,39 @@ export function setupAuthRoutes(app) {
       if (!identifier || !password) return sendError(res, 400, ERROR_MESSAGES.loginRequired);
 
       const { compte } = req;
-      // Second facteur enrôlé : les six derniers caractères portent le code
-      const code = compte?.deuxiemeFacteur?.activeLe ? String(password).slice(-6) : null;
-      const motDePasse = code === null ? String(password) : String(password).slice(0, -6);
+      const motDePasse = String(password);
+      const facteur = Boolean(compte?.deuxiemeFacteur?.activeLe);
       const valide = await bcrypt.compare(motDePasse, compte?.passwordHash || HASH_FACTICE);
-      if (!compte?.passwordHash || !valide || (code !== null && !(await codeValide(compte, code)))) {
+      // Ancien client : le code collé à la fin du mot de passe
+      const colle = !valide && facteur && Boolean(compte.passwordHash) && /\d{6}$/.test(motDePasse)
+        && await bcrypt.compare(motDePasse.slice(0, -6), compte.passwordHash) && await codeValide(compte, motDePasse.slice(-6));
+      if (!compte?.passwordHash || !(valide || colle)) {
         log.warn('[AUTH] Échec de connexion :', compte ? `compte ${compte.id}` : 'identifiant inconnu');
         return sendError(res, 401, ERROR_MESSAGES.invalidCredentials);
       }
+      if (compte.etat === 'suspendu') return sendError(res, 403, ERROR_MESSAGES.compteSuspendu);
+      // Second facteur actif : le code a son étape, cinq minutes et cinq essais
+      if (facteur && !colle) return res.json({ deuxiemeFacteur: true, etape: await creerJeton('etape', compte.id, CINQ_MINUTES) });
+      res.json(await connecter(req, compte));
+    } catch (error) {
+      next(error);
+    }
+  });
 
-      const user = await compterVisite(compte.id);
-      res.json({ ...accueil(user), ...await ouvrirSession(req, user.id, compte.passwordHash) });
+  // Seconde étape : code de l'application ou code de secours
+  app.post('/api/auth/login/code', parIp, etapeVisee, parCompteCode, async (req, res, next) => {
+    try {
+      const { etape } = req;
+      const compte = etape && await User.findOne({ id: etape.utilisateur }, { _id: 0, id: 1, name: 1, email: 1, emailVerifieLe: 1, passwordHash: 1,
+        deuxiemeFacteur: 1, etat: 1 }).lean();
+      if (!compte) return sendError(res, 401, ERROR_MESSAGES.etapeInvalide);
+      if (!(await facteurValide(compte, req.body?.code))) return sendError(res, 401, ERROR_MESSAGES.codeIncorrect);
+      await Jeton.deleteOne({ _id: etape._id });
+      if (compte.etat === 'suspendu') return sendError(res, 403, ERROR_MESSAGES.compteSuspendu);
+      // Un rattachement de fournisseur attendait ce code
+      const lien = etape.donnees?.lier;
+      if (lien && !(await lierFournisseur(req, compte, lien.fournisseur, lien))) return sendError(res, 409, ERROR_MESSAGES.oauthAutreCompte);
+      res.json(await connecter(req, compte));
     } catch (error) {
       next(error);
     }
@@ -180,9 +192,11 @@ export function setupAuthRoutes(app) {
     try {
       const { passage } = req.body || {};
       const demande = estJeton(passage) && await Passage.findOneAndDelete({ _id: empreinte(passage), expireLe: { $gt: new Date() } }).lean();
-      const compte = demande && await User.findOne({ id: demande.utilisateur }, { _id: 0, id: 1, passwordHash: 1 }).lean();
+      const compte = demande && await User.findOne({ id: demande.utilisateur }, { _id: 0, id: 1, passwordHash: 1, etat: 1 }).lean();
       if (!compte) return sendError(res, 401, ERROR_MESSAGES.passageInvalide);
-      res.json({ connecte: true, ...await ouvrirSession(req, compte.id, compte.passwordHash) });
+      if (compte.etat === 'suspendu') return sendError(res, 403, ERROR_MESSAGES.compteSuspendu);
+      // Un passage ne prouve aucune saisie récente : session sans preuve
+      res.json({ connecte: true, ...await ouvrirSession(req, compte.id, compte.passwordHash, { libelle: 'Ovrane.exe', preuve: false }) });
     } catch (error) {
       next(error);
     }
@@ -200,7 +214,7 @@ export function setupAuthRoutes(app) {
     try {
       const { jeton, password } = req.body || {};
       if (!motDePasseValide(password)) return sendError(res, 400, ERROR_MESSAGES.passwordLength);
-      if (!(await reinitialiser(jeton, password))) return sendError(res, 400, ERROR_MESSAGES.reinitInvalide);
+      if (!(await reinitialiser(jeton, password, req))) return sendError(res, 400, ERROR_MESSAGES.reinitInvalide);
       res.json({ reinitialise: true });
     } catch (error) {
       next(error);
@@ -211,20 +225,20 @@ export function setupAuthRoutes(app) {
   app.get('/api/auth/compte', async (req, res, next) => {
     try {
       const session = await lireSession(sessionRecue(req));
-      const user = session && await User.findOne({ id: session.utilisateur }, { _id: 0, name: 1, email: 1, emailVerifieLe: 1, photo: 1 }).lean();
-      res.json({ compte: user?.email ? { pseudo: user.name, email: user.email, emailVerifie: Boolean(user.emailVerifieLe),
-        ...(user.photo ? { photo: user.photo } : {}) } : null });
+      const user = session && await User.findOne({ id: session.utilisateur }, PROJECTION_COMPTE).lean();
+      res.json({ compte: user?.email ? compteVu(user) : null });
     } catch (error) {
       next(error);
     }
   });
 
-  // Nouveau lien pour l'adresse de la session, 3 par heure ; sinon déjà vérifiée
+  // Nouveaux lien et code : 3 envois par heure, une minute d'écart
   const parCompte = limite(60 * 60 * 1000, 3, (req) => req.user.id);
   app.post('/api/auth/verification', requireSession, parCompte, async (req, res, next) => {
     try {
       const user = await User.findOne({ id: req.user.id }, { _id: 0, id: 1, name: 1, email: 1, emailVerifieLe: 1 }).lean();
       if (!user?.email) return sendError(res, 400, ERROR_MESSAGES.illusionAccountRequired);
+      if (!user.emailVerifieLe && Date.now() - (await dernierEnvoi(user.id)) < 60_000) return sendError(res, 429, ERROR_MESSAGES.verificationTropTot);
       res.json({ envoye: true });
       if (!user.emailVerifieLe) demanderVerification(user).catch((error) => log.error('[AUTH] vérification :', error.message));
     } catch (error) {
@@ -232,27 +246,32 @@ export function setupAuthRoutes(app) {
     }
   });
 
-  // Depuis le compte : l'actuel prouvé, toutes les sessions fermées, une neuve
-  const parChangement = limite(QUINZE_MINUTES, 5, (req) => req.user.id, { skipSuccessfulRequests: true });
-  app.post('/api/auth/mot-de-passe', requireSession, calculBorne, parChangement, async (req, res, next) => {
+  // Code à 6 chiffres de l'e-mail, saisi depuis la session du compte
+  app.post('/api/auth/verifier-code', parIp, requireSession, async (req, res, next) => {
     try {
-      const { actuel, nouveau } = req.body || {};
+      const user = await User.findOne({ id: req.user.id }, PROJECTION_COMPTE).lean();
+      if (!user?.email) return sendError(res, 400, ERROR_MESSAGES.illusionAccountRequired);
+      if (!user.emailVerifieLe && !(await verifierCode(user.id, req.body?.code))) return sendError(res, 400, ERROR_MESSAGES.codeInvalide);
+      res.json({ compte: compteVu({ ...user, emailVerifieLe: user.emailVerifieLe ?? new Date() }) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Preuve récente, sessions fermées, une neuve ; « actuel » vaut motDePasse
+  app.post('/api/auth/mot-de-passe', requireSession, calculBorne, parPreuve, exigerPreuve, async (req, res, next) => {
+    try {
+      const { nouveau } = req.body || {};
       if (!motDePasseValide(nouveau)) return sendError(res, 400, ERROR_MESSAGES.passwordLength);
-      const compte = await User.findOne({ id: req.user.id }, { _id: 0, id: 1, name: 1, email: 1, passwordHash: 1, deuxiemeFacteur: 1 }).lean();
-      if (!compte?.passwordHash) return sendError(res, 400, ERROR_MESSAGES.illusionAccountRequired);
-      // Second facteur enrôlé : comme à la connexion, le code suit le mot de passe
-      const code = compte.deuxiemeFacteur?.activeLe ? String(actuel ?? '').slice(-6) : null;
-      const motDePasse = code === null ? String(actuel ?? '') : String(actuel).slice(0, -6);
-      if (!(await bcrypt.compare(motDePasse, compte.passwordHash)) || (code !== null && !(await codeValide(compte, code)))) {
-        return sendError(res, 401, ERROR_MESSAGES.motDePasseActuel);
-      }
+      const { compte } = req;
       const passwordHash = await bcrypt.hash(nouveau, 12);
       await User.updateOne({ id: compte.id }, { $set: { passwordHash, motDePasseChangeLe: new Date() } });
       await Session.deleteMany({ utilisateur: compte.id });
       oublierComptes();
       log.info('[AUTH] Mot de passe changé depuis le compte :', compte.id);
+      journaliser(req, compte.id, 'mot-de-passe-change');
       res.json({ change: true, ...await ouvrirSession(req, compte.id, passwordHash) });
-      envoyerMail(compte.email, MAILS.motDePasseChange(compte.name)).catch((error) => log.error('[AUTH] avis de changement :', error.message));
+      prevenir(compte, AVIS.motDePasseChange);
     } catch (error) {
       next(error);
     }

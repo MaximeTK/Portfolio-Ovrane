@@ -2,7 +2,6 @@
 Object.assign(process.env, {
   NODE_ENV: 'test',
   SERVICE_SECRET: 'secret-de-test',
-  INVITE_CODE: 'invitation-de-test',
   OPENAI_API_KEY: 'sk-test-local',
   CARTESIA_API_KEY: '',
   ELEVEN_API_KEY: '',

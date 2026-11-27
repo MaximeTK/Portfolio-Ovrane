@@ -12,8 +12,12 @@ import { RedirectLog } from '../src/models/RedirectLog.js';
 import { Budget } from '../src/models/Budget.js';
 import { Verification } from '../src/models/Verification.js';
 import { Defi } from '../src/models/Defi.js';
+import { Jeton } from '../src/models/Jeton.js';
+import { JournalSecurite } from '../src/models/JournalSecurite.js';
+import { AutorisationLogiciel } from '../src/models/AutorisationLogiciel.js';
 import { zerosEnTete } from '../src/services/defi.js';
 import { createApp } from '../src/app.js';
+import { config } from '../src/config.js';
 
 const valeur = (doc, chemin) => chemin.split('.').reduce((v, cle) => v?.[cle], doc);
 // Copie profonde des objets simples ; dates et tampons restent partagés
@@ -24,6 +28,13 @@ function ecrire(doc, chemin, v) {
   const cles = chemin.split('.');
   const fin = cles.pop();
   cles.reduce((objet, cle) => (objet[cle] ??= {}), doc)[fin] = v;
+}
+
+function effacer(doc, chemin) {
+  const cles = chemin.split('.');
+  const fin = cles.pop();
+  const parent = cles.reduce((objet, cle) => objet?.[cle], doc);
+  if (parent) delete parent[fin];
 }
 
 function correspond(doc, filtre) {
@@ -37,7 +48,10 @@ function correspond(doc, filtre) {
         if (op === '$gte') return v >= x;
         if (op === '$lt') return v < x;
         if (op === '$in') return x.includes(v);
+        if (op === '$ne') return v !== x;
         if (op === '$exists') return (v !== undefined) === x;
+        if (op === '$regex') return typeof v === 'string' && new RegExp(x, attendu.$options).test(v);
+        if (op === '$options') return true;
         throw new Error(`Opérateur non simulé : ${op}`);
       });
     }
@@ -77,7 +91,8 @@ function appliquer(doc, maj) {
       else if (op === '$addToSet') ecrire(doc, chemin, [...new Set([...(valeur(doc, chemin) ?? []), v])]);
       else if (op === '$push') ecrire(doc, chemin, [...(valeur(doc, chemin) ?? []), ...v.$each].slice(v.$slice ?? 0));
       else if (op === '$max') { if (valeur(doc, chemin) == null || v > valeur(doc, chemin)) ecrire(doc, chemin, v); }
-      else if (op === '$unset') delete doc[chemin];
+      else if (op === '$pull') ecrire(doc, chemin, (valeur(doc, chemin) ?? []).filter((x) => x !== v));
+      else if (op === '$unset') effacer(doc, chemin);
       else throw new Error(`Mise à jour non simulée : ${op}`);
     }
   }
@@ -103,6 +118,28 @@ function simuler(Modele) {
   const trouver = (filtre) => docs.find((doc) => correspond(doc, filtre));
   Object.assign(Modele, {
     findOne: (filtre, projection) => requete(projeter(trouver(filtre), projection)),
+    // Tri, saut et limite appliqués dans cet ordre, comme MongoDB
+    find: (filtre, projection) => {
+      let liste = docs.filter((doc) => correspond(doc, filtre));
+      const curseur = {
+        sort: (tri) => {
+          const [[cle, sens]] = Object.entries(tri);
+          liste = [...liste].sort((a, b) => ((valeur(a, cle) ?? 0) > (valeur(b, cle) ?? 0) ? sens : (valeur(a, cle) ?? 0) < (valeur(b, cle) ?? 0) ? -sens : 0));
+          return curseur;
+        },
+        skip: (n) => {
+          liste = liste.slice(n);
+          return curseur;
+        },
+        limit: (n) => {
+          liste = liste.slice(0, n);
+          return curseur;
+        },
+        lean: async () => liste.map((doc) => projeter(doc, projection)),
+      };
+      return curseur;
+    },
+    countDocuments: async (filtre) => docs.filter((doc) => correspond(doc, filtre)).length,
     findById: (id, projection) => requete(projeter(docs.find((doc) => String(doc._id) === String(id)), projection)),
     exists: async (filtre) => (trouver(filtre) ? { _id: 1 } : null),
     create: async (doc) => {
@@ -161,7 +198,14 @@ export const base = {
   budgets: simuler(Budget),
   verifications: simuler(Verification),
   defis: simuler(Defi),
+  jetons: simuler(Jeton),
+  journal: simuler(JournalSecurite),
+  autorisations: simuler(AutorisationLogiciel),
 };
+
+// Octets d'une clé base32 (RFC 4648), lus comme par l'application
+export const octetsBase32 = (texte) => Buffer.from([...texte].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0'))
+  .join('').match(/.{8}/g).map((octet) => parseInt(octet, 2)));
 
 // Le modèle simulé répond par modele.repondre, que chaque test peut remplacer
 export const appelsOpenAI = [];
@@ -238,8 +282,38 @@ export async function creerVisiteur(options = {}) {
   return appeler('/api/auth/visitor', { method: 'POST', ...options, body: { ...options.body, defi: refus.json.defi, solution: resoudre(refus.json) } });
 }
 
+// Nouveau compte : comme un visiteur, la seconde demande paie le défi
+export async function inscrire(body, options = {}) {
+  const corps = { conditions: true, ...body };
+  const refus = await appeler('/api/auth/register', { method: 'POST', ...options, body: corps });
+  if (refus.status !== 403 || !refus.json?.defi) return refus;
+  return appeler('/api/auth/register', { method: 'POST', ...options, body: { ...corps, defi: refus.json.defi, solution: resoudre(refus.json) } });
+}
+
 // Nouveau visiteur et sa session
 export async function visiteur() {
   const { json } = await creerVisiteur();
   return { id: json.activeUserId, session: json.session.jeton };
+}
+
+// Brevo simulé ; l'envoi suit la réponse, d'où l'attente des e-mails
+export async function avecBrevo(corps) {
+  const fetchReel = globalThis.fetch;
+  const envois = [];
+  Object.assign(config.mails, { brevoKey: 'cle-brevo-de-test', expediteur: 'Ovrane <compte@exemple.fr>' });
+  globalThis.fetch = (url, init) => {
+    if (!String(url).startsWith('https://api.brevo.com/')) return fetchReel(url, init);
+    envois.push({ cle: init.headers['api-key'], ...JSON.parse(init.body) });
+    return Promise.resolve(new Response('{"messageId":"<mail-de-test>"}', { status: 201 }));
+  };
+  const mails = async (n) => {
+    for (let i = 0; i < 500 && envois.length < n; i += 1) await new Promise((resolve) => setImmediate(resolve));
+    return envois;
+  };
+  try {
+    await corps(mails);
+  } finally {
+    globalThis.fetch = fetchReel;
+    Object.assign(config.mails, { brevoKey: undefined, expediteur: undefined });
+  }
 }

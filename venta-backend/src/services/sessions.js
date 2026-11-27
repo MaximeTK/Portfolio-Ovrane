@@ -18,10 +18,11 @@ export const estJeton = (jeton) => typeof jeton === 'string' && /^[A-Za-z0-9_-]{
 
 export const nouveauJeton = () => crypto.randomBytes(32).toString('base64url');
 
-export async function creerSession(utilisateur) {
+export async function creerSession(utilisateur, { appareil, preuve = false } = {}) {
   const jeton = nouveauJeton();
   const maintenant = new Date();
-  await Session.create({ _id: empreinte(jeton), utilisateur, creeLe: maintenant, vuLe: maintenant, expireLe: new Date(maintenant.getTime() + DUREE) });
+  await Session.create({ _id: empreinte(jeton), utilisateur, ...(appareil ? { appareil } : {}), ...(preuve ? { preuveLe: maintenant } : {}),
+    creeLe: maintenant, vuLe: maintenant, expireLe: new Date(maintenant.getTime() + DUREE) });
   // Le cookie vit jusqu'au plafond : la base seule juge l'expiration glissante
   return { jeton, expireLe: new Date(maintenant.getTime() + DUREE_MAX) };
 }
@@ -37,6 +38,13 @@ export async function lireSession(jeton) {
   return session;
 }
 
+// Sessions valables d'un compte, la plus récemment vue d'abord
+export function sessionsDe(utilisateur) {
+  const maintenant = new Date();
+  return Session.find({ utilisateur, expireLe: { $gt: maintenant }, creeLe: { $gt: new Date(maintenant - DUREE_MAX) } },
+    { _id: 1, appareil: 1, creeLe: 1, vuLe: 1 }).sort({ vuLe: -1 }).lean();
+}
+
 export const oublierComptes = () => memoire.clear();
 
 export async function revoquerSession(jeton) {
@@ -46,7 +54,7 @@ export async function revoquerSession(jeton) {
 
 async function lireCompte(jeton) {
   const session = await lireSession(jeton);
-  const user = session && await User.findOne({ id: session.utilisateur }, { _id: 0, email: 1, emailVerifieLe: 1, 'deuxiemeFacteur.activeLe': 1 }).lean();
+  const user = session && await User.findOne({ id: session.utilisateur }, { _id: 0, email: 1, emailVerifieLe: 1, 'deuxiemeFacteur.activeLe': 1, role: 1, etat: 1 }).lean();
   return { session, user };
 }
 
@@ -64,7 +72,7 @@ export function compteDeSession(jeton) {
     if (memoire.get(cle) === entree) memoire.delete(cle);
   };
   entree.lecture.then(({ user }) => {
-    if (!user?.email || !user.emailVerifieLe) oublier();
+    if (!user?.email || !user.emailVerifieLe || user.etat === 'suspendu') oublier();
   }, oublier);
   return entree.lecture;
 }

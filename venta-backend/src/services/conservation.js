@@ -1,5 +1,6 @@
 /** Rien n'est gardé au-delà de 90 jours sans activité */
 import { User } from '../models/User.js';
+import { Session } from '../models/Session.js';
 import { RedirectLog } from '../models/RedirectLog.js';
 import { IllusionCandidature } from '../models/IllusionCandidature.js';
 import { config } from '../config.js';
@@ -28,7 +29,12 @@ export async function purger(maintenant = Date.now()) {
     { jeton: { $exists: false }, timestamp: { $lt: limite } },
     { jeton: { $in: jetons.filter((jeton) => !actifs.has(jeton)) } },
   ] });
-  return { visiteursSupprimes: visiteurs.deletedCount, comptesAlleges: comptes.modifiedCount, clicsSupprimes: clics.deletedCount };
+  // Jamais vérifié à l'échéance posée à l'inscription : le compte part
+  const nonVerifies = await User.distinct('id', { verifierAvantLe: { $lt: new Date(maintenant) }, emailVerifieLe: { $exists: false } });
+  const supprimes = nonVerifies.length ? await User.deleteMany({ id: { $in: nonVerifies }, emailVerifieLe: { $exists: false } }) : { deletedCount: 0 };
+  if (nonVerifies.length) await Session.deleteMany({ utilisateur: { $in: nonVerifies } });
+  return { visiteursSupprimes: visiteurs.deletedCount, comptesAlleges: comptes.modifiedCount, clicsSupprimes: clics.deletedCount,
+    nonVerifiesSupprimes: supprimes.deletedCount };
 }
 
 // L'ancien index TTL des clics cède la place à la purge par activité

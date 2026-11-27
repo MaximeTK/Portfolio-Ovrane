@@ -34,7 +34,7 @@ function Adresses() {
   }, relire);
 
   // Les adresses fixe et de suivi se coupent comme les autres, en tête
-  const adresses = [...(lu?.fixe ? [{ ...lu.fixe, site: 'Adresse fixe' }] : []), ...(lu?.suivi ? [{ ...lu.suivi, site: 'Adresse de suivi' }] : []), ...(lu?.adresses ?? [])];
+  const adresses = [...(lu?.fixe ? [{ ...lu.fixe, site: 'Adresse fixe' }] : []), ...(lu?.suivi ? [{ ...lu.suivi, site: 'Adresse Ovrane' }] : []), ...(lu?.adresses ?? [])];
   return (
     <Fenetre id="adresses" as="main" className="tableau" aria-label="Adresses" titrePrise="Glisser pour détacher les adresses">
       <div className="outils">

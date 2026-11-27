@@ -310,6 +310,30 @@ test('relais Illusion : le même plafond par compte que par IP, plusieurs IP ne 
   assert.equal(await restant('203.0.113.72'), premier - 1, 'compté pour le compte, IP neuve ou non');
 });
 
+test('relais Illusion : rôle et identifiant du compte relayés, jamais ceux du client ; admin sans double authentification relayé en utilisateur ; suspendu refusé', async () => {
+  const essai = async (utilisateur) => {
+    const res = await envoyer('/api/illusion/app/candidatures', { session: sessionNeuve(utilisateur), entetes: { 'X-Ovrane-Role': 'admin', 'X-Ovrane-Compte': 'cpirate' } });
+    return { status: res.status, json: res.json, role: recues.at(-1).headers['x-ovrane-role'], compte: recues.at(-1).headers['x-ovrane-compte'] };
+  };
+  const simple = await essai('cillusion01');
+  assert.deepEqual([simple.status, simple.role, simple.compte], [200, 'utilisateur', 'cillusion01']);
+
+  base.users.push({ id: 'cadmin01', name: 'Admin', nameNormalized: 'admin', email: 'admin@exemple.test', emailVerifieLe: new Date(), role: 'admin', visitCount: 1, conversations: [] });
+  assert.deepEqual([(await essai('cadmin01')).role], ['utilisateur'], 'admin sans double authentification');
+  base.users.find((u) => u.id === 'cadmin01').deuxiemeFacteur = { activeLe: new Date() };
+  assert.deepEqual(Object.values(await essai('cadmin01')).slice(2), ['admin', 'cadmin01']);
+
+  const avant = recues.length;
+  base.users.push({ id: 'csuspendu', name: 'Suspendu', nameNormalized: 'suspendu', email: 'suspendu@exemple.test', emailVerifieLe: new Date(), etat: 'suspendu',
+    visitCount: 1, conversations: [] });
+  const session = sessionNeuve('csuspendu');
+  const refus = await envoyer('/api/illusion/app/candidatures', { session });
+  assert.deepEqual([refus.status, refus.json], [403, { error: ERROR_MESSAGES.compteSuspendu }]);
+  assert.equal(recues.length, avant, 'rien n\'atteint Illusion');
+  base.users.find((u) => u.id === 'csuspendu').etat = 'actif';
+  assert.equal((await envoyer('/api/illusion/app/candidatures', { session })).status, 200, 'un refus se relit à chaque appel');
+});
+
 test('relais Illusion : le compte du serveur s\'ouvre avec un second facteur seul ; en production, tout compte s\'il n\'est pas déclaré', async () => {
   const serveur = base.users.find((u) => u.id === 'cillusion01');
   base.users.push({ id: 'cautre2f', name: 'Autre', nameNormalized: 'autre2f', email: 'autre2f@exemple.test', emailVerifieLe: new Date(), visitCount: 1, conversations: [] });

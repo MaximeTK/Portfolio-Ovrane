@@ -89,4 +89,5 @@ export const ICONES_ADMIN: Record<string, ReactNode> = {
   metriques: ICONES.courbe,
   'parametres-serveur': ICONES.serveur,
   'pages-lourdes': ICONES.bouclier,
+  comptes: ICONES.contacts,
 };

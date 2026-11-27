@@ -8,6 +8,8 @@ import { optionsCookie } from './origine';
 const SESSION_COOKIE = 'ovrane_session';
 // Marque d'appareil déjà connecté : un tiers ne bloque pas le titulaire
 const APPAREIL_COOKIE = 'ovrane_appareil';
+// Une session dure 180 jours au plus : un `token` seul garde ce cookie autant
+const SESSION_MAX = 180 * 24 * 60 * 60 * 1000;
 
 // En production, secret et sessions ne partent qu'en https, sauf en local
 function backendUrl(): string {
@@ -109,17 +111,26 @@ export async function relayerJson(request: NextRequest, path: string, init: Forw
   }
   const data: Record<string, unknown> | null = response ? await response.json().catch(() => null) : null;
   if (!response || !data) return NextResponse.json({ error: INDISPONIBLE }, { status: response ? 502 : 503 });
+  // Une liste (sessions, fournisseurs) passe telle quelle : rien à en retirer
+  if (Array.isArray(data)) return NextResponse.json(data, { status: response.status, headers: { 'Cache-Control': 'no-store' } });
 
-  const { session, appareil, ...corps } = data;
+  const { session, appareil, token, ...corps } = data;
   const relaye = NextResponse.json(corps, { status: response.status });
   // Compte, historique, préférences : aucun cache ne les garde
   relaye.headers.set('Cache-Control', 'no-store');
+  // Session neuve : { jeton, expireLe }, ou un `token` seul
+  const neuve = typeof token === 'string' ? { jeton: token, expireLe: new Date(Date.now() + SESSION_MAX).toISOString() } : session;
   // Cookies httpOnly pour la session et la marque d'appareil, hors de la page
-  for (const [nom, cookie] of [[SESSION_COOKIE, session], [APPAREIL_COOKIE, appareil]] as const) {
+  for (const [nom, cookie] of [[SESSION_COOKIE, neuve], [APPAREIL_COOKIE, appareil]] as const) {
     const { jeton, expireLe } = (cookie ?? {}) as { jeton?: string; expireLe?: string };
     if (!jeton) continue;
     relaye.cookies.set(nom, jeton, optionsCookie(request.nextUrl, expireLe ? new Date(expireLe) : undefined));
   }
   if (corps.deconnexion === true) relaye.cookies.delete(SESSION_COOKIE);
+  // Compte supprimé : rien de lui ne reste dans le navigateur
+  if (response.ok && path === '/api/auth/supprimer') {
+    relaye.cookies.delete(SESSION_COOKIE);
+    relaye.cookies.delete(APPAREIL_COOKIE);
+  }
   return relaye;
 }

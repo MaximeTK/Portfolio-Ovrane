@@ -1,4 +1,4 @@
-/* Page Compte : photo, identité, mot de passe et session, en colonnes. */
+/* Page Compte : identité, adresse, sécurité, appareils et session, en colonnes. */
 .ov [data-fen=compte]{display:flex;flex-direction:column}
 .ov [data-fen=compte] .titre-groupe{cursor:default;color:rgb(var(--encre))}
 .ov [data-fen=compte] .form-colonnes{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px 28px;padding:14px 20px 14px 24px}
@@ -9,3 +9,20 @@
 .ov [data-fen=compte] .photo-c{display:flex;align-items:center;gap:18px}
 .ov [data-fen=compte] .photo-c .bl-avatar{width:88px;height:80px;margin:0;font-size:24px}
 .ov [data-fen=compte] .gestes-c{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+/* Gestes en ligne ; le changement d'adresse en attente avant le formulaire. */
+.ov [data-fen=compte] .gestes-c.ligne{flex-direction:row;flex-wrap:wrap}
+.ov [data-fen=compte] .attente-c{margin-bottom:12px}
+/* Double authentification : QR sur blanc pour la lecture, codes sur deux colonnes. */
+.ov [data-fen=compte] .qr-c{align-self:flex-start;width:168px;height:168px;margin-bottom:12px;padding:8px;background:#fff}
+.ov [data-fen=compte] :is(.mono-c,.codes-c){font-family:var(--font-geist-mono),ui-monospace,monospace}
+.ov [data-fen=compte] .codes-c{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin-bottom:12px;font-size:var(--t-corps,12.5px);color:rgb(var(--encre))}
+/* Appareils : le nom, puis la dernière activité ; le geste à droite. */
+.ov [data-fen=compte] .appareils-c{margin-bottom:12px}
+.ov [data-fen=compte] .app-c{display:flex;flex-direction:column;min-width:0;padding:6px 0}
+.ov [data-fen=compte] .app-c b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov [data-fen=compte] .app-c small{font-size:var(--t-petit,11px);color:rgb(var(--encre) / var(--opaque, .6))}
+/* L'avis du dernier geste, au bas de la fenêtre ; un clic le ferme. */
+.ov [data-fen=compte] .avis{position:absolute;left:14px;right:14px;bottom:14px;z-index:6;margin:0;padding:9px 12px;border-left:2px solid rgb(var(--encre));background:rgb(var(--sombre-14) / .92);font-size:var(--t-corps,12.5px);line-height:1.4;color:rgb(var(--encre));cursor:pointer;overflow-wrap:anywhere}
+.ov [data-fen=compte] .avis.erreur{border-left-color:rgb(var(--rouge-3));color:rgb(var(--rouge-2))}
+.ov.trame [data-fen=compte] .avis{border-left:0;border-radius:12px;background:var(--surface);box-shadow:var(--ombre-3);font-size:.875rem;line-height:1.25rem;color:var(--texte)}
+.ov.trame [data-fen=compte] .avis.erreur{background:var(--erreur-douce);color:var(--sur-erreur-douce)}

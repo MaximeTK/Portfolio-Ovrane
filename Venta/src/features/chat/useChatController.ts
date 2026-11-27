@@ -21,9 +21,12 @@ interface Reponse {
   tts?: TTSData;
   activeUserId?: string;
   userProfile?: { isNewUser?: boolean };
-  // Refus d'une création de visiteur : la preuve de travail à fournir
+  // Refus d'une création de visiteur ou de compte : la preuve de travail à fournir
   defi?: string;
   difficulte?: number;
+  // Mot de passe juste, double authentification active : l'étape du code
+  deuxiemeFacteur?: boolean;
+  etape?: string;
 }
 
 type HistoryItem = { role: MessageRole; content: string; timestamp?: string | number; commands?: Command[] };
@@ -177,17 +180,17 @@ export function useChatController() {
     applyResponse(data, text || INDISPONIBLE);
   }, [status, applyResponse, preparerReponse]);
 
-  const sendAuth = useCallback(async (mode: 'register' | 'login' | 'visitor', body: Record<string, string>, welcome?: Promise<TexteSigne | null>) => {
+  const sendAuth = useCallback(async (mode: 'register' | 'login' | 'login/code' | 'oauth/lier' | 'visitor', body: Record<string, unknown>, welcome?: Promise<TexteSigne | null>) => {
     preparerReponse();
-    const envoyer = (corps: Record<string, string>) => posterJson(`/api/auth/${mode}`, corps)
+    const envoyer = (corps: Record<string, unknown>) => posterJson(`/api/auth/${mode}`, corps)
       .catch((err) => {
         console.error(`[auth] ${mode} :`, err);
         return null;
       });
     let res = await envoyer(body);
     let data: Reponse | null = await res?.json().catch(() => null);
-    // Nouveau visiteur : le serveur exige d'abord une courte preuve de travail
-    if (mode === 'visitor' && res?.status === 403 && data?.defi) {
+    // Nouveau visiteur ou compte : le serveur exige d'abord une preuve de travail
+    if ((mode === 'visitor' || mode === 'register') && res?.status === 403 && data?.defi) {
       const { defi, difficulte = 0 } = data;
       const solution = await resoudreDefi(defi, difficulte).catch(() => '');
       res = solution ? await envoyer({ ...body, defi, solution }) : null;
@@ -197,9 +200,15 @@ export function useChatController() {
       setStatus('idle');
       throw new Error(data?.error || INDISPONIBLE);
     }
+    // Pas encore de session : la page demande le code, le chat ne change pas
+    if (data.deuxiemeFacteur) {
+      setStatus('idle');
+      return data;
+    }
     // L'accueil du recruteur, s'il est fourni, remplace celui du backend
     const recruteur = await welcome;
     applyResponse(recruteur ? { ...data, reply: recruteur.texte, voix: recruteur.voix } : data, recruteur?.texte || data.reply || '');
+    return data;
   }, [applyResponse, preparerReponse]);
 
   const loadMoreMessages = useCallback(async () => {

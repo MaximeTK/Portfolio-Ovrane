@@ -34,15 +34,42 @@ async function compte(req, res, next) {
     const { session, user } = await compteDeSession(req.get('x-ovrane-session'));
     if (!session) return sendError(res, 401, ERROR_MESSAGES.sessionRequired);
     if (!user?.email) return sendError(res, 401, ERROR_MESSAGES.illusionAccountRequired);
+    if (user.etat === 'suspendu') return sendError(res, 403, ERROR_MESSAGES.compteSuspendu);
     if (!user.emailVerifieLe) return sendError(res, 403, ERROR_MESSAGES.illusionEmailNonVerifie);
     // Compte du serveur (en production, tout compte s'il n'est pas déclaré)
     const exige = config.illusion.compteServeur ? user.email === config.illusion.compteServeur : config.production;
     if (exige && !user.deuxiemeFacteur?.activeLe) return sendError(res, 403, ERROR_MESSAGES.illusionDeuxiemeFacteur);
-    req.user = { id: session.utilisateur, email: user.email };
+    // Admin sans double authentification : Illusion le reçoit en utilisateur
+    const role = user.role === 'admin' && user.deuxiemeFacteur?.activeLe ? 'admin' : 'utilisateur';
+    req.user = { id: session.utilisateur, email: user.email, role };
     next();
   } catch (error) {
     next(error);
   }
+}
+
+// Appel de service au nom d'un compte : son statut, null si injoignable
+export function appelerIllusion(chemin, compte, corps = {}) {
+  if (!config.illusion.secret) return Promise.resolve(null);
+  const cible = new URL(chemin, config.illusion.url);
+  const charge = JSON.stringify(corps);
+  return new Promise((resolve) => {
+    const amont = (cible.protocol === 'https:' ? https : http).request(cible, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(charge), 'X-Ovrane-Service': config.illusion.secret,
+        'X-Ovrane-Utilisateur': compte.email, 'X-Ovrane-Compte': compte.id },
+      timeout: config.illusion.delai,
+    }, (reponse) => {
+      reponse.resume();
+      resolve(reponse.statusCode);
+    });
+    amont.on('timeout', () => amont.destroy(Object.assign(new Error('délai dépassé'), { code: 'ETIMEDOUT' })));
+    amont.on('error', (error) => {
+      log.error(`[ILLUSION] POST ${cible.pathname} :`, error.code || error.message);
+      resolve(null);
+    });
+    amont.end(charge);
+  });
 }
 
 function relayer(req, res) {
@@ -64,6 +91,8 @@ function relayer(req, res) {
       ...(req.get('content-length') ? { 'Content-Length': req.get('content-length') } : {}),
       'X-Ovrane-Service': config.illusion.secret,
       'X-Ovrane-Utilisateur': req.user.email,
+      'X-Ovrane-Role': req.user.role,
+      'X-Ovrane-Compte': req.user.id,
     },
     timeout: config.illusion.delai,
   });

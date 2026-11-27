@@ -1,9 +1,9 @@
 /** Tests hors ligne de l'API : secret, sessions, limites, erreurs */
-import { base, appeler, creerVisiteur, evenements, resoudre, visiteur, fermer, modele, appelsOpenAI, REPONSE, SECRET } from './simulation.js';
+import { base, appeler, avecBrevo, creerVisiteur, evenements, inscrire, octetsBase32, resoudre, visiteur, fermer, modele, appelsOpenAI, REPONSE, SECRET } from './simulation.js';
 import { test, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
-import { spawnSync } from 'child_process';
+import { execFile } from 'child_process';
 import bcrypt from 'bcryptjs';
 import { Session } from '../src/models/Session.js';
 import { Passage } from '../src/models/Passage.js';
@@ -16,7 +16,7 @@ import { ipClient } from '../src/http.js';
 import { config } from '../src/config.js';
 import { preparerPourVoix } from '../src/services/tts.js';
 import { signerVoix } from '../src/services/voix.js';
-import { ERROR_MESSAGES, MAILS, MISC_MESSAGES } from '../src/messages.js';
+import { AVIS, ERROR_MESSAGES, MAILS, MISC_MESSAGES } from '../src/messages.js';
 
 const repondreParDefaut = modele.repondre;
 after(fermer);
@@ -26,6 +26,9 @@ afterEach(() => {
 
 const UN_JOUR = 24 * 3600 * 1000;
 const sha256 = (valeur) => crypto.createHash('sha256').update(valeur).digest('hex');
+// Vue du compte d'un utilisateur ordinaire, mot de passe posé
+const vu = (pseudo, email, extra = {}) => ({ pseudo, email, emailVerifie: false, role: 'utilisateur', etat: 'actif', deuxiemeFacteur: false,
+  fournisseurs: [], motDePasse: true, emailEnAttente: null, ...extra });
 const profil = (id) => base.users.find((user) => user.id === id);
 const chat = (session, prompt, extra = {}) => appeler('/api/chat/flux', { method: 'POST', session, body: { prompt, ...extra } });
 const attendre = () => new Promise((resolve) => setImmediate(resolve));
@@ -243,8 +246,7 @@ test('migration ancienId : un ancien visiteur repris une seule fois, jamais un c
 
 test('inscription puis connexion : rotation de la session, déconnexion qui la révoque', async () => {
   const v = await visiteur();
-  const inscrit = await appeler('/api/auth/register', { method: 'POST', session: v.session,
-    body: { pseudo: 'Lea', email: 'lea@exemple.fr', password: 'un-mot-de-passe-long', inviteCode: 'invitation-de-test' } });
+  const inscrit = await inscrire({ pseudo: 'Lea', email: 'lea@exemple.fr', password: 'un-mot-de-passe-long' }, { session: v.session });
   assert.equal(inscrit.status, 200, JSON.stringify(inscrit.json));
   assert.deepEqual(inscrit.json.userProfile, { name: 'Lea', visitCount: 1, isNewUser: true, messageCount: 0 });
   const lea = base.users.find((user) => user.name === 'Lea');
@@ -274,7 +276,7 @@ test('compte : pseudo et e-mail du compte de la session, null pour un visiteur, 
   assert.deepEqual((await appeler('/api/auth/compte')).json, { compte: null });
   compte('Anna', 'mot-de-passe-d-anna');
   const { jeton } = (await appeler('/api/auth/login', { method: 'POST', body: { identifier: 'anna', password: 'mot-de-passe-d-anna' } })).json.session;
-  assert.deepEqual((await appeler('/api/auth/compte', { session: jeton })).json, { compte: { pseudo: 'Anna', email: 'anna@exemple.fr', emailVerifie: false } });
+  assert.deepEqual((await appeler('/api/auth/compte', { session: jeton })).json, { compte: vu('Anna', 'anna@exemple.fr') });
   await appeler('/api/auth/logout', { method: 'POST', session: jeton });
   assert.deepEqual((await appeler('/api/auth/compte', { session: jeton })).json, { compte: null });
 });
@@ -286,7 +288,7 @@ test('compte : mot de passe changé avec l\'actuel, sessions fermées puis une n
   const s2 = await ouvrir('ancien-mot-de-passe');
   const changer = (session, body) => appeler('/api/auth/mot-de-passe', { method: 'POST', session, body });
   assert.equal((await changer(undefined, { actuel: 'ancien-mot-de-passe', nouveau: 'nouveau-mot-de-passe' })).status, 401, 'sans session');
-  assert.deepEqual((await changer(s1, { actuel: 'mauvais-mot-de-passe', nouveau: 'nouveau-mot-de-passe' })).json, { error: ERROR_MESSAGES.motDePasseActuel });
+  assert.deepEqual((await changer(s1, { actuel: 'mauvais-mot-de-passe', nouveau: 'nouveau-mot-de-passe' })).json, { error: ERROR_MESSAGES.preuveInvalide, preuve: true });
   assert.deepEqual((await changer(s1, { actuel: 'ancien-mot-de-passe', nouveau: 'court' })).json, { error: ERROR_MESSAGES.passwordLength });
   const change = await changer(s1, { actuel: 'ancien-mot-de-passe', nouveau: 'nouveau-mot-de-passe' });
   assert.equal(change.json.change, true);
@@ -325,44 +327,22 @@ test('connexion et inscription : même message que le compte existe ou non, mot 
   for (const res of [inconnu, mauvais]) assert.deepEqual([res.status, res.json], [401, { error: ERROR_MESSAGES.invalidCredentials }]);
   assert.equal((await appeler('/api/auth/login', { method: 'POST', body: { identifier: { $ne: null }, password: { $ne: null } } })).status, 401);
 
-  const inscrire = (body) => appeler('/api/auth/register', { method: 'POST',
-    body: { pseudo: 'Nouveau', email: 'nouveau@exemple.fr', password: 'un-mot-de-passe-long', inviteCode: 'invitation-de-test', ...body } });
+  const nouveau = (body) => inscrire({ pseudo: 'Nouveau', email: 'nouveau@exemple.fr', password: 'un-mot-de-passe-long', ...body });
   // Trop court, trop peu de caractères différents, plus de 72 octets
   for (const password of ['abcdefghijk', 'x'.repeat(12), 'abab'.repeat(3), 'abcdé'.repeat(15), 'abcdefgh'.repeat(9) + 'i', 123456789012]) {
-    assert.deepEqual((await inscrire({ password })).json, { error: ERROR_MESSAGES.passwordLength }, String(password));
+    assert.deepEqual((await nouveau({ password })).json, { error: ERROR_MESSAGES.passwordLength }, String(password));
   }
-  assert.equal((await inscrire({ inviteCode: 'invitation-de-tesT' })).status, 403);
-  assert.deepEqual((await inscrire({ pseudo: 'zoe' })).json, { error: ERROR_MESSAGES.accountTaken });
-  assert.deepEqual((await inscrire({ email: 'ZOE@exemple.fr' })).json, { error: ERROR_MESSAGES.accountTaken });
-  assert.equal((await inscrire({ password: 'abcdefghijkl' })).status, 200, '12 caractères différents suffisent');
+  assert.deepEqual((await nouveau({ conditions: 'oui' })).json, { error: ERROR_MESSAGES.conditionsRequises });
+  assert.deepEqual((await nouveau({ pseudo: 'zoe' })).json, { error: ERROR_MESSAGES.accountTaken });
+  assert.deepEqual((await nouveau({ email: 'ZOE@exemple.fr' })).json, { error: ERROR_MESSAGES.accountTaken });
+  assert.equal((await nouveau({ password: 'abcdefghijkl' })).status, 200, '12 caractères différents suffisent');
 });
 
-// Resend simulé ; l'envoi suit la réponse, d'où l'attente des e-mails
-async function avecResend(corps) {
-  const fetchReel = globalThis.fetch;
-  const envois = [];
-  Object.assign(config.mails, { resendKey: 'cle-resend-de-test', expediteur: 'Ovrane <no-reply@exemple.fr>' });
-  globalThis.fetch = (url, init) => {
-    if (!String(url).startsWith('https://api.resend.com/')) return fetchReel(url, init);
-    envois.push({ authorization: init.headers.Authorization, ...JSON.parse(init.body) });
-    return Promise.resolve(new Response('{"id":"mail-de-test"}', { status: 200 }));
-  };
-  const mails = async (n) => {
-    for (let i = 0; i < 500 && envois.length < n; i += 1) await attendre();
-    return envois;
-  };
-  try {
-    await corps(mails);
-  } finally {
-    globalThis.fetch = fetchReel;
-    Object.assign(config.mails, { resendKey: undefined, expediteur: undefined });
-  }
-}
-const lienDe = (mail) => /#reinit=([A-Za-z0-9_-]{43})/.exec(mail.text)?.[1];
+const lienDe = (mail) => /#reinit=([A-Za-z0-9_-]{43})/.exec(mail.textContent)?.[1];
 const reinitialiser = (jeton, password = 'nouveau-mot-de-passe') => appeler('/api/auth/reinitialiser', { method: 'POST', body: { jeton, password } });
 
-test('mot de passe oublié : même réponse, lien par Resend à usage unique, le dernier seul valable, sessions du compte fermées', async () => {
-  await avecResend(async (mails) => {
+test('mot de passe oublié : même réponse, lien par Brevo à usage unique, le dernier seul valable, sessions du compte fermées', async () => {
+  await avecBrevo(async (mails) => {
     const marc = compte('Marc', 'ancien-mot-de-passe');
     const login = (password) => appeler('/api/auth/login', { method: 'POST', body: { identifier: 'marc', password } });
     const { jeton: session } = (await login('ancien-mot-de-passe')).json.session;
@@ -371,9 +351,9 @@ test('mot de passe oublié : même réponse, lien par Resend à usage unique, le
     const connu = await appeler('/api/auth/oubli', { method: 'POST', body: { email: ' MARC@exemple.fr ' } });
     assert.deepEqual([inconnu.status, inconnu.json], [connu.status, connu.json], 'même réponse que le compte existe ou non');
     const [mail] = await mails(1);
-    assert.deepEqual([mail.to, mail.from, mail.authorization], [['marc@exemple.fr'], 'Ovrane <no-reply@exemple.fr>', 'Bearer cle-resend-de-test']);
+    assert.deepEqual([mail.to, mail.sender, mail.cle], [[{ email: 'marc@exemple.fr' }], { name: 'Ovrane', email: 'compte@exemple.fr' }, 'cle-brevo-de-test']);
     const premier = lienDe(mail);
-    assert.ok(mail.html.includes(`${config.siteUrl}/connexion#reinit=${premier}`), 'jeton dans le fragment, jamais envoyé à un serveur');
+    assert.ok(mail.htmlContent.includes(`${config.siteUrl}/connexion#reinit=${premier}`), 'jeton dans le fragment, jamais envoyé à un serveur');
     assert.deepEqual(base.reinitialisations.map((r) => r._id), [sha256(premier)], 'seule l\'empreinte est gardée');
 
     await appeler('/api/auth/oubli', { method: 'POST', body: { email: 'marc@exemple.fr' } });
@@ -383,7 +363,9 @@ test('mot de passe oublié : même réponse, lien par Resend à usage unique, le
     assert.deepEqual((await reinitialiser(second)).json, { reinitialise: true });
     assert.deepEqual((await reinitialiser(second)).json, { error: ERROR_MESSAGES.reinitInvalide }, 'usage unique');
 
-    assert.equal((await mails(3))[2].subject, MAILS.motDePasseChange('Marc').sujet, 'confirmation envoyée');
+    const avis = (await mails(3))[2];
+    assert.equal(avis.subject, AVIS.motDePasseChange.sujet, 'confirmation envoyée');
+    assert.match(avis.textContent, /\/connexion#pas-moi=[A-Za-z0-9_-]{43}/, 'avec « Ce n\'était pas moi »');
     assert.equal((await mails(4)).length, 3, 'aucun e-mail pour l\'adresse inconnue');
     assert.equal((await appeler('/api/chat/history', { session })).status, 401, 'sessions du compte fermées');
     assert.equal((await login('ancien-mot-de-passe')).status, 401);
@@ -419,8 +401,7 @@ test('passage du logiciel : une session de son compte, une seule fois ; consomm�
   const ouvert = await echanger(valide, v.session);
   assert.equal(ouvert.status, 200, JSON.stringify(ouvert.json));
   assert.equal(ouvert.json.connecte, true);
-  assert.deepEqual((await appeler('/api/auth/compte', { session: ouvert.json.session.jeton })).json,
-    { compte: { pseudo: 'Odile', email: 'odile@exemple.fr', emailVerifie: false } });
+  assert.deepEqual((await appeler('/api/auth/compte', { session: ouvert.json.session.jeton })).json, { compte: vu('Odile', 'odile@exemple.fr') });
   assert.ok(ouvert.json.appareil.jeton.startsWith(`${odile.id}.`), 'appareil marqué comme à la connexion');
   assert.equal((await appeler('/api/chat/history', { session: v.session })).status, 401, 'la session reçue est révoquée');
   assert.equal(base.passages.length, 0, 'consommé dès la première lecture');
@@ -753,20 +734,20 @@ test('IP relayée : une IPv6 compte pour son /64, une valeur qui n\'est pas une 
 });
 
 test('connexion : pseudo aux espaces multiples, retrouvé comme à l\'inscription', async () => {
-  const inscrit = await appeler('/api/auth/register', { method: 'POST',
-    body: { pseudo: 'Jean  Pierre', email: 'jp@exemple.fr', password: 'un-mot-de-passe-long', inviteCode: 'invitation-de-test' } });
+  const inscrit = await inscrire({ pseudo: 'Jean  Pierre', email: 'jp@exemple.fr', password: 'un-mot-de-passe-long' });
   assert.equal(inscrit.status, 200, JSON.stringify(inscrit.json));
   const connecte = await appeler('/api/auth/login', { method: 'POST', body: { identifier: 'jean  pierre', password: 'un-mot-de-passe-long' } });
   assert.equal(connecte.json.activeUserId, inscrit.json.activeUserId);
-  assert.equal((await appeler('/api/auth/register', { method: 'POST',
-    body: { pseudo: 'X', email: `${'a.'.repeat(200)}@exemple.fr`, password: 'un-mot-de-passe-long', inviteCode: 'invitation-de-test' } })).status, 400);
+  assert.equal((await inscrire({ pseudo: 'X', email: `${'a.'.repeat(200)}@exemple.fr`, password: 'un-mot-de-passe-long' })).status, 400);
 });
 
-test('configuration : le serveur refuse de démarrer sans NODE_ENV connu ni secret en production', () => {
-  const demarrer = (env) => spawnSync(process.execPath, ['src/server.js'], { cwd: new URL('..', import.meta.url), env: { ...process.env, ...env }, encoding: 'utf8', timeout: 20_000 });
+test('configuration : le serveur refuse de démarrer sans NODE_ENV connu ni secret en production', async () => {
+  // Sans bloquer la boucle : les connexions gardées du serveur de test survivent
+  const demarrer = (env) => new Promise((resolve) => execFile(process.execPath, ['src/server.js'], { cwd: new URL('..', import.meta.url), env: { ...process.env, ...env }, encoding: 'utf8', timeout: 20_000 },
+    (error, stdout, stderr) => resolve({ status: error ? error.code : 0, stderr })));
   for (const [env, attendu] of [[{ NODE_ENV: '' }, 'NODE_ENV'], [{ NODE_ENV: 'staging' }, 'NODE_ENV'], [{ NODE_ENV: 'production', SERVICE_SECRET: '' }, 'SERVICE_SECRET'],
     [{ NODE_ENV: 'production', ILLUSION_SERVICE_SECRET: 's', ILLUSION_URL: 'http://illusion.exemple.fr' }, 'ILLUSION_URL']]) {
-    const { status, stderr } = demarrer(env);
+    const { status, stderr } = await demarrer(env);
     assert.equal(status, 1, JSON.stringify(env));
     assert.ok(stderr.includes(attendu), stderr);
   }
@@ -889,16 +870,15 @@ test('purge : les empreintes d\'IP d\'avant s\'effacent aussi des comptes actifs
 });
 
 test('vérification de l\'adresse : lien envoyé à l\'inscription, à usage unique, dit par le compte', async () => {
-  await avecResend(async (mails) => {
-    const inscrit = await appeler('/api/auth/register', { method: 'POST',
-      body: { pseudo: 'Verif', email: 'verif@exemple.fr', password: 'un-mot-de-passe-long', inviteCode: 'invitation-de-test' } });
+  await avecBrevo(async (mails) => {
+    const inscrit = await inscrire({ pseudo: 'Verif', email: 'verif@exemple.fr', password: 'un-mot-de-passe-long' });
     const session = inscrit.json.session.jeton;
     const compteDe = async () => (await appeler('/api/auth/compte', { session })).json.compte;
     assert.equal((await compteDe()).emailVerifie, false);
     const [mail] = await mails(1);
-    assert.deepEqual([mail.to, mail.subject], [['verif@exemple.fr'], MAILS.verification('Verif', '').sujet]);
-    const jeton = /#verif=([A-Za-z0-9_-]{43})/.exec(mail.text)?.[1];
-    assert.ok(mail.html.includes(`${config.siteUrl}/connexion#verif=${jeton}`), 'jeton dans le fragment');
+    assert.deepEqual([mail.to, mail.subject], [[{ email: 'verif@exemple.fr' }], MAILS.verification('Verif', '').sujet]);
+    const jeton = /#verif=([A-Za-z0-9_-]{43})/.exec(mail.textContent)?.[1];
+    assert.ok(mail.htmlContent.includes(`${config.siteUrl}/connexion#verif=${jeton}`), 'jeton dans le fragment');
     const demandes = base.verifications.filter((v) => v.email === 'verif@exemple.fr');
     assert.deepEqual(demandes.map((v) => v._id), [sha256(jeton)], 'seule l\'empreinte est gardée');
     const verifier = (j) => appeler('/api/auth/verifier', { method: 'POST', body: { jeton: j } });
@@ -997,11 +977,7 @@ test('chat en flux : la voix de Cartesia compte dans le plafond de la voix, au-d
   }
 });
 
-// Octets d'une clé base32 (RFC 4648), lus comme par l'application
-const octetsBase32 = (texte) => Buffer.from([...texte].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0'))
-  .join('').match(/.{8}/g).map((octet) => parseInt(octet, 2)));
-
-test('second facteur : activé par un premier code, puis mot de passe suivi du code, chaque code servi une fois', async () => {
+test('second facteur : activé par un premier code, puis étape du code ou code collé au mot de passe, chaque code servi une fois', async () => {
   const avant = config.illusion.secret;
   config.illusion.secret = 'secret-illusion-de-test';
   try {
@@ -1022,7 +998,8 @@ test('second facteur : activé par un premier code, puis mot de passe suivi du c
     assert.equal(await activerDeuxiemeFacteur('sam@exemple.fr', codeTotp(cle, pas)), true);
     assert.equal((await appeler('/api/chat/history', { session: ancienne })).status, 401, 'sessions d\'avant fermées');
 
-    assert.equal((await connexion('mot-de-passe-de-sam')).status, 401, 'mot de passe seul');
+    const seul = await connexion('mot-de-passe-de-sam');
+    assert.deepEqual([seul.status, seul.json.deuxiemeFacteur, 'session' in seul.json], [200, true, false], 'mot de passe seul : l\'étape du code');
     assert.equal((await connexion(`mot-de-passe-de-sam${codeTotp(cle, pas)}`)).status, 401, 'code servi à l\'activation');
     assert.equal((await connexion(`mauvais-mot-de-passe${codeTotp(cle, pas + 1)}`)).status, 401);
     const code = codeTotp(cle, pas + 1);

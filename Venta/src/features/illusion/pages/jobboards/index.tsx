@@ -22,7 +22,7 @@ import { ChampListe, ChampSaisie, LIMITES, OptionsModele, SectionFiche } from '.
 import { deplacer, moitieAvant } from '../../elements/glisser';
 import { useOuvreur } from '../../elements/Groupes';
 import { ICONES } from '../../elements/icones';
-import { lienSur, message, quand } from '../../elements/format';
+import { jourMois, lienSur, message, quand } from '../../elements/format';
 
 // /veille/jobboards rend les miens, ni ceux des autres ni ceux d'Illusion
 type MonJobboard = { url: string; nom: string; actif: boolean };
@@ -205,6 +205,29 @@ function useMesJobboards(dire: Dire) {
   return { lu, lignes, setLignes, erreur, supprimer };
 }
 
+// Compte ouvert par Ovrane pour une candidature : jamais son mot de passe
+type CompteCree = { id: string; site: string; adresse: string; cree_le: string; entreprise: string };
+
+// Comptes créés par Ovrane : lus une fois, un oubli les retire sur place
+function useComptesCrees(dire: Dire) {
+  const { lu, setLu, erreur, relire } = useLecture<{ comptes: CompteCree[] }>('jobboards', 'crees', '/comptes-crees');
+  useEffect(() => {
+    void relire();
+  }, [relire]);
+  useEffect(() => {
+    if (erreur) dire(erreur, true);
+  }, [erreur, dire]);
+  const oublier = async (id: string) => {
+    try {
+      await appeler(`/comptes-crees/${encodeURIComponent(id)}`, { methode: 'DELETE' });
+      setLu((l) => l && { comptes: l.comptes.filter((x) => x.id !== id) });
+    } catch (e) {
+      dire(message(e), true);
+    }
+  };
+  return { lu, erreur, oublier };
+}
+
 // Verdict du dernier test d'un compte, et sa teinte
 type Verdict = 'ok' | 'ko' | 'jamais';
 const VERDICTS: { cle: Verdict; groupe: string; onglet: string; eo: string }[] = [
@@ -217,7 +240,7 @@ const statut = (e?: Essai) => (e?.en_cours ? `Test en cours… ${e.depuis_s ?? 0
 // Sans accents ni casse : « welcome » trouve « Welcome »
 const plat = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-type Vue = 'tous' | Verdict | 'eteints' | 'mes';
+type Vue = 'tous' | Verdict | 'eteints' | 'crees' | 'mes';
 type Suppression = { quoi: 'comptes' | 'mes'; uids: number[] } | null;
 
 function Jobboards({ admin }: { admin: boolean }) {
@@ -226,6 +249,7 @@ function Jobboards({ admin }: { admin: boolean }) {
   const { dire, vue: avis } = useAvis('avis', true);
   const c = useComptes(dire);
   const m = useMesJobboards(dire);
+  const cr = useComptesCrees(dire);
   // Onglet, recherche et brouillons des ajouts gardés d'une visite à l'autre
   const [vue, setVue] = useState<Vue>(() => repris('jobboards:vue', 'tous'));
   const [saisie, setSaisie] = useState(() => repris('jobboards:saisie', ''));
@@ -235,6 +259,7 @@ function Jobboards({ admin }: { admin: boolean }) {
   const [choixComptes, setChoixComptes] = useState<Set<number>>(new Set());
   const [choixMes, setChoixMes] = useState<Set<number>>(new Set());
   const [suppression, setSuppression] = useState<Suppression>(null);
+  const [oubli, setOubli] = useState<CompteCree | null>(null);
   // Un site ou une adresse renommés gardent leur fiche le temps qu'elle les suive
   const renomme = useRef<Record<string, number>>({});
   const vol = useRef<number | null>(null);
@@ -242,6 +267,7 @@ function Jobboards({ admin }: { admin: boolean }) {
   // Échap ferme la confirmation, sinon le panneau
   useEchap(() => {
     if (suppression) setSuppression(null);
+    else if (oubli) setOubli(null);
     else if (onglet) fermer();
   });
 
@@ -249,13 +275,16 @@ function Jobboards({ admin }: { admin: boolean }) {
   const trouve = (...t: string[]) => !q || plat(t.join(' ')).includes(q);
   const comptes = c.lignes.filter((l) => trouve(l.site, l.identifiant));
   const mes = m.lignes.filter((l) => trouve(l.nom, l.url));
+  const crees = (cr.lu?.comptes ?? []).filter((x) => trouve(x.site, x.adresse, x.entreprise));
   const verdictDe = (l: Ligne) => verdict(c.essais[l.site]);
   const montre = (l: Ligne) => vue === 'tous' || (vue === 'eteints' ? !l.actif : verdictDe(l) === vue);
   const groupes = VERDICTS.map((v) => ({ ...v, lignes: comptes.filter((l) => verdictDe(l) === v.cle && montre(l)) })).filter((g) => g.lignes.length);
+  const creesVus = vue === 'tous' || vue === 'crees' ? crees : [];
   const onglets = [
-    { cle: 'tous', libelle: 'Tous', classe: '', n: comptes.length },
+    { cle: 'tous', libelle: 'Tous', classe: '', n: comptes.length + crees.length },
     ...VERDICTS.map((v) => ({ cle: v.cle, libelle: v.onglet, classe: `j-${v.cle}`, n: comptes.filter((l) => verdictDe(l) === v.cle).length })),
     { cle: 'eteints', libelle: 'Éteints', classe: 'eca', n: comptes.filter((l) => !l.actif).length },
+    { cle: 'crees', libelle: 'Créés par Ovrane', classe: 'j-crees', n: crees.length },
     { cle: 'mes', libelle: 'Mes jobboards', classe: '', n: mes.length },
   ];
   const surMes = vue === 'mes';
@@ -409,6 +438,10 @@ function Jobboards({ admin }: { admin: boolean }) {
             detail={suppression.quoi === 'comptes' ? 'Leurs mots de passe quittent le coffre.' : 'Ils ne seront plus fouillés pour vous.'} action="Supprimer"
             onAnnuler={() => setSuppression(null)} onConfirmer={() => supprimer(suppression)} />
         )}
+        {oubli && (
+          <Confirmer question="Oublier ce compte ?" detail={`${oubli.adresse} · ${oubli.site}`} action="Supprimer"
+            onAnnuler={() => setOubli(null)} onConfirmer={() => cr.oublier(oubli.id).then(() => setOubli(null))} />
+        )}
         <div className="defile jb-defile">
           {surMes ? (
             <div className="jb-mes">
@@ -486,7 +519,26 @@ function Jobboards({ admin }: { admin: boolean }) {
                   </div>
                 </section>
               ))}
-              {!groupes.length && <p className="vide-liste">{c.lus ? 'Aucun compte' : 'Lecture des comptes…'}</p>}
+              {creesVus.length > 0 && (
+                <section className="jb-groupe" aria-label="Créés par Ovrane">
+                  <h3 className="jb-g-tete j-crees"><i className="jb-voy" aria-hidden="true" /><span className="jb-cap">Créés par Ovrane</span><b>{creesVus.length}</b></h3>
+                  <div className="jb-grille">
+                    {creesVus.map((x) => (
+                      <div key={x.id} className="jb-c j-crees">
+                        <span className="hexa" aria-hidden="true">{initialesDe(x.site)}</span>
+                        <span className="jb-id"><span className="jb-nom" title={x.site}>{x.site}</span><span className="jb-ident mono" title={x.adresse}>{x.adresse}</span></span>
+                        <span className="jb-etat"><span className="mono">{jourMois(x.cree_le)}</span>{x.entreprise && <span className="jb-dom" title={x.entreprise}>{x.entreprise}</span>}</span>
+                        <Action className="jb-copier" icone={ICONES.dupliquer} title="Copier l'adresse" aria-label={`Copier l'adresse ${x.adresse}`}
+                          onClick={() => void navigator.clipboard.writeText(x.adresse).then(() => dire('Adresse copiée.'), () => dire('Copie refusée par le navigateur.', true))} />
+                        <Action className="jb-oublier" icone={ICONES.supprimer} title="Supprimer" aria-label={`Supprimer le compte ${x.site}`} aria-haspopup="dialog" onClick={() => setOubli(x)} />
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+              {!groupes.length && !creesVus.length && (
+                <p className="vide-liste">{vue === 'crees' ? cr.erreur || (cr.lu ? 'Aucun compte créé par Ovrane' : 'Lecture des comptes…') : c.lus ? 'Aucun compte' : 'Lecture des comptes…'}</p>
+              )}
             </>
           )}
         </div>

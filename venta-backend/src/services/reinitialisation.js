@@ -5,8 +5,9 @@ import { Session } from '../models/Session.js';
 import { Reinitialisation } from '../models/Reinitialisation.js';
 import { empreinte, estJeton, nouveauJeton, oublierComptes } from './sessions.js';
 import { envoyerMail } from './mails.js';
+import { journaliser, prevenir } from './comptes.js';
 import { config } from '../config.js';
-import { MAILS } from '../messages.js';
+import { AVIS, MAILS } from '../messages.js';
 import * as log from '../log.js';
 
 const DUREE_LIEN = 30 * 60 * 1000;
@@ -28,7 +29,7 @@ export async function demanderReinitialisation(email) {
 }
 
 // Change le mot de passe, consomme le lien, ferme les sessions du compte
-export async function reinitialiser(jeton, motDePasse) {
+export async function reinitialiser(jeton, motDePasse, req) {
   if (!estJeton(jeton)) return false;
   const demande = await Reinitialisation.findOneAndDelete({ _id: empreinte(jeton), expireLe: { $gt: new Date() } }).lean();
   if (!demande) return false;
@@ -44,6 +45,7 @@ export async function reinitialiser(jeton, motDePasse) {
   await Session.deleteMany({ utilisateur: demande.utilisateur });
   oublierComptes();
   log.info('[AUTH] Mot de passe réinitialisé : compte', demande.utilisateur);
-  envoyerMail(compte.email, MAILS.motDePasseChange(compte.name));
+  journaliser(req, demande.utilisateur, 'mot-de-passe-reinitialise');
+  prevenir({ id: demande.utilisateur, ...compte }, AVIS.motDePasseChange);
   return true;
 }

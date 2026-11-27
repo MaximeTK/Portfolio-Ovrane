@@ -43,10 +43,14 @@ export const config = {
   trustProxy: production || env.TRUST_PROXY === 'true',
   logVerbose: env.LOG_VERBOSE === 'true',
   serviceSecret: env.SERVICE_SECRET || (production ? '' : 'dev-ovrane-service'),
-  inviteCode: env.INVITE_CODE || '',
   // Adresse publique pour les liens des e-mails, jamais tirée de l'en-tête Host
   siteUrl: (env.SITE_URL || (production ? '' : 'http://localhost:3000')).replace(/\/+$/, ''),
-  mails: { resendKey: env.RESEND_API_KEY, expediteur: env.MAIL_FROM },
+  mails: { brevoKey: env.BREVO_API_KEY, expediteur: env.MAIL_FROM },
+  // Connexion Google et Microsoft : proposée seulement avec ses deux variables
+  oauth: {
+    google: { id: env.GOOGLE_CLIENT_ID || '', secret: env.GOOGLE_CLIENT_SECRET || '' },
+    microsoft: { id: env.MICROSOFT_CLIENT_ID || '', secret: env.MICROSOFT_CLIENT_SECRET || '' },
+  },
   // Pages d'Illusion intégrées : son serveur et son secret, sans lui relais coupé
   illusion: {
     url: illusionUrl,

@@ -61,6 +61,8 @@ export const MOTS_ETIQUETTES = ['candidature_recue', 'refus', 'proposition', 're
   'relance', 'absence_bureau', 'rebond', 'inutile', 'hors_sujet', 'question_recruteur'];
 // Le relais refuse plus de 21 Mo : 15 Mo de fichiers en base64.
 const PLAFOND_PIECES = 15 * 1024 * 1024;
+// Rien ne part d'ovrane.net : l'envoi passera par la messagerie de la personne
+const ENVOI_FERME = "L'envoi partira de votre propre messagerie, dans votre navigateur : il n'est pas encore en service.";
 
 export const adresseSeule = (brut: string) => ((/<([^>]+)>/.exec(brut ?? '')?.[1] ?? brut ?? '').trim());
 export const nomAffiche = (brut: string) => (brut ?? '').trim().split('<')[0].trim().replace(/^"|"$/g, '') || adresseSeule(brut);
@@ -172,7 +174,7 @@ function useEnvoi({ id, cle, depart, dire, apres }: {
     </form>
   );
   const boutonJoindre = <Action className="gauche" icone={ICONES.trombone} onClick={() => fichiers.current?.click()}>Joindre un fichier</Action>;
-  const boutonEnvoyer = <Action plein iconeApres={ICONES.fleche_pages} type="submit" form={id} disabled={occupe}>{occupe ? 'Envoi…' : 'Envoyer'}</Action>;
+  const boutonEnvoyer = <Action plein iconeApres={ICONES.fleche_pages} type="submit" form={id} disabled title={ENVOI_FERME}>{occupe ? 'Envoi…' : 'Envoyer'}</Action>;
   return { champs, joindre: boutonJoindre, envoyer: boutonEnvoyer, pied: <>{boutonJoindre}{boutonEnvoyer}</> };
 }
 
@@ -604,8 +606,8 @@ export function useOngletEtiqueter({ n, selection, dire, relire, fermer }: {
   };
 }
 
-// Nouveau message : part de l'adresse du site, sinon de l'adresse fixe.
-export function useOngletEcrire({ allume, dire, apres }: { allume: boolean; dire: Dire; apres: () => void }): Onglet {
+// Nouveau message : il partira de la messagerie de la personne
+export function useOngletEcrire({ dire, apres }: { dire: Dire; apres: () => void }): Onglet {
   const [envois, setEnvois] = useState(0);
   const envoi = useEnvoi({
     id: 'nouveau-envoi', cle: `nouveau-${envois}`, dire, depart: { destinataire: '', sujet: '', corps: '', repond_a: '' },
@@ -616,23 +618,15 @@ export function useOngletEcrire({ allume, dire, apres }: { allume: boolean; dire
   });
   return {
     cle: 'ecrire', titre: 'Écrire', groupe: 'ecrire', label: 'Nouveau message',
-    corps: (
-      <>
-        {!allume && <p className="meta-f">Le suivi des mails n&apos;est pas encore en service : l&apos;envoi sera refusé.</p>}
-        {envoi.champs}
-      </>
-    ),
+    corps: envoi.champs,
     pied: envoi.pied,
   };
 }
 
-// Ce que /adresses/suivi rend : l'adresse de suivi, la règle, la confirmation
-type Suivi = {
-  adresse: string; expediteurs: string[]; regle: string; empreinte: string; a_recopier: boolean;
-  confirmation: { de: string; code: string; lien: string } | null;
-};
+// Ce que /adresses/suivi rend : l'adresse principale, la demande de transfert
+type Suivi = { adresse: string; confirmation: { de: string; code: string; lien: string } | null };
 
-// Générer les règles : la ligne Gmail à coller, pour les vraies adresses
+// L'adresse principale, de réception seule, et le transfert de sa boîte vers elle
 export function GenererRegles({ dire }: { dire: Dire }) {
   const [suivi, setSuivi] = useState<Suivi | null>(null);
   const lire = async () => {
@@ -642,14 +636,12 @@ export function GenererRegles({ dire }: { dire: Dire }) {
       /* le prochain tour réessaie */
     }
   };
-  // La demande de confirmation de Gmail arrive pendant que le groupe est montré
+  // La demande de confirmation de la boîte arrive pendant que le groupe est montré
   useSondage(lire, 5000);
-  const copier = async (texte: string, regle: boolean) => {
+  const copier = async (texte: string) => {
     try {
       await navigator.clipboard.writeText(texte);
-      if (regle && suivi) await appeler('/adresses/suivi/copiee', { methode: 'POST', corps: { empreinte: suivi.empreinte } });
-      dire(regle ? 'Règle copiée : collez-la dans Gmail.' : 'Liste copiée.');
-      await lire();
+      dire('Adresse copiée.');
     } catch (e) {
       dire(message(e), true);
     }
@@ -657,29 +649,19 @@ export function GenererRegles({ dire }: { dire: Dire }) {
   if (!suivi) return null;
   const c = suivi.confirmation;
   return (
-    <SectionFiche titre="Générer les règles" className="regles-f">
-      <p className="aide-champ">Les sites où vous gardez votre vraie adresse entrent dans le suivi, sans mot de passe de boîte.</p>
+    <SectionFiche titre="Adresse Ovrane" className="regles-f">
       <ul className="liste-f">
-        <li>Adresse de suivi<span className="d a-copier">{suivi.adresse}</span></li>
+        <li>Adresse principale<span className="d a-copier">{suivi.adresse}</span></li>
         {c?.code && <li>Code de confirmation<span className="d a-copier">{c.code}</span></li>}
         {c?.lien && <li>Lien de confirmation<span className="d a-copier">{c.lien}</span></li>}
         {c && <li>Reçu de<span className="d">{c.de || '—'}</span></li>}
       </ul>
+      <Action icone={ICONES.dupliquer} title="Copier l'adresse principale" onClick={() => void copier(suivi.adresse)}>Copier</Action>
       <ol className="etapes">
-        <li>Gmail, « Voir tous les paramètres », « Transfert et POP/IMAP » : ajoutez l&apos;adresse de suivi, puis saisissez le code de confirmation.</li>
-        <li>« Filtres et adresses bloquées », « Créer un filtre » : collez la ligne dans « Contient les mots ».</li>
-        <li>« Créer un filtre », cochez « Transférer à » et choisissez l&apos;adresse de suivi.</li>
+        <li>Gmail, « Voir tous les paramètres », « Transfert et POP/IMAP » : ajoutez l&apos;adresse principale, saisissez le code de confirmation, puis « Transférer une copie des messages entrants ».</li>
+        <li>Outlook, « Paramètres », « Courrier », « Transfert » : activez le transfert vers l&apos;adresse principale.</li>
+        <li>Autre messagerie : une règle qui transfère tous les messages reçus vers l&apos;adresse principale.</li>
       </ol>
-      {suivi.regle ? (
-        <>
-          <p className="texte-f a-copier">{suivi.regle}</p>
-          {suivi.a_recopier && <p className="aide-champ a-recopier">La liste a changé depuis votre dernière copie : recopiez la règle dans Gmail.</p>}
-          <Action onClick={() => void copier(suivi.regle, true)}>Copier</Action>
-          <p className="lib-champ autre-boite">Autre messagerie : les expéditeurs</p>
-          <p className="texte-f a-copier">{suivi.expediteurs.join(', ')}</p>
-          <Action onClick={() => void copier(suivi.expediteurs.join(', '), false)}>Copier la liste</Action>
-        </>
-      ) : <p className="aide-champ">Aucun site à compte existant pour l&apos;instant.</p>}
     </SectionFiche>
   );
 }

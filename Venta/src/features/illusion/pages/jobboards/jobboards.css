@@ -1,7 +1,7 @@
 /* Jobboards : comptes groupés par verdict, cartes à hexagone, mes jobboards. */
 
-/* Teintes : session ouverte, en échec, jamais testé, mes jobboards. */
-.ov .j-ok{--t:var(--ok)}.ov .j-ko{--t:var(--erreur)}.ov .j-jamais{--t:var(--neutre)}.ov .j-mes{--t:rgb(var(--cyan))}
+/* Teintes des verdicts, de mes jobboards et des comptes créés par Ovrane. */
+.ov .j-ok{--t:var(--ok)}.ov .j-ko{--t:var(--erreur)}.ov .j-jamais{--t:var(--neutre)}.ov .j-mes{--t:rgb(var(--cyan))}.ov .j-crees{--t:rgb(var(--violet))}
 
 /* Fenêtre : onglets, sélection, puis la liste qui défile. */
 .ov [data-fen=jobboards] .jb-etats{padding:0 8px}
@@ -49,10 +49,16 @@
 .ov [data-fen=jobboards] .jb-ident{line-height:1.125rem;color:var(--texte-2)}
 .ov [data-fen=jobboards] .jb-motif{font-size:.75rem;line-height:1rem;color:var(--erreur)}
 .ov [data-fen=jobboards] .jb-etat{grid-area:etat;display:flex;align-items:center;gap:8px;min-width:0;font-size:.75rem;line-height:1rem;color:var(--texte-2);white-space:nowrap}
+/* Créé par Ovrane : sans fiche ; il se supprime, son adresse se copie. */
+.ov [data-fen=jobboards] .jb-c.j-crees{grid-template-columns:32px minmax(0,1fr) auto auto;grid-template-areas:"h id id id" "etat etat cp sw";cursor:default}
+.ov [data-fen=jobboards] .jb-c>.jb-copier{grid-area:cp}
+.ov [data-fen=jobboards] .jb-c>.jb-oublier{grid-area:sw}
 /* Liste étroite : une rangée par compte, sans cadre. */
 @container liste (max-width:479px){
   .ov [data-fen=jobboards] .jb-grille{grid-template-columns:minmax(0,1fr);gap:0;padding:0}
   .ov [data-fen=jobboards] .jb-c{grid-template-columns:32px minmax(0,1fr) auto auto;grid-template-areas:"h id etat sw" "h mil mil sw";gap:2px 12px;padding:10px 16px;border-width:1px 0 0;background:none}
+  .ov [data-fen=jobboards] .jb-c.j-crees{grid-template-areas:"h id cp sw" "h etat cp sw"}
+  .ov [data-fen=jobboards] .j-crees>.jb-etat{justify-self:start}
   .ov.th-plein [data-fen=jobboards] .jb-c{border-radius:0;background:none}
   .ov [data-fen=jobboards] .jb-c.coche{background:var(--selection)}
   .ov [data-fen=jobboards] .jb-c.ouverte,.ov:is(.th-verre,.th-sombre) [data-fen=jobboards] .jb-c.ouverte{border-color:var(--filet);background:var(--surface-moyenne);box-shadow:inset 2px 0 0 var(--primaire)}

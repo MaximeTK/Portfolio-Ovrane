@@ -46,6 +46,8 @@ export function PageView({ sendAuth, utilisateur }: PageViewProps) {
     return logiciel ? { slug: '', recherche: '' } : null;
   });
   const entreeFaite = useRef(false);
+  // Adresse prouvée ou changée depuis la vue Compte : l'accès se relit
+  const [acces, setAcces] = useState(0);
   // Garde la dernière page affichée pendant le fondu de fermeture
   const [affichee, setAffichee] = useState(page);
   if (page && page !== affichee) setAffichee(page);
@@ -105,7 +107,7 @@ export function PageView({ sendAuth, utilisateur }: PageViewProps) {
     return () => {
       actif = false;
     };
-  }, [utilisateur, logiciel]);
+  }, [utilisateur, logiciel, acces]);
 
   // Adresse d'Illusion : sa page, ou l'accueil des canaux ; sans accès, Compte
   useEffect(() => {
@@ -173,7 +175,7 @@ export function PageView({ sendAuth, utilisateur }: PageViewProps) {
         <div key={affichee ?? ''} className="apparition -mt-14">
           {affichee === 'legal' && <LegalPage />}
           {affichee === 'connexion' && !logiciel && (
-            <ConnexionPage sendAuth={sendAuth} utilisateur={utilisateur} reinit={reinit} finirReinit={() => setReinit(null)} />
+            <ConnexionPage sendAuth={sendAuth} utilisateur={utilisateur} reinit={reinit} finirReinit={() => setReinit(null)} relireAcces={() => setAcces((n) => n + 1)} />
           )}
           {projet && <ProjectPage projet={projet} rang={rang + 1} total={PROJETS.length} suivant={PROJETS[(rang + 1) % PROJETS.length]} />}
         </div>

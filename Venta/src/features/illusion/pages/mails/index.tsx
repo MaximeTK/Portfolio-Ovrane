@@ -28,7 +28,7 @@ import { PageDock } from '../../activite/PageDock';
 // Ce que /mails rend : la première tranche, ses décomptes, l'état de l'écoute
 // `adresse` : la demande qui a rendu la tranche, gardée avec elle
 type EtatBoite = {
-  ecoute: boolean; etape: string; total_filtre: number; mails: MailLu[]; facades: boolean; adresse?: string;
+  ecoute: boolean; etape: string; total_filtre: number; mails: MailLu[]; adresse?: string;
   resume: {
     total: number; envoyes: number; recus: number; par_etiquette: Record<string, number>; totaux?: { natures: number; sens: number };
     expediteurs?: { valeur: string; n: number }[]; entreprises?: { valeur: string; nom: string; n: number }[];
@@ -372,14 +372,14 @@ function Boite({ admin, voulu }: { admin: boolean; voulu: string | null }) {
         </div>
         {avis}
       </Fenetre>
-      <PanneauDePage admin={admin} allume={!!boite?.facades} n={n} choix={choix} dire={dire} relire={recharger} remonter={remonter} nomEntreprise={nomEntreprise}
+      <PanneauDePage admin={admin} n={n} choix={choix} dire={dire} relire={recharger} remonter={remonter} nomEntreprise={nomEntreprise}
         ecoute={!!boite?.ecoute} etape={boite?.etape ?? ''} total={resume?.total ?? 0} apresVidage={() => { setSelection({ tout: false, ids: new Set() }); remonter(); }} />
     </>
   );
 }
 
 type ProprietesPanneau = {
-  admin: boolean; allume: boolean; n: number; choix: Record<string, unknown>; dire: Dire; relire: () => void;
+  admin: boolean; n: number; choix: Record<string, unknown>; dire: Dire; relire: () => void;
   remonter: () => void; nomEntreprise: (siren: string | null) => string; ecoute: boolean; etape: string; total: number; apresVidage: () => void;
 };
 
@@ -387,14 +387,14 @@ type ProprietesPanneau = {
 const COURRIER = ['fil', 'etiqueter', 'fiche-offre', 'fiche-entreprise'];
 
 // Panneau : fils et fiches, puis étiquetage ou outils selon l'onglet ouvert.
-function PanneauDePage({ admin, allume, n, choix, dire, relire, remonter, nomEntreprise, ecoute, etape, total, apresVidage }: ProprietesPanneau) {
+function PanneauDePage({ admin, n, choix, dire, relire, remonter, nomEntreprise, ecoute, etape, total, apresVidage }: ProprietesPanneau) {
   const { onglet, ouvrir, estOuvert, fermer } = usePanneau();
   const voirFiche = useCallback((s: string) => ouvrir('fiche-entreprise', s), [ouvrir]);
   const voirOffre = useCallback((c: string) => ouvrir('fiche-offre', c), [ouvrir]);
   // Fiches lues : leur pastille reprend l'hexagone de leur étape
   const lues = useFicheEntreprise(useShallow((s) => Object.fromEntries(Object.entries(s.fiches).map(([k, f]) => [k, f.donnees?.e]))));
   const etiqueter = useOngletEtiqueter({ n, selection: choix, dire, relire, fermer });
-  const ecrire = useOngletEcrire({ allume, dire, apres: () => { fermer(); remonter(); relire(); } });
+  const ecrire = useOngletEcrire({ dire, apres: () => { fermer(); remonter(); relire(); } });
   const executer = useOngletExecuter({ actif: admin && estOuvert('executer'), fermer, dire });
   const reglages = useOngletReglages({ actif: estOuvert('reglages') || estOuvert('admin'), fermer, dire, boite: {
     ecoute, etape, total, relire, apresVidage,

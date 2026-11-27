@@ -7,6 +7,7 @@ import Relations from './relations';
 import Metriques from './metriques';
 import ParametresServeur from './parametres-serveur';
 import PagesLourdes from './pages-lourdes';
+import Comptes from './comptes';
 
 // Pages d'administration, à part : leur code ne part qu'aux comptes admin
 export const REGISTRE_ADMIN: Record<string, ComponentType<ProprietesPage>> = {
@@ -17,4 +18,5 @@ export const REGISTRE_ADMIN: Record<string, ComponentType<ProprietesPage>> = {
   metriques: Metriques,
   'parametres-serveur': ParametresServeur,
   'pages-lourdes': PagesLourdes,
+  comptes: Comptes,
 };
