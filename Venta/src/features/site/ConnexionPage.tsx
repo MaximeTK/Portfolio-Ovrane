@@ -385,7 +385,11 @@ export function ConnexionPage({ sendAuth, utilisateur, reinit, finirReinit, reli
             {mode === 'register' && (
               <label className="flex items-start gap-2.5 py-1 text-sm text-white/70">
                 <input type="checkbox" required checked={conditions} onChange={(e) => setConditions(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-white" />
-                J&apos;accepte les conditions d&apos;utilisation et la politique de confidentialité
+                {/* Nouvel onglet : le formulaire d'inscription reste tel quel */}
+                <span>
+                  J&apos;accepte les <a href="/conditions" target="_blank" rel="noopener" className={LIEN}>conditions d&apos;utilisation</a> et
+                  la <a href="/confidentialite" target="_blank" rel="noopener" className={LIEN}>politique de confidentialité</a>
+                </span>
               </label>
             )}
             {alerte}

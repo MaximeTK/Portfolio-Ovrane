@@ -9,7 +9,7 @@ import { ErreurIllusion, lireCompte } from '@/features/illusion/api';
 import { ADMINISTRATION, ALIAS_PAGES, MON_ESPACE, PAGE_DEPART, chargerAdministration, estAdmin, titreDe } from '@/features/illusion/pages/liste';
 import { PROJETS, trouverProjet } from './projets';
 import { ProjectPage, Sommaire } from './ProjectPage';
-import { LegalPage } from './LegalPage';
+import { ConditionsPage, ConfidentialitePage, LegalPage } from './LegalPage';
 import { ConnexionPage } from './ConnexionPage';
 import type { EnvoiAuth } from '@/features/chat/useChatController';
 import { SANS_SESSION, useModeLogiciel } from '@/features/logiciel/contexte';
@@ -20,7 +20,9 @@ const VueIllusion = dynamic(chargerIllusion);
 const ReglagesVisiteur = dynamic(() => import('@/features/illusion/pages/reglages/visiteur'));
 
 // Vues qui ne sont pas des études de cas, et leur titre d'onglet
-const VUES: Record<string, string> = { legal: 'Informations légales', reglages: 'Réglages', connexion: 'Compte' };
+const VUES: Record<string, string> = {
+  legal: 'Informations légales', conditions: 'Conditions d’utilisation', confidentialite: 'Politique de confidentialité', reglages: 'Réglages', connexion: 'Compte',
+};
 
 interface PageViewProps {
   sendAuth: EnvoiAuth;
@@ -82,10 +84,11 @@ export function PageView({ sendAuth, utilisateur }: PageViewProps) {
     return () => window.removeEventListener('popstate', retour);
   }, [setPage]);
 
-  // /connexion, le lien d'accès à Illusion, ouvre la vue Compte sur l'URL de base
+  // /connexion et les documents légaux ouvrent leur vue sur l'URL de base
   useEffect(() => {
-    if (logiciel || window.location.pathname !== '/connexion') return;
-    setPage('connexion');
+    const vue = window.location.pathname.slice(1);
+    if (logiciel || !['connexion', 'conditions', 'confidentialite'].includes(vue)) return;
+    setPage(vue);
     // Après les effets du routeur de Next, qui remettrait sinon l'URL d'arrivée
     const minuteur = setTimeout(() => window.history.replaceState(null, '', '/'));
     return () => clearTimeout(minuteur);
@@ -174,6 +177,8 @@ export function PageView({ sendAuth, utilisateur }: PageViewProps) {
       ) : (
         <div key={affichee ?? ''} className="apparition -mt-14">
           {affichee === 'legal' && <LegalPage />}
+          {affichee === 'conditions' && <ConditionsPage />}
+          {affichee === 'confidentialite' && <ConfidentialitePage />}
           {affichee === 'connexion' && !logiciel && (
             <ConnexionPage sendAuth={sendAuth} utilisateur={utilisateur} reinit={reinit} finirReinit={() => setReinit(null)} relireAcces={() => setAcces((n) => n + 1)} />
           )}
