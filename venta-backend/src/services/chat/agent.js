@@ -21,6 +21,8 @@ export async function callOpenAI(openai, messages, outils, ctx, surTexte = () =>
       // Borne le coût d'un appel : une réponse ne peut pas filer indéfiniment
       max_output_tokens: maxOutputTokens,
       prompt_cache_key: CLE_CACHE,
+      // Réponse non stockée chez OpenAI : chaque tour renvoie tout l'échange
+      store: false,
       stream: true,
       ...(outils.length ? { tools: outils } : {}),
     }, { signal: ctx.signal });

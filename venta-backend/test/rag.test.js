@@ -151,6 +151,7 @@ test('RAG : la relance est réécrite, ouvre la porte, et le modèle reclasse', 
   assert.equal(classement.instructions, SYSTEM_PROMPTS.ragReclassement);
   assert.match(classement.input, /^Question : Interface de Pico/);
   assert.equal(classement.reasoning.effort, 'none');
+  assert.deepEqual([reecriture.store, classement.store], [false, false], 'réponses non stockées chez OpenAI');
 
   // Le reclassement remonte un passage que la recherche avait mis plus bas
   repondre = (params) => JSON.stringify({ utiles: [rangDe(params, 'Hikup'), rangDe(params, 'Pico')] });

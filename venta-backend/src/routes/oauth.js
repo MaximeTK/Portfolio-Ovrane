@@ -7,7 +7,7 @@ import { Jeton } from '../models/Jeton.js';
 import { lireSession } from '../services/sessions.js';
 import { demanderVerification } from '../services/verification.js';
 import { bienvenue, compteVu, connecter, creerJeton, emailValide, essayerJeton, exigerPreuve, identifiant, journaliser, lierFournisseur, neuf,
-  ouvrirSession, parPreuve, prendreJeton, prevenir, SEPT_JOURS, sessionRecue } from '../services/comptes.js';
+  ouvrirSession, parPreuve, prendreJeton, prevenir, SEPT_JOURS, sessionRecue, VERSION_CONDITIONS } from '../services/comptes.js';
 import { calculBorne, limite, requireSession, sendError } from '../http.js';
 import { config } from '../config.js';
 import { AVIS, ERROR_MESSAGES, FOURNISSEURS } from '../messages.js';
@@ -76,7 +76,8 @@ async function creerCompte(fournisseur, identite) {
   const nameNormalized = identifiant(name);
   const maintenant = new Date();
   const user = { name, nameNormalized, id: crypto.createHash('sha256').update(`name:${nameNormalized}`).digest('hex').slice(0, 16), email: identite.email,
-    passwordHash: null, ...neuf(), conditionsAccepteesLe: maintenant, fournisseurs: { [fournisseur]: { sub: identite.sub, email: identite.email, lieLe: maintenant } },
+    passwordHash: null, ...neuf(), conditionsAccepteesLe: maintenant, conditionsVersion: VERSION_CONDITIONS,
+    fournisseurs: { [fournisseur]: { sub: identite.sub, email: identite.email, lieLe: maintenant } },
     ...(identite.garantie ? { emailVerifieLe: maintenant } : { verifierAvantLe: new Date(maintenant.getTime() + SEPT_JOURS) }) };
   try {
     await User.create(user);
