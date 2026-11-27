@@ -19,15 +19,6 @@ const PALETTES = Object.values(COLOR_PALETTES);
 const ARC = 'linear-gradient(135deg,#ff4d4d,#ffb31a,#f5f53d,#3dff7a,#2ee6ff,#5c6bff,#c04dff)';
 const nomFond = (f: Fond) => (f === 'organique' ? 'Organique' : f === 'bokeh' ? 'Bokeh' : 'Dégradé');
 
-// Sans effet sur ce thème : grisé à sa place, inerte
-function SelonTheme({ actif, children }: { actif: boolean; children: React.ReactNode }) {
-  return (
-    <div className={actif ? 'selon' : 'selon indispo'}>
-      <div inert={!actif || undefined}>{children}</div>
-    </div>
-  );
-}
-
 // Une bascule à deux choix, à droite de sa ligne
 function Bascule<T extends string>({ nom, libelle, choix, courant, choisir }: {
   nom: string; libelle: string; choix: [T, string][]; courant: T; choisir: (v: T) => void;
@@ -100,10 +91,8 @@ export function useApparenceReglages({ actif, dire }: { actif: boolean; dire: Di
           <Bascule nom="teinte" libelle="Thème" choix={[['clair', 'Clair'], ['sombre', 'Sombre']]} courant={teinte} choisir={(v) => choisir({ teinte: v })} />
           <Bascule nom="matiere" libelle="Matière" choix={[['verre', 'Glassmorphisme'], ['mat', 'Mat']]} courant={matiere} choisir={(v) => choisir({ matiere: v })} />
           <Bascule nom="forme" libelle="Forme" choix={[['brut', 'Brut'], ['rond', 'Arrondis']]} courant={forme} choisir={(v) => choisir({ forme: v })} />
-          <SelonTheme actif={teinte === 'sombre' && matiere === 'mat'}>
-            <Interrupteur libelle="Colorer le fond uniquement" aide="Disponible uniquement en thème sombre, couleur Mat" checked={fondSeul}
-              onChange={(e) => choisir({ fondSeul: e.target.checked })} />
-          </SelonTheme>
+          {/* Cochée, la fenêtre prend la palette ; en clair, un pastel à peine */}
+          <Interrupteur libelle="Colorer la fenêtre" checked={!fondSeul} onChange={(e) => choisir({ fondSeul: !e.target.checked })} />
         </SectionFiche>
         <SectionFiche titre={<>Fond<span className="val">{nomFond(fond)}</span></>}>
           <Interrupteur libelle="Bokeh animés" checked={fond === 'organique' || fond === 'bokeh'} onChange={(e) => essayer(e.target.checked ? 'organique' : 'degrade')} />

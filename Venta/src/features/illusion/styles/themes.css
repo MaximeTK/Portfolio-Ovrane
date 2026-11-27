@@ -22,18 +22,31 @@
 /* Changement de thème : couleurs, verre, rayons et ombres glissent ensemble. */
 .th-passe .ov,.th-passe .ov *,.th-passe .ov *::before,.th-passe .ov *::after{transition:color .7s,background-color .7s,border-color .7s,border-radius .7s,box-shadow .7s,opacity .7s,visibility .7s,fill .7s,stroke .7s,outline-color .7s,text-shadow .7s,filter .7s,backdrop-filter .7s !important}
 
-/* Fenêtres : ombre légère ; teinte du verre, rayon donné par la forme. */
-.ov.th-plein .verre{overflow:hidden;background:none;border-radius:var(--verre-rayon);box-shadow:var(--ombre-1)}
-/* Le verre s'efface sans disparaître d'un coup : le thème y glisse. */
-/* Ni liseré ni reflets ; le voile suit la visibilité de sa fenêtre. */
-.ov.th-plein .verre::after,.ov.th-plein .verre-halos{opacity:0;visibility:hidden}
-/* Sombre : le verre sombre sans flou, sur le dégradé de la palette. */
-.ov.th-sombre .verre::before{background-image:linear-gradient(rgb(38 38 38 / .336) 0 0),linear-gradient(in srgb 180deg,rgb(from var(--fond-haut) r g b / .381) var(--verre-de,0%),rgb(from var(--fond-bas) r g b / .381) var(--verre-a,100%)),linear-gradient(in srgb 180deg,rgb(from var(--fond-haut) calc(1.4722 * r - .429 * g - .0432 * b) calc(1.171 * g - .1278 * r - .0432 * b) calc(1.5568 * b - .1278 * r - .429 * g)) var(--verre-de,0%),rgb(from var(--fond-bas) calc(1.4722 * r - .429 * g - .0432 * b) calc(1.171 * g - .1278 * r - .0432 * b) calc(1.5568 * b - .1278 * r - .429 * g)) var(--verre-a,100%))}
+/* Matière : elle ne touche qu'aux fenêtres ; le contenu suit la forme. */
+/* Mates : ombre légère, ni liseré ni reflets ; le voile suit sa fenêtre. */
+.ov.m-mat .verre{overflow:hidden;background:none;border-radius:var(--verre-rayon)}
+.ov.m-mat.t-sombre :where(.verre){box-shadow:0 1px 2px rgb(0 0 0 / .6),0 1px 3px 1px rgb(0 0 0 / .4)}
+.ov.m-mat.t-clair :where(.verre){box-shadow:0 1px 2px rgb(0 0 0 / .3),0 1px 3px 1px rgb(0 0 0 / .15)}
+.ov.m-mat .verre::after,.ov.m-mat .verre-halos{opacity:0;visibility:hidden}
+/* Dessin arrondi en verre : surfaces voilées, en-têtes de table floutés. */
+.ov.th-plein.m-verre{--surface:rgb(var(--sombre-10) / .55)}
+.ov.th-plein.m-verre th{-webkit-backdrop-filter:blur(var(--verre-flou,20px));backdrop-filter:blur(var(--verre-flou,20px))}
+.ov.th-plein.m-verre select::picker(select){background:rgb(var(--sombre-10) / .82);-webkit-backdrop-filter:blur(var(--verre-flou,28px)) saturate(1.2);backdrop-filter:blur(var(--verre-flou,28px)) saturate(1.2)}
+/* Clair en verre : liseré sombre, sans reflets. */
+.ov.m-verre.t-clair .verre::after{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgb(28 27 31 / .12)}
+.ov.t-clair .verre-halos{opacity:0;visibility:hidden}
+/* Sombre mat : le verre sombre sans flou, sur le dégradé de la palette. */
+.ov.m-mat.t-sombre .verre::before{background-image:linear-gradient(rgb(38 38 38 / .336) 0 0),linear-gradient(in srgb 180deg,rgb(from var(--fond-haut) r g b / .381) var(--verre-de,0%),rgb(from var(--fond-bas) r g b / .381) var(--verre-a,100%)),linear-gradient(in srgb 180deg,rgb(from var(--fond-haut) calc(1.4722 * r - .429 * g - .0432 * b) calc(1.171 * g - .1278 * r - .0432 * b) calc(1.5568 * b - .1278 * r - .429 * g)) var(--verre-de,0%),rgb(from var(--fond-bas) calc(1.4722 * r - .429 * g - .0432 * b) calc(1.171 * g - .1278 * r - .0432 * b) calc(1.5568 * b - .1278 * r - .429 * g)) var(--verre-a,100%))}
+/* Sombre en verre, fenêtre colorée : la teinte de l'arc-en-ciel. */
+[data-arc] .ov.m-verre.t-sombre .verre::before{--d:var(--verre-de,0%);--l:calc(var(--verre-a,100%) - var(--verre-de,0%));--p:var(--verre-plein,.7);background-image:linear-gradient(rgb(0 0 0 / calc(.4375 * var(--p))) 0 0),linear-gradient(rgb(104 104 104 / calc(.1 * var(--p))) 0 0),linear-gradient(in srgb 180deg,rgb(58 15 82 / var(--p)) var(--d),rgb(15 44 102 / var(--p)) calc(var(--d) + var(--l) * .25),rgb(10 79 69 / var(--p)) calc(var(--d) + var(--l) * .5),rgb(87 72 10 / var(--p)) calc(var(--d) + var(--l) * .75),rgb(92 20 48 / var(--p)) calc(var(--d) + var(--l)))}
 /* Arc-en-ciel : ses couleurs saturées, comme le verre les voit sur le fond. */
-[data-arc] .ov.th-sombre .verre::before{--d:var(--verre-de,0%);--l:calc(var(--verre-a,100%) - var(--verre-de,0%));background-image:linear-gradient(rgb(38 38 38 / .336) 0 0),linear-gradient(in srgb 180deg,rgb(from var(--fond-haut) r g b / .381) var(--d),rgb(from var(--fond-bas) r g b / .381) calc(var(--d) + var(--l))),linear-gradient(in srgb 180deg,#4b0772 var(--d),#002d8a calc(var(--d) + var(--l) * .25),#005848 calc(var(--d) + var(--l) * .5),#614900 calc(var(--d) + var(--l) * .75),#7d0a36 calc(var(--d) + var(--l)))}
-/* Le clair, celle du glassmorphisme clair : blanc au cube de l'opacité. */
-.ov.th-clair .verre::before{-webkit-backdrop-filter:blur(var(--verre-flou,40px)) saturate(1.2);backdrop-filter:blur(var(--verre-flou,40px)) saturate(1.2);background:rgb(255 255 255 / calc(var(--verre-plein,.7) * var(--verre-plein,.7) * var(--verre-plein,.7)))}
-.ov.th-clair :is(.menu,.flottante,.confirmer-f).verre::before{background:rgb(255 255 255 / .82)}
+[data-arc] .ov.m-mat.t-sombre .verre::before{--d:var(--verre-de,0%);--l:calc(var(--verre-a,100%) - var(--verre-de,0%));background-image:linear-gradient(rgb(38 38 38 / .336) 0 0),linear-gradient(in srgb 180deg,rgb(from var(--fond-haut) r g b / .381) var(--d),rgb(from var(--fond-bas) r g b / .381) calc(var(--d) + var(--l))),linear-gradient(in srgb 180deg,#4b0772 var(--d),#002d8a calc(var(--d) + var(--l) * .25),#005848 calc(var(--d) + var(--l) * .5),#614900 calc(var(--d) + var(--l) * .75),#7d0a36 calc(var(--d) + var(--l)))}
+/* Clair, en verre ou mat : blanc au cube de l'opacité, sur le flou. */
+.ov.t-clair .verre::before{-webkit-backdrop-filter:blur(var(--verre-flou,40px)) saturate(1.2);backdrop-filter:blur(var(--verre-flou,40px)) saturate(1.2);background:rgb(255 255 255 / calc(var(--verre-plein,.7) * var(--verre-plein,.7) * var(--verre-plein,.7)))}
+/* Clair, fenêtre colorée : un pastel à peine teinté de la palette. */
+[data-colore] .ov.t-clair .verre::before{--p3:calc(var(--verre-plein,.7) * var(--verre-plein,.7) * var(--verre-plein,.7));background-color:transparent;background-image:linear-gradient(in oklab 180deg,oklch(from var(--fond-haut) .988 .008 h / var(--p3)) var(--verre-de,0%),oklch(from var(--fond-bas) .978 .014 h / var(--p3)) var(--verre-a,100%))}
+[data-arc] .ov.t-clair .verre::before{--d:var(--verre-de,0%);--l:calc(var(--verre-a,100%) - var(--verre-de,0%));background-image:linear-gradient(in oklab 180deg,oklch(.988 .008 300 / var(--p3)) var(--d),oklch(.9855 .0095 255 / var(--p3)) calc(var(--d) + var(--l) * .25),oklch(.983 .011 185 / var(--p3)) calc(var(--d) + var(--l) * .5),oklch(.9805 .0125 95 / var(--p3)) calc(var(--d) + var(--l) * .75),oklch(.978 .014 15 / var(--p3)) calc(var(--d) + var(--l)))}
+.ov.t-clair :is(.menu,.flottante,.confirmer-f).verre::before{background:rgb(255 255 255 / .82)}
 .ov.th-plein .dock [data-flot]{box-shadow:var(--ombre-3)}
 .ov.th-plein .ouv-ligne{background:var(--surface);mix-blend-mode:normal}
 .ov.th-plein .flottante{border:0;border-radius:16px;box-shadow:var(--ombre-3)}
@@ -333,24 +346,19 @@
 
 /* Givre, pour l'admin : verre clair, encre sombre ; fond pâli global. */
 .ov.th-givre{color-scheme:light;--encre:28 27 31;--noir:255 255 255;--lueur:0;--sombre-10:255 255 255;--sombre-14:255 255 255;--sombre-8:255 255 255;--sombre-12:255 255 255;--rouge:179 38 30;--rouge-2:140 29 24;--rouge-3:179 38 30;--vert:30 122 58;--jaune:122 95 0;--orange:163 79 0;--violet:91 63 181;--cyan:0 115 134;--bleu:11 87 164;--rose:168 31 120;--c-refus:#d32f2f;--ombre-3:0 10px 30px rgb(28 27 31 / .18)}
-/* Fenêtres : voile blanc sur le flou du fond, liseré sombre, sans reflets. */
-.ov.th-givre .verre::before{-webkit-backdrop-filter:blur(var(--verre-flou,40px)) saturate(1.2);backdrop-filter:blur(var(--verre-flou,40px)) saturate(1.2);background:rgb(255 255 255 / calc(var(--verre-plein,.7) * var(--verre-plein,.7) * var(--verre-plein,.7)))}
-.ov.th-givre .verre::after{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgb(28 27 31 / .12)}
-.ov.th-givre .verre-halos{opacity:0;visibility:hidden}
 /* Clair : aucun néon, aucune ombre sous les icônes. */
 .ov.th-givre *,.ov.th-givre *::before,.ov.th-givre *::after{filter:none !important}
-/* Ce qui flotte sur une fenêtre garde un voile plus dense, pour se lire. */
-.ov.th-givre :is(.menu,.flottante,.confirmer-f).verre::before{background:rgb(255 255 255 / .82)}
+/* Ce qui flotte sur une fenêtre garde une ombre douce. */
 .ov.th-givre .flottante{box-shadow:var(--ombre-3)}
 .ov.th-givre select::picker(select){background:rgb(255 255 255 / .82);-webkit-backdrop-filter:blur(var(--verre-flou,28px)) saturate(1.2);backdrop-filter:blur(var(--verre-flou,28px)) saturate(1.2);outline-color:rgb(28 27 31 / .12);box-shadow:var(--ombre-3)}
 .ov.th-givre .ouv-ligne{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgb(var(--encre) / .35)}
 /* Champs de texte, recherches et listes : ni bord, ni contour, ni survol. */
 /* Mats et glassmorphisme clair : un gris plein ; le verre sombre garde le sien. */
-.ov.th-plein{--champ:#303030}
-.ov:is(.th-clair,.th-givre){--champ:#ececec}
-.ov:is(.th-plein,.th-givre) :is(.saisie,.recherche,.cherche-s,.mm-recherche,.chercher-fo,.catalogue,.zone-r,.barre-r,.aller){background:var(--champ) !important}
+.ov.m-mat{--champ:#303030}
+.ov.t-clair{--champ:#ececec}
+.ov:is(.m-mat,.t-clair) :is(.saisie,.recherche,.cherche-s,.mm-recherche,.chercher-fo,.catalogue,.zone-r,.barre-r,.aller){background:var(--champ) !important}
 .ov.trame :is(.saisie,.recherche,.cherche-s,.mm-recherche,.chercher-fo,.catalogue,.zone-r,.barre-r,.aller){border-color:transparent !important;outline:none !important;box-shadow:none !important}
 .ov.trame :is(.saisie,.recherche,.cherche-s,.mm-recherche,.chercher-fo,.catalogue,.zone-r,.barre-r,.aller) :is(input,select,textarea){outline:none !important}
 .ov.trame .jb-val{border-color:transparent !important;outline:none !important}
-.ov:is(.th-plein,.th-givre) .jb-val:focus{background:var(--champ) !important}
+.ov:is(.m-mat,.t-clair) .jb-val:focus{background:var(--champ) !important}
 .ov.trame :is(.barre-r,.pagination) select:hover{background:none !important}

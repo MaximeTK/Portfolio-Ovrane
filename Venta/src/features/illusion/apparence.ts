@@ -14,11 +14,12 @@ export type Theme = 'verre' | 'givre' | 'clair' | 'sombre';
 export type Disposition = 'fixe' | 'ecart';
 
 export const nomTheme = (teinte: Teinte, matiere: Matiere): Theme => (matiere === 'verre' ? (teinte === 'clair' ? 'givre' : 'verre') : teinte);
-// Classes de la racine : la disposition commune, le thème, puis la forme
-export const classesTheme = (t: Theme, forme: Forme) =>
-  `trame ${t === 'givre' ? 'th-verre th-givre' : t === 'verre' ? 'th-verre' : `th-${t} th-plein`}${forme === 'brut' ? ' th-brut' : ''}`;
+// Classes de la racine : le dessin suit la forme (brut : celui du verre,
+// arrondis : celui des pleins) ; matière et teinte, pour les fenêtres seules
+export const classesTheme = (teinte: Teinte, matiere: Matiere, forme: Forme) =>
+  `trame ${forme === 'brut' ? `th-verre${teinte === 'clair' ? ' th-givre' : ''} th-brut` : `th-plein th-${teinte}`} m-${matiere} t-${teinte}`;
 
-// `fondSeul` : en sombre mat, seul le fond prend la palette, fenêtres noires
+// `fondSeul` : en sombre, seul le fond prend la palette ; vrai par défaut
 type Reglage = { teinte: Teinte; matiere: Matiere; forme: Forme; fondSeul: boolean };
 type EtatApparence = Reglage & {
   // Ce qui est gardé dans les réglages d'Illusion du compte
@@ -51,7 +52,7 @@ const ANCIENS: Record<string, [Teinte, Matiere, Forme]> = {
 };
 // Réglage du compte ou du navigateur ; sans forme, c'est un ancien thème
 function lire(theme: unknown, matiere: unknown, forme: unknown, fondSeul: unknown): Reglage | null {
-  const f = fondSeul === true || fondSeul === 'true';
+  const f = fondSeul !== false && fondSeul !== 'false';
   if (forme === 'brut' || forme === 'rond') {
     return theme === 'clair' || theme === 'sombre' ? { teinte: theme, matiere: matiere === 'mat' ? 'mat' : 'verre', forme, fondSeul: f } : null;
   }
@@ -71,7 +72,7 @@ function passer() {
   finPassage = window.setTimeout(() => document.documentElement.classList.remove('th-passe'), 800);
 }
 
-export const DEPART: Reglage = { teinte: 'sombre', matiere: 'verre', forme: 'brut', fondSeul: false };
+export const DEPART: Reglage = { teinte: 'sombre', matiere: 'verre', forme: 'brut', fondSeul: true };
 
 const magasin = create<EtatApparence>((set, get) => ({
   ...DEPART,

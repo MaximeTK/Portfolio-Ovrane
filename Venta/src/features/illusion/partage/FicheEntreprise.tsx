@@ -509,7 +509,26 @@ function CorpsFiche({ siren, ouvrirOffre, dejaEnOnglet }: { siren: string | null
           <LibelleValeur as="li" libelle="Offres" d>
             {lienSur(e.offres_url) ? <a href={lienSur(e.offres_url)} target="_blank" rel="noopener noreferrer" title={`Page d'offres : ${e.offres_url}`}>{nb}</a> : nb}
           </LibelleValeur>
-          <LibelleValeur as="li" libelle="Implantations"><span className="d pile">{lieux.length ? lieux.map((l) => <span key={l}>{l}</span>) : '—'}</span></LibelleValeur>
+          <li className="lieux-fe">
+            <span className="lib-champ">Implantations</span>
+            {lieux.length ? (
+              <ul>
+                {lieux.map((l, i) => {
+                  // « numéro — ville — adresse », ou « Siège : ville »
+                  const siege = l.startsWith('Siège');
+                  const m = siege ? [l.replace(/^Siège\s*:\s*/, '')] : l.split(' — ');
+                  const tel = !siege && /^\+?\d[\d .]{7,}$/.test(m[0]) ? m.shift() : '';
+                  return (
+                    <li key={`${i}-${l}`}>
+                      <b>{m[0]}{siege && <span className="siege">Siège</span>}</b>
+                      {m.length > 1 && <span>{m.slice(1).join(' — ')}</span>}
+                      {tel && <span className="tel">{tel}</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : <span className="d">—</span>}
+          </li>
           {couleurs.length > 0 && <LibelleValeur as="li" libelle="Couleurs" d><span className="couleurs">{couleurs.map((c) => <i key={c} style={{ background: c }} title={c} />)}</span></LibelleValeur>}
           {(e.offres_url || e.site) && (
             <li>

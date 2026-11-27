@@ -35,8 +35,8 @@ export function Background({ children }: { children: React.ReactNode }) {
   const teinte = lireApparence((s) => s.teinte);
   const matiere = lireApparence((s) => s.matiere);
   const forme = lireApparence((s) => s.forme);
-  // Sombre mat, « fond seul » : les fenêtres gardent le noir de la palette Défaut
-  const fondSeul = lireApparence((s) => s.fondSeul) && teinte === 'sombre' && matiere === 'mat';
+  // Fenêtre non colorée : la teinte de la palette Défaut, blanche en clair
+  const fondSeul = lireApparence((s) => s.fondSeul);
   const compte = useUIStore((s) => s.compteIllusion);
   const theme = nomTheme(teinte, matiere);
   useLayoutEffect(() => lireApparence.getState().relire(), []);
@@ -80,8 +80,8 @@ export function Background({ children }: { children: React.ReactNode }) {
         <div className="fond-theme" data-photo={photo ? '' : undefined} />
       </div>
 
-      {/* `data-arc` : en sombre mat, les fenêtres prennent l'arc-en-ciel */}
-      <div className="relative z-10" style={dessus} data-arc={currentPalette.arc && !fondSeul ? '' : undefined}>
+      {/* Fenêtre colorée : elle prend la palette, arc-en-ciel compris */}
+      <div className="relative z-10" style={dessus} data-colore={fondSeul ? undefined : ''} data-arc={currentPalette.arc && !fondSeul ? '' : undefined}>
         {children}
       </div>
     </>

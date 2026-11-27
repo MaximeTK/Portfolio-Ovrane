@@ -44,12 +44,12 @@ const BRIQUES = ([
 ));
 const HEXA = '0,-60.3 37.8,-31.6 37.8,31.6 0,60.3 -37.8,31.6 -37.8,-31.6';
 const DANS = 'ph-ok ph-fond ph-illusion';
-// Fenêtres posées, le logo du centre passe à la barre ; au retour, il revient
+// Fenêtres posées, le logo du centre passe à la barre ; au retour, plus de logo
 const SANS_LOGO = `${DANS} ph-sans-logo`;
 const PHASES: Record<PhaseHub, string> = {
   ok: 'ph-ok', fond: 'ph-ok ph-fond', hub: 'ph-ok ph-fond ph-hub', ouvre: 'ph-ok ph-fond ph-hub ph-ouvre',
-  barre: DANS, fenetres: DANS, colle: DANS, passe: SANS_LOGO, brique: SANS_LOGO, rend: SANS_LOGO, revient: DANS,
-  ecarte: DANS, ferme: DANS, depart: DANS, retour: 'ph-ok ph-fond ph-retour', efface: 'ph-ok ph-fond ph-retour ph-efface',
+  barre: DANS, fenetres: DANS, colle: DANS, passe: SANS_LOGO, brique: SANS_LOGO, rend: SANS_LOGO, revient: SANS_LOGO,
+  ecarte: SANS_LOGO, ferme: SANS_LOGO, depart: SANS_LOGO, retour: 'ph-ok ph-fond ph-retour ph-sans-logo', efface: 'ph-ok ph-fond ph-retour ph-efface',
 };
 // Étapes minutées de l'entrée et du retour : la suivante, après combien de ms
 const SUITE: Partial<Record<PhaseHub, [PhaseHub, number]>> = {

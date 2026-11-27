@@ -104,7 +104,8 @@ const rentrer = (f: EtatFenetre, el: HTMLElement) => {
 };
 // L'arbre est propre à chaque mode ; les flottantes d'une page, communes aux deux
 type Flottantes = { fen: Record<string, EtatFenetre>; zMax: number };
-type Memoire = { racine: Arbre | null; change: boolean; lien?: Lien | null };
+// `reprise` : arbre repris de l'autre mode, gardé tel quel au remontage
+type Memoire = { racine: Arbre | null; change: boolean; reprise?: boolean; lien?: Lien | null };
 type Action =
   | { type: 'fente'; f: Fente; x0: number; y0: number; el: HTMLElement }
   | { type: 'taille'; id: string; sens: string; x0: number; y0: number; w0: number; h0: number }
@@ -116,9 +117,12 @@ type Action =
 
 const MEMOIRES = new Map<string, Memoire>();
 const FLOTTANTES = new Map<string, Flottantes>();
+// Dernière mémoire chargée de chaque page (« mode:page »)
+const DERNIERES = new Map<string, string>();
 aOublier(() => {
   MEMOIRES.clear();
   FLOTTANTES.clear();
+  DERNIERES.clear();
 });
 
 type OptionsDock = {
@@ -201,12 +205,18 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
   let idMemoire = '', racineDepart!: Arbre, memoire!: Memoire;
   const charger = (id: string) => {
     idMemoire = id;
+    DERNIERES.set(page, id);
     racineDepart = depart();
     memoire = MEMOIRES.get(id) ?? { racine: null, change: false };
     MEMOIRES.set(id, memoire);
-    if (!memoire.change) memoire.racine = copie(racineDepart);
+    if (!memoire.change && !memoire.reprise) memoire.racine = copie(racineDepart);
   };
+  // Arbre d'une autre mémoire, repris tel quel dans celle du mode en vigueur
+  const reprendre = (de: Memoire) => Object.assign(memoire, { racine: copie(de.racine), change: de.change, reprise: true });
+  // Quittée dans l'autre mode : la page revient rangée comme elle l'était
+  const derniere = MEMOIRES.get(DERNIERES.get(page) ?? '');
   charger(o.id);
+  if (derniere && derniere !== memoire) reprendre(derniere);
   const etat = (id: string) => (fen[id] ??= { flot: null, tailleFlot: null, z: '' });
 
   let inclus: string | null = null;
@@ -1155,11 +1165,13 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     const el = els[id], f = fen[id];
     if (el && f?.flot) el.style.zIndex = f.z = String(++flots.zMax);
   };
-  // Autre mode : sa mémoire reprise, chaque fenêtre glisse à sa place
+  // Autre mode : l'arbre en vigueur le suit, seuls les écarts changent
   const changerMemoire = (id: string) => {
     if (id === idMemoire) return;
     ceder();
+    const avant = memoire;
     charger(id);
+    reprendre(avant);
     for (const k in els) {
       const el = els[k];
       if (!el) continue;

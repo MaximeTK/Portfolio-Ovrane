@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useBackgroundStore } from '@/features/fond/backgroundStore';
 import { BandeLogiciel, useBandeActive } from '@/features/logiciel/BandeLogiciel';
 import { useHub } from '@/features/logiciel/contexte';
-import { classesTheme, nomTheme, useApparence } from '../apparence';
+import { classesTheme, useApparence } from '../apparence';
 import { DUREE_FLOTTANTE, LENTEUR_FLOTTANTE } from '../dock/moteur';
 import type { Compte } from '../api';
 import { CompteurSaisie } from '../elements/Champ';
@@ -29,10 +29,11 @@ type ProprietesRacine = {
 
 // Racine des écrans d'Illusion : bande du logiciel, barre latérale, thème, dock
 export function RacineIllusion({ compte, page, palette, children }: ProprietesRacine) {
-  const theme = nomTheme(useApparence((s) => s.teinte), useApparence((s) => s.matiere));
+  const teinte = useApparence((s) => s.teinte);
+  const matiere = useApparence((s) => s.matiere);
   const forme = useApparence((s) => s.forme);
   // Les thèmes sombres ont des néons qui luisent ; les clairs, aucun
-  const lueur = theme === 'verre' || theme === 'sombre';
+  const lueur = teinte === 'sombre';
   // Dans le logiciel, sa bande sur toute la largeur, sous la barre latérale
   const bande = useBandeActive();
   // Au rendu, avant les pages : leurs brouillons se lisent sous ce compte
@@ -69,7 +70,7 @@ export function RacineIllusion({ compte, page, palette, children }: ProprietesRa
   }, [ouvre]);
 
   return (
-    <div ref={racine} className={`ov ${classesTheme(theme, forme)}${compte?.admin ? ' admin' : ''}${ouvre ? ' ouverture' : ''}${fermee ? ' fermeture' : ''}${lueur ? '' : ' sans-lueur'}${compte ? '' : ' visiteur'}${bande ? ' avec-bande' : ''}`}>
+    <div ref={racine} className={`ov ${classesTheme(teinte, matiere, forme)}${compte?.admin ? ' admin' : ''}${ouvre ? ' ouverture' : ''}${fermee ? ' fermeture' : ''}${lueur ? '' : ' sans-lueur'}${compte ? '' : ' visiteur'}${bande ? ' avec-bande' : ''}`}>
       <BandeLogiciel illusion />
       {compte && <BarreLaterale compte={compte} />}
       <div key={page} className="scene">

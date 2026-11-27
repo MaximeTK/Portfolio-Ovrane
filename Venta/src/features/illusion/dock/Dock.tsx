@@ -469,7 +469,7 @@ export function Dock({ id, principal = 'principal', arbre, fenetres, prises = PR
       DOCK.visibles = {};
     };
   }, [id, cle, invite]);
-  // Autre mode : mêmes fenêtres, sans remontage, rangées comme ce mode les garde
+  // Autre mode : mêmes fenêtres, même rangement, sans remontage
   useLayoutEffect(() => {
     if (!invite) moteur.current?.changerMemoire(cleMode);
   }, [cleMode, invite]);
@@ -697,10 +697,10 @@ export function Dock({ id, principal = 'principal', arbre, fenetres, prises = PR
       fixe, principal, ouvrirDialogue, cartes, cle, pageDock],
   );
 
-  // Invitée : ses fenêtres vont dans la coquille de la page hôte
+  // Invitée : ses fenêtres dans la coquille hôte ; son mode pour leurs styles
   if (invite) return (
     <Contexte.Provider value={valeur}>
-      <div ref={coquille} className="coquille dock invite" data-page={id} data-pret="1" style={{ display: 'contents' }} onContextMenu={surMenu}>{children}</div>
+      <div ref={coquille} className="coquille dock invite" data-page={id} data-mode={mode} data-pret="1" style={{ display: 'contents' }} onContextMenu={surMenu}>{children}</div>
     </Contexte.Provider>
   );
   return (

@@ -7,6 +7,8 @@
 .ov .barre-laterale{position:absolute;top:0;bottom:0;left:0;width:100%;display:flex;flex-direction:column;padding:8px;color:var(--texte-2)}
 /* Ni rayon ni découpe, dans tous les thèmes : les ondes de l'œil débordent. */
 .ov.trame aside.barre-laterale{--verre-rayon:0px;border-radius:0;overflow:visible}
+/* Liseré du seul côté de la page : ni en haut, ni à gauche, ni en bas. */
+.ov aside.barre-laterale.verre::after{padding:0 1px 0 0}
 .ov .bl-voile{position:absolute;inset:0;z-index:44;background:rgb(0 0 0 / .5)}
 
 /* Outils en tête : accueil, barre, écart, puis le choix de la vue à droite. */
@@ -151,8 +153,8 @@
 .ov.th-verre .barre-laterale :focus-visible{outline:1px solid rgb(var(--encre));outline-offset:-1px}
 /* Sombre plein : la lueur du courant, sans le trait du verre. */
 .ov.th-sombre .barre-laterale :is(.bl-lien[aria-current=page],.carte-ouverte.actif){text-shadow:0 0 6px rgb(var(--encre) / calc(.55 * var(--lueur)))}
-/* Pleins : la barre peinte comme une fenêtre, un filet contre la page. */
-.ov.th-plein aside.barre-laterale{box-shadow:inset -1px 0 0 var(--filet)}
+/* Mates : la barre peinte comme une fenêtre, un filet contre la page. */
+.ov.m-mat aside.barre-laterale{box-shadow:inset -1px 0 0 var(--filet)}
 .ov.th-plein .tiroir>aside.barre-laterale{box-shadow:var(--ombre-3)}
 .ov.th-plein .barre-laterale :focus-visible{outline-offset:-3px}
 .ov.th-plein .bl-voile{background:rgb(0 0 0 / .32)}

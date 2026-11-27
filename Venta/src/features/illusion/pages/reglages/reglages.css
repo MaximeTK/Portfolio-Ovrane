@@ -48,8 +48,6 @@
 .ov [data-fen=reglages] .bascule .choix{display:flex;align-items:center;min-height:40px;padding:0 16px;font-size:.875rem;font-weight:500;white-space:nowrap;cursor:pointer}
 .ov [data-fen=reglages] .bascule .choix:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
 .ov [data-fen=reglages] .bascule .choix+.choix{margin-left:-1px;border-top-left-radius:0;border-bottom-left-radius:0}
-/* Sans effet sur ce thème : grisé et inerte, à sa place. */
-.ov [data-fen=reglages] .indispo>[inert]{opacity:.38}
 /* Le pied : le retour par défaut, à gauche. */
 .ov [data-fen=reglages] .pied{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 12px;min-height:60px;padding:8px 12px 8px 16px;border-top:1px solid var(--filet)}
 .ov [data-fen=reglages] .pied .gauche{margin-right:auto}

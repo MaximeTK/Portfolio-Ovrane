@@ -33,6 +33,6 @@
 .ov .bande-boutons button:hover{background:var(--surface-moyenne,rgb(var(--encre) / .08))}
 /* La bande reste droite dans toutes les formes, arrondis compris. */
 .ov .bande-logiciel.verre{--verre-rayon:0px !important;border-radius:0 !important}
-.ov.th-plein .bande-logiciel.verre{box-shadow:inset 0 -1px 0 var(--filet)}
+.ov.m-mat .bande-logiciel.verre{box-shadow:inset 0 -1px 0 var(--filet)}
 /* Une flèche sans destination s'éteint, survolée comprise. */
 .bande-histoire button:disabled,.ov .bande-histoire button:disabled{opacity:.35;background:none;cursor:default}
