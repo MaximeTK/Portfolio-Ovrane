@@ -4,8 +4,9 @@ import './activite.css';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { appeler } from '../api';
-import { Fenetre } from '../dock/Dock';
+import { Dock, Fenetre } from '../dock/Dock';
 import { BoutonFermer, MarqueAdmin } from '../dock/Panneau';
+import type { ProprietesPage } from '../pages/liste';
 import { Verre } from '@/features/fenetres/Verre';
 import { DUREES, ecrire, type Controle } from '../partage/glyphes';
 import { ouvrirIllusion } from '../partage/LienIllusion';
@@ -39,6 +40,8 @@ type ProprietesActivite = {
   liens?: React.ReactNode;
   // Sortes cachées à l'arrivée
   cachees?: Sorte[];
+  // Tableau de bord : le fil seul, sans tuiles, sous le nom de sa case
+  compact?: boolean;
 };
 
 // Tuiles du bilan : chacune compte sa sorte et la montre ou la cache
@@ -59,8 +62,19 @@ function Tuiles({ bilan, masquees, basculer, label }: { bilan: Record<Sorte, num
 // Sortes cachées d'un clic sur leur tuile, gardées d'une page à l'autre
 let masqueesGardees: Sorte[] | null = null;
 
+// Page Activité, en tête de la barre latérale : le bilan et le fil sur toute la page
+export function PageActivite(_: ProprietesPage) {
+  return (
+    <Dock id="activite" arbre={{ id: 'principal' }}>
+      <Fenetre id="principal" className="echos page-activite" aria-label="Activité" titre={false}>
+        <CorpsActivite />
+      </Fenetre>
+    </Dock>
+  );
+}
+
 // Les grosses actions, filtrées par les tuiles du bilan, la plus récente en bas
-export function Activite({ donnees, surMaintenant, liens, cachees = [] }: ProprietesActivite) {
+export function CorpsActivite({ donnees, surMaintenant, liens, cachees = [], compact }: ProprietesActivite) {
   const branchees = useActivite(!donnees);
   const [vue, setVue] = useState<'historique' | 'journal' | null>(null);
   const actuelles = donnees ?? branchees;
@@ -104,16 +118,16 @@ export function Activite({ donnees, surMaintenant, liens, cachees = [] }: Propri
   useLayoutEffect(() => couper, [couper]);
 
   return (
-    <Fenetre id="activite" className="echos" passage="fixe" aria-label="Activité" titrePrise="Glisser pour détacher l'Activité">
+    <>
       <div className="echos-tete">
-        <span className="etiquette">Activité</span>
+        <span className="etiquette">{compact ? 'Activités' : 'Activité'}</span>
         <span className="liens-tete">
           {toutVoir && <button type="button" aria-haspopup="dialog" onClick={toutVoir}>Tout voir</button>}
           {!donnees && <button type="button" className="admin-seul" aria-haspopup="dialog" title="Journal technique de tout le pipeline" onClick={() => setVue('journal')}>Journal</button>}
           {liens}
         </span>
       </div>
-      <Tuiles bilan={bilan} masquees={masquees} basculer={basculer} label="Bilan du jour : chaque tuile montre ou cache sa sorte dans le fil" />
+      {!compact && <Tuiles bilan={bilan} masquees={masquees} basculer={basculer} label="Bilan du jour : chaque tuile montre ou cache sa sorte dans le fil" />}
       {erreur && <p className="avis-activite" role="alert">{erreur}</p>}
       <ol ref={filRef} className="fil-actions" aria-label="Dernières actions, la plus récente en bas">
         {enCours && (
@@ -139,7 +153,7 @@ export function Activite({ donnees, surMaintenant, liens, cachees = [] }: Propri
       </ol>
       {vue === 'historique' && <Historique fermer={() => setVue(null)} />}
       {vue === 'journal' && <Journal fermer={() => setVue(null)} />}
-    </Fenetre>
+    </>
   );
 }
 
@@ -148,8 +162,8 @@ function Flottante({ titre, admin, fermer, children }: { titre: string; admin?: 
   const [hote, setHote] = useState<HTMLElement | null>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const boite = useRef<HTMLElement>(null);
-  // La racine de la page, pas les canaux d'Illusion de l'en-tête du site
-  useEffect(() => setHote(document.querySelector<HTMLElement>('.ov:not(.ov-barre)')), []);
+  // Dans la racine de la page : thème et jetons la suivent
+  useEffect(() => setHote(document.querySelector<HTMLElement>('.ov')), []);
   useEffect(() => {
     // Capturé sur la fenêtre : Échap ferme cette fenêtre avant le panneau
     const echap = (e: KeyboardEvent) => {

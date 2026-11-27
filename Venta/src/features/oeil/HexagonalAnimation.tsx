@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { horsAccueil, partiesIllusion, useUIStore, vueIllusion } from '@/lib/uiStore';
+import { horsAccueil, useUIStore, vueIllusion } from '@/lib/uiStore';
 import { CENTRE_HEADER_PX } from '@/features/site/SiteHeader';
 
 // Largeur du conteneur une fois l'œil logé dans le header (hexagone ~29 px)
@@ -55,19 +55,19 @@ export function HexagonalAnimation({ currentAnimation, isSpeaking, getAudioLevel
   const awake = useUIStore((state) => state.appState === 'awake');
   const compteIllusion = useUIStore((state) => state.compteIllusion);
   const cote = useUIStore((state) => state.cote);
-  const setCote = useUIStore((state) => state.setCote);
   const isSleep = mode === 'sleep';
-  // Côté Illusion, son logo prend la place de l'œil, ici comme dans le header
+  // Côté Illusion, son logo prend la place de l'œil
   const illusion = cote === 'illusion' && !isSleep;
-  const accueilIllusion = useUIStore((state) => partiesIllusion(state.page)?.slug === 'accueil');
-  // Page ou messagerie : l'emblème monte ; les deux accueils le gardent au centre
-  const horsDuCentre = useUIStore((state) => horsAccueil(state) && partiesIllusion(state.page)?.slug !== 'accueil');
+  // Page ou messagerie : l'emblème monte ; l'accueil d'Ovrane le garde au centre
+  const horsDuCentre = useUIStore(horsAccueil);
   const enHaut = !isSleep && horsDuCentre;
-  const isInteractive = !isSleep && !isAppLocked;
+  // Une page d'Illusion a sa barre latérale : l'emblème s'y efface sur place
+  const efface = illusion && enHaut;
+  const isInteractive = !isSleep && !isAppLocked && !efface;
   // Endormi : deux gris ; éveillé : blanc ; en réflexion : jaune pâle
   const hexColor = isSleep ? (isBreathingIn ? '#A9A9A9' : '#333333') : currentAnimation === 'thinking' ? '#fff9c4' : '#ffffff';
   const libelle = illusion
-    ? accueilIllusion ? "Illusion · clic droit : accueil d'Ovrane" : "Illusion : accueil"
+    ? "Illusion · clic droit : accueil d'Ovrane"
     : page ? "Revenir à l'accueil" : viewMode === 'messaging' ? 'Fermer la messagerie' : 'Ouvrir la messagerie';
 
   // L'œil d'intro respire jusqu'au réveil : 2 s de transition, 0,5 s de pause
@@ -134,25 +134,18 @@ export function HexagonalAnimation({ currentAnimation, isSpeaking, getAudioLevel
   const handleClick = () => {
     if (!isInteractive || performance.now() - basculeRef.current < 500) return;
     basculeRef.current = performance.now();
-    // Côté Illusion, le logo ramène à l'accueil d'Illusion
-    if (illusion) {
-      if (!accueilIllusion) setPage(vueIllusion('accueil'));
-      return;
-    }
+    // Logo visible à l'accueil d'Illusion seulement : le clic n'y fait rien
+    if (illusion) return;
     // Depuis une page, l'œil ramène à l'écran de base, sans toucher à la session
     if (page) setPage(null);
     else setViewMode(viewMode === 'dashboard' ? 'messaging' : 'dashboard');
   };
 
-  // Clic droit : l'autre côté, sur place ; au centre, d'un accueil à l'autre
+  // Clic droit : d'un accueil à l'autre, ou d'une page d'Ovrane vers Illusion
   const handleContextMenu = (e: React.MouseEvent) => {
     if (!isInteractive || !compteIllusion) return;
     e.preventDefault();
-    if (illusion) {
-      if (accueilIllusion) setPage(null);
-      else setCote('ovrane');
-    } else if (enHaut) setCote('illusion');
-    else setPage(vueIllusion('accueil'));
+    setPage(illusion ? null : vueIllusion('accueil'));
   };
 
   // Le regard suit la souris, sauf endormi, en réflexion ou en parole
@@ -213,8 +206,9 @@ export function HexagonalAnimation({ currentAnimation, isSpeaking, getAudioLevel
   return (
     <div
       ref={containerRef}
-      className="relative w-[90vmin] md:w-[min(78vmin,900px)] aspect-square transition-all duration-500 ease-out"
-      style={enHaut && cible ? { transform: `translateY(${cible.y}px) scale(${cible.echelle})` } : undefined}
+      inert={efface}
+      className={`relative w-[90vmin] md:w-[min(78vmin,900px)] aspect-square transition-all duration-500 ease-out ${efface ? 'opacity-0' : ''}`}
+      style={enHaut && !illusion && cible ? { transform: `translateY(${cible.y}px) scale(${cible.echelle})` } : undefined}
     >
       {/* Survol : grossit sur place, depuis le centre */}
       <div

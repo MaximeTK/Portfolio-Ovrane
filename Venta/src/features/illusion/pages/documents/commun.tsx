@@ -9,7 +9,8 @@ import { repris, useGarder } from '../../stockage';
 import { useAvis as useAvisCommun, type Dire } from '../../elements/Avis';
 import { Action } from '../../elements/Action';
 import { ICONES } from '../../elements/icones';
-import { message } from '../../elements/format';
+import { message } from '../../elements/format';
+import { LIMITES } from '../../elements/Champ';
 
 // Partagé par Documents et Constructeur : icônes, couleurs, fichiers
 
@@ -206,7 +207,7 @@ export function ListeFichiers({ route, accept, apercu, compact, sorte, portee, g
                     setRenomme(null);
                   }}>
                   <label htmlFor={`ren-${sorte}`}>Nouveau nom</label>
-                  <input id={`ren-${sorte}`} className="saisie" value={nouveau} autoFocus onChange={(e) => setNouveau(e.target.value)} />
+                  <input id={`ren-${sorte}`} className="saisie" maxLength={LIMITES.ligne} value={nouveau} autoFocus onChange={(e) => setNouveau(e.target.value)} />
                   <p className="aide-champ">{sorte} · {poids(f.taille)} · {portee}.</p>
                   <div className="ren-pied">
                     <Action onClick={() => setRenomme(null)}>Annuler</Action>

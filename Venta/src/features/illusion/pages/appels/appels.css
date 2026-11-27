@@ -1,156 +1,146 @@
-/* Page Appels : la liste à gauche, le détail de l'appel choisi à droite. */
+/* Page Appels : la liste à gauche, l'appel choisi ou le panneau à droite. */
 
-.ov [data-fen=appels]{--ligne:46px}
-/* Recherche libre : loupe et champ nus, en tête de rangée, sans repli. */
-.ov [data-fen=appels] .recherche{display:inline-flex;align-items:center;gap:8px;flex:0 1 340px;min-width:220px;height:34px;margin-right:18px;color:rgb(var(--encre) / .6);cursor:text}
-.ov [data-fen=appels] .recherche svg{flex:none;width:13px;height:13px}
-.ov [data-fen=appels] .recherche input{flex:1;width:auto;min-width:0;height:28px;padding:0;border:0;background:none;font:inherit;font-size:var(--t-corps,12.5px);color:rgb(var(--encre))}
-.ov [data-fen=appels] .recherche input::placeholder{color:rgb(var(--encre) / .6)}
-.ov [data-fen=appels] .recherche input:focus{outline:none}
-.ov [data-fen=appels] .recherche:focus-within{color:rgb(var(--encre))}
-/* Un appel : titre puis offre ; l'appel choisi s'allume. */
-.ov [data-fen=appels] thead th:nth-child(1){width:calc(98px + (100cqw - 466px) / 4)}
-.ov [data-fen=appels] thead th:nth-child(2){width:calc(188px + (100cqw - 466px) / 4)}
-.ov [data-fen=appels] td.mono{font-size:var(--t-petit,11px)}
-.ov [data-fen=appels] thead th:nth-child(3){width:calc(74px + (100cqw - 466px) / 4)}
-.ov [data-fen=appels] thead th:nth-child(4){width:calc(44px + (100cqw - 466px) / 4)}
-.ov [data-fen=appels] thead th:nth-child(5){width:62px}
-.ov [data-fen=appels] .t-appel{display:block;font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis}
-.ov [data-fen=appels] .offre-appel{display:block;font-size:var(--t-petit,11px);line-height:1.3;color:rgb(var(--encre) / .55);overflow:hidden;text-overflow:ellipsis}
-.ov [data-fen=appels] .offre-appel.sans{color:rgb(var(--encre) / .35)}
-.ov [data-fen=appels] tr.choisi td{background:rgb(var(--encre) / .08);color:rgb(var(--encre))}
-.ov [data-fen=appels] tr.choisi td:first-child{box-shadow:inset 2px 0 rgb(var(--encre))}
-.ov [data-fen=appels] tr.choisi .t-appel{text-shadow:0 0 8px rgb(var(--encre) / .45)}
-.ov [data-fen=appels] tr:focus-visible{outline:1px solid rgb(var(--encre));outline-offset:-1px}
-.ov [data-fen=appels] .analyse-faite{font-size:var(--t-petit,11.5px);color:var(--accent)}
-/* L'appel qui tourne : cyan, un voyant qui bat devant. */
-.ov :is([data-fen=appels],.ruby-f) .direct-c{display:inline-flex;align-items:center;gap:7px;color:var(--accent)}
-.ov :is([data-fen=appels],.ruby-f) .direct-c::before,.ov .ruby-f .voyant-live{content:"";flex:none;width:6px;height:6px;background:var(--accent);box-shadow:0 0 6px var(--accent);animation:ov-pouls 1.4s infinite}
-.ov [data-fen=appels] tr.vide-f td{height:auto;padding:16px 20px;white-space:normal;color:rgb(var(--encre) / .6);cursor:default}
-.ov [data-fen=appels] tr.vide-f:hover td{background:none}
-/* Défilement : espaceurs nus, lignes d'une tranche attendue sans survol. */
-.ov [data-fen=appels] tr.espaceur td{height:auto;padding:0;border:0}
-.ov [data-fen=appels] tr:is(.espaceur,.attente) td{cursor:default}
-.ov [data-fen=appels] tr:is(.espaceur,.attente):hover td{background:none}
-/* L'avis d'un geste, en bas à droite ; un clic le ferme. */
-@media (max-height:780px){.ov [data-fen=appels]{--ligne:42px}}
+/* Teintes : en cours au logiciel, à clore, transcrit, analysé. */
+.ov .ap-ana{--t:var(--ok)}.ov .ap-tra{--t:var(--info)}.ov .ap-clo{--t:var(--erreur)}.ov .ap-dir{--t:rgb(var(--rose))}
+.ov.trame .eo:is(.ap-ana,.ap-tra,.ap-clo,.ap-dir){color:var(--t)}
+.ov.th-verre .eo:is(.ap-ana,.ap-tra,.ap-clo,.ap-dir)::before{opacity:1;box-shadow:0 0 6px currentColor}
+.ov.th-sombre .eo:is(.ap-ana,.ap-tra,.ap-clo,.ap-dir)::before{box-shadow:0 0 6px currentColor}
+.ov .eo.ap-dir::before{animation:ov-pouls 1.4s infinite}
+/* Voyant d'enregistrement : rouge qui bat, calme pendant le traitement. */
+.ov .voyant{flex:none;width:10px;height:10px;border-radius:50%;background:var(--erreur);animation:ap-bat 1.2s ease-in-out infinite}
+.ov:is(.th-verre,.th-sombre) .voyant{box-shadow:0 0 10px var(--erreur)}
+.ov .voyant.calme{background:var(--info);animation:none}
+.ov:is(.th-verre,.th-sombre) .voyant.calme{box-shadow:0 0 10px var(--info)}
+.ov .voyant.erreur{animation:none}
+@keyframes ap-bat{50%{opacity:.35}}
 
-/* Détail : titre, méta, offre et voix, puis la conversation qui défile. */
-.ov [data-fen=appel]{display:flex;flex-direction:column;padding:14px 20px 12px}
-/* La croix du détail, en haut à droite, en miroir de la prise. */
-.ov [data-fen=appel]>.f-btn{position:absolute;top:8px;right:4px;z-index:3}
-.ov .appel-d{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
-/* Dans sa fenêtre, seule la conversation défile. */
-.ov .p-vue>.f-corps:has(>.appel-d){display:flex;flex-direction:column}
-.ov .appel-d .titre-appel{width:100%;height:30px;border:0;border-bottom:1px solid transparent;background:none;padding:0;font-size:17px;font-weight:600;color:rgb(var(--encre))}
-.ov .appel-d .titre-appel:hover{border-bottom-color:rgb(var(--encre) / .25)}
-.ov .appel-d .titre-appel:focus{outline:none;border-bottom-color:rgb(var(--encre))}
-.ov .appel-d .meta-appel{margin-top:2px !important;font-size:var(--t-petit,11.5px);color:rgb(var(--encre) / .6)}
-.ov .appel-d .champ{margin:0}
-.ov .appel-d .lib-offre{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.ov .appel-d .lib-offre .lien-d{font-size:var(--t-petit,11px)}
-.ov .appel-d .voix-appel{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px}
-.ov .appel-d .voix-appel .champ{flex:1 1 130px;min-width:0}
-.ov .appel-d .voix-appel .action{flex:none;height:32px}
-.ov .appel-d .defile-appel{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;overflow:auto;scrollbar-width:none}
-.ov .appel-d .defile-appel::-webkit-scrollbar{display:none}
-.ov .appel-d .defile-appel h3{margin-bottom:-4px !important}
-/* Transcription : heure en chasse fixe, voix en couleur, puis le texte. */
-.ov .appel-d .transcription{display:flex;flex-direction:column;gap:5px}
-.ov .appel-d .transcription li{padding-left:44px;text-indent:-44px;font-size:var(--t-corps,12.5px);line-height:1.45;color:rgb(var(--encre) / .88);overflow-wrap:anywhere}
-.ov .appel-d .transcription time{display:inline-block;width:44px;text-indent:0;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,10.5px);color:rgb(var(--encre) / .5)}
-.ov .appel-d .transcription b{margin-right:6px;font-weight:600}
-.ov :is(.appel-d,.ruby-f) .v-moi{color:rgb(var(--vert))}
-.ov :is(.appel-d,.ruby-f) .v-autre{color:var(--accent)}
-/* Analyse : chaque partie en petites capitales à gauche, le texte à droite. */
-.ov .appel-d .analyse{margin:0;display:grid;grid-template-columns:132px minmax(0,1fr);gap:7px 14px;align-items:baseline;font-size:var(--t-corps,12.5px);line-height:1.45;color:rgb(var(--encre) / .88)}
-.ov .appel-d .analyse dt{font-size:var(--t-petit,9.5px);font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgb(var(--encre) / .62)}
-.ov .appel-d .analyse dd{margin:0;white-space:pre-line;overflow-wrap:anywhere}
-.ov .appel-d .analyse-brute{font-size:var(--t-corps,12.5px);line-height:1.45;white-space:pre-line;color:rgb(var(--encre) / .88);overflow-wrap:anywhere}
-/* Supprimer l'appel reste visible en bas. */
-.ov .appel-d .pied-appel{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 22px;padding-top:10px;border-top:1px solid rgb(var(--encre) / .08)}
-.ov .appel-d .vide-appel{margin:auto 0 !important;text-align:center;font-size:var(--t-corps,12.5px);line-height:1.5;color:rgb(var(--encre) / .6)}
-.ov .appel-d .vide-appel b{display:block;color:rgb(var(--encre));font-weight:600}
+/* Puces : analyse et lieu ; puis la sélection et l'appel en cours. */
+.ov [data-fen=appels] .puces-ap{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 16px 12px;border-bottom:1px solid var(--filet)}
+.ov [data-fen=appels] .puces-ap .choix{flex:none;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte-2);white-space:nowrap;cursor:pointer}
+.ov [data-fen=appels] .puces-ap .choix:nth-child(4){margin-left:10px}
+.ov [data-fen=appels] .puces-ap .choix>b{font-size:.75rem;font-weight:500;opacity:.75}
+.ov [data-fen=appels] .puces-ap .choix.actif{color:var(--sur-primaire-doux)}
+.ov [data-fen=appels] .puces-ap .choix:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.ov [data-fen=appels] .bande-sel{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:52px;padding:4px 6px 4px 16px;border-bottom:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--primaire);font-size:.875rem;color:var(--texte)}
+.ov [data-fen=appels] .bande-sel .bs-n{margin-right:12px}
+.ov [data-fen=appels] .bande-sel>.f-btn{margin-left:auto}
+.ov [data-fen=appels] .ap-direct{flex:none;display:flex;align-items:center;gap:12px;margin:12px 16px 4px;padding:12px 14px;border:1px solid var(--contour);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--erreur);cursor:pointer}
+.ov [data-fen=appels] .ap-direct:hover,.ov [data-fen=appels] .ap-direct.ouverte{background:var(--selection)}
+.ov [data-fen=appels] .ap-direct:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.ov.th-plein [data-fen=appels] .ap-direct{border-radius:12px}
+.ov [data-fen=appels] .ap-d-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.ov [data-fen=appels] .ap-d-txt b{font-size:.875rem;font-weight:600;line-height:1.25rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-fen=appels] .ap-d-txt span{font-size:.75rem;line-height:1rem;color:var(--texte-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-fen=appels] .ap-direct .ap-d-temps{flex:none;font-size:.8125rem;color:var(--texte)}
 
-/* Panneau : le direct et les réglages de RUBY en deux boutons pleins. */
-.ov .ruby-f .lieux-f{display:flex;flex-direction:column;gap:6px}
+/* Un appel par ligne : l'hexagone coche, le reste ouvre l'appel. */
+.ov [data-fen=appels] .liste-ap{flex:1;min-height:0;display:flex;flex-direction:column}
+.ov.trame [data-fen=appels] .defile{border-top:0;overflow-anchor:none}
+.ov [data-fen=appels] .ap-ligne{display:grid;grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"h titre etat" "h bas bas";align-items:center;gap:2px 12px;padding:10px 16px 11px;border-bottom:1px solid var(--filet);cursor:pointer}
+.ov [data-fen=appels] .ap-ligne:hover{background:var(--surface-basse)}
+.ov [data-fen=appels] .ap-ligne.coche{background:var(--selection)}
+.ov [data-fen=appels] .ap-ligne.ouverte{background:var(--surface-moyenne);box-shadow:inset 2px 0 0 var(--primaire)}
+.ov:is(.th-verre,.th-sombre) [data-fen=appels] .ap-ligne.ouverte .ap-titre{text-shadow:0 0 6px rgb(var(--encre) / .55)}
+.ov [data-fen=appels] .ap-ligne:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.ov [data-fen=appels] .ap-ligne.attente{cursor:default}
+.ov [data-fen=appels] .ap-ligne.attente:hover{background:none}
+.ov [data-fen=appels] .ap-ligne>.hexa{grid-area:h}
+.ov [data-fen=appels] .ap-titre{grid-area:titre;min-width:0;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-fen=appels] .ap-bas{grid-area:bas;display:flex;align-items:baseline;gap:12px;min-width:0}
+.ov [data-fen=appels] .ap-offre{flex:1;min-width:0;font-size:.75rem;line-height:1rem;color:var(--texte-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-fen=appels] .ap-offre.sans{font-style:italic}
+.ov [data-fen=appels] .ap-ligne>.eo{grid-area:etat}
+.ov [data-fen=appels] .ap-meta{flex:none;font-size:.6875rem;line-height:1rem;color:var(--texte-2);white-space:nowrap}
+.ov [data-fen=appels] .vide-ap{padding:32px 16px;text-align:center;font-size:.875rem;line-height:1.25rem;color:var(--texte-2)}
+
+/* Appel : la tête, puis la conversation ; offre, voix, analyse à côté. */
+.ov [data-fen=appel],.ov.trame [data-fen=appel]{display:flex;flex-direction:column;padding:0}
+.ov [data-fen=appel]>.ap-fiche{flex:1;min-height:0}
+/* Mode écart : la tête passe sous la rangée de la prise, de Réduire et Fermer. */
+.ov.trame .dock [data-fen=appel][data-ctrl] .ap-fiche>.fe-tete{padding-top:56px}
+.ov .ap-fiche .fe-titre{display:flex;flex-direction:column}
+.ov .ap-fiche .fe-meta .eo{min-height:0}
+.ov .ap-fiche .titre-appel{width:100%;min-width:0;min-height:28px;padding:0;border:0;border-bottom:1px solid transparent;background:none;font:inherit;font-size:1.125rem;line-height:1.5rem;font-weight:500;color:var(--texte);text-overflow:ellipsis}
+.ov .ap-fiche .titre-appel:hover{border-bottom-color:var(--contour)}
+.ov .ap-fiche .titre-appel:focus{outline:none;border-bottom-color:var(--primaire)}
+.ov .ap-fiche .titre-appel:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.ov .ap-fiche .vide-appel{margin:auto 16px !important;text-align:center;font-size:.875rem;line-height:1.25rem;color:var(--texte-2)}
+.ov .ap-fiche .vide-appel b{display:block;font-weight:500;color:var(--texte)}
+.ov .ap-lecture{gap:24px}
+@container (min-width:760px){.ov .ap-lecture{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,300px);align-items:start;gap:28px}}
+/* Conversation : mes tours à droite, les voix d'en face à gauche. */
+.ov .ap-fil{display:flex;flex-direction:column;gap:10px}
+.ov .ap-fil .tour{display:flex;align-items:flex-start;gap:10px;max-width:92%}
+.ov .ap-fil .tour.moi{flex-direction:row-reverse;align-self:flex-end}
+.ov .ap-fil .tour>.hexa{--t:var(--info);margin-top:2px}
+.ov .ap-fil .tour.moi>.hexa{--t:var(--ok)}
+.ov .ap-fil .bulle{min-width:0;padding:8px 12px 10px;border:1px solid var(--filet);background:var(--surface-basse)}
+.ov .ap-fil .tour.moi .bulle{border-color:var(--contour);background:var(--selection)}
+.ov.th-plein .ap-fil .bulle{border-radius:12px}
+.ov .ap-fil .b-tete{display:flex;align-items:baseline;gap:10px;margin-bottom:2px}
+.ov .ap-fil .b-tete b{font-size:.75rem;line-height:1rem;font-weight:600}
+.ov .ap-fil .b-tete time{margin-left:auto;font-size:.6875rem;color:var(--texte-2)}
+.ov .ap-fil .bulle p{margin:0;font-size:.875rem;line-height:1.25rem;color:var(--texte);overflow-wrap:anywhere}
+.ov .ap-fil .v-moi{color:var(--ok)}
+.ov .ap-fil .v-autre{color:var(--info)}
+/* À côté : chaque bloc a sa tête en capitales, son geste à droite. */
+.ov .ap-cote{display:flex;flex-direction:column;gap:18px;min-width:0}
+.ov .bloc-ap .bloc-tete{display:flex;align-items:center;gap:10px;min-height:32px;margin-bottom:6px}
+.ov .bloc-ap .bloc-tete>:first-child{font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
+.ov .bloc-ap .bloc-tete>:last-child:not(:first-child){margin-left:auto}
+.ov .bloc-ap .voix-ap{display:flex;flex-direction:column;gap:8px}
+.ov .bloc-ap .voix-ap .champ{margin:0}
+.ov .ap-fiche .analyse{display:grid;gap:4px 0;margin:0 0 8px}
+.ov .ap-fiche .analyse dt{margin-top:8px;font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
+.ov .ap-fiche .analyse dt:first-child{margin-top:0}
+.ov .ap-fiche .analyse dd{margin:0;font-size:.875rem;line-height:1.25rem;color:var(--texte);white-space:pre-line;overflow-wrap:anywhere}
+.ov .ap-fiche .analyse-brute{font-size:.875rem;line-height:1.25rem;white-space:pre-line;color:var(--texte);overflow-wrap:anywhere}
+.ov .ap-fiche .gestes-ap{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Appel en cours : voyant et minuteur, puis les étapes du logiciel. */
+.ov .ap-direct-vue{justify-content:center}
+.ov .dr-bloc{display:flex;flex-direction:column;align-items:center;gap:18px;margin:auto 0;padding:24px 0;text-align:center}
+.ov .dr-voyant{display:flex;align-items:center;gap:10px;font-size:.875rem;font-weight:600;color:var(--erreur)}
+.ov .dr-bloc .dr-temps{font-size:3.5rem;line-height:3.75rem;font-weight:300;color:var(--texte)}
+.ov:is(.th-verre,.th-sombre) .dr-bloc .dr-temps{text-shadow:0 0 18px rgb(var(--encre) / .45)}
+.ov .dr-lieu{max-width:420px;margin:0 !important;font-size:.875rem;line-height:1.25rem;color:var(--texte-2)}
+.ov .dr-annonce{display:flex;flex-direction:column;gap:6px;max-width:420px;margin:0;padding:12px 16px;border:1px solid var(--filet);background:var(--surface-basse);font-size:.875rem;line-height:1.25rem;color:var(--texte)}
+.ov.th-plein .dr-annonce{border-radius:12px}
+.ov :is(.dr-annonce,.dr-jauge) .cap{font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
+.ov .dr-annonce small{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov .action.dr-terminer{border:1px solid var(--erreur);color:var(--texte)}
+.ov .action.dr-terminer .ico{color:var(--erreur)}
+.ov .dr-jauge{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:8px 12px;width:min(100%,380px);text-align:left}
+.ov .dr-jauge b{font-size:1.75rem;line-height:2rem;font-weight:400;color:var(--texte)}
+.ov .dr-barre{grid-column:1 / -1;height:4px;background:var(--surface-moyenne)}
+.ov .dr-barre i{display:block;height:100%;background:var(--info)}
+.ov:is(.th-verre,.th-sombre) .dr-barre i{box-shadow:0 0 10px var(--info)}
+.ov .dr-etapes{display:flex;flex-direction:column;gap:2px;width:min(100%,380px);text-align:left}
+.ov .dr-etapes li{display:flex;align-items:center;gap:12px;min-height:38px;padding:0 12px;font-size:.875rem;color:var(--texte-2)}
+.ov .dr-etapes li b{margin-left:auto;color:var(--info)}
+.ov .dr-point{flex:none;width:10px;height:10px;border:1px solid currentColor;transform:rotate(45deg)}
+.ov .dr-etapes .faite .dr-point{border-color:var(--ok);background:var(--ok)}
+.ov .dr-etapes .active{background:var(--surface-basse);color:var(--texte);box-shadow:inset 2px 0 0 var(--info)}
+.ov .dr-etapes .active .dr-point{border-color:var(--info)}
+.ov:is(.th-verre,.th-sombre) .dr-etapes .active .dr-point{box-shadow:0 0 8px var(--info)}
+.ov.sans-lueur :is(.dr-barre i,.dr-point,.dr-etapes .active .dr-point){box-shadow:none !important}
+.ov.sans-lueur .dr-bloc .dr-temps{text-shadow:none}
+@container (max-width:419px){.ov .dr-bloc .dr-temps{font-size:2.75rem;line-height:3rem}}
+
+/* Nouvel appel et réglages : le lieu en deux tuiles, l'avis plein. */
+.ov .ruby-f .lieux-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ov .ruby-f .lieu-f{display:flex;flex-direction:column;gap:1px;padding:8px 12px;cursor:pointer}
 .ov .ruby-f .lieu-f b{font-size:var(--t-corps,12.5px);font-weight:600}
-.ov .ruby-f .lieu-f small{font-size:var(--t-petit,11px);color:rgb(var(--encre) / .6)}
-.ov .ruby-f .lieu-f:has(:checked) small{text-shadow:none;color:rgb(var(--encre) / .8)}
+.ov .ruby-f .lieu-f small{font-size:var(--t-petit,11px);color:rgb(var(--encre) / var(--opaque, .6))}
+.ov .ruby-f .lieu-f:has(:checked) small{text-shadow:none;color:rgb(var(--encre) / var(--opaque, .8))}
 .ov .ruby-f .lieu-f:has(:focus-visible){outline:1px solid rgb(var(--encre));outline-offset:2px}
 .ov .ruby-f .champ>label .marque-admin{vertical-align:1px}
-.ov .ruby-f .avis-f{margin:0 0 12px !important;padding-left:10px;border-left:2px solid rgb(var(--encre) / .5);font-size:var(--t-corps,12px);line-height:1.4;color:rgb(var(--encre) / .88)}
-/* Appel en cours : voyant et durée, puis l'étape du logiciel. */
-.ov .ruby-f .live-tete{display:flex;align-items:center;gap:9px;font-size:var(--t-corps,13px);font-weight:600}
-.ov .ruby-f .live-titre{flex:1;min-width:0}
-.ov .ruby-f .live-tete time{flex:none;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-corps,12px);font-weight:500;color:var(--accent)}
-.ov .ruby-f .meta-f{margin-top:4px !important;font-size:var(--t-corps,12px);color:rgb(var(--encre) / .7)}
+.ov .ruby-f .avis-f{margin:0 0 12px !important;padding-left:10px;border-left:2px solid rgb(var(--encre) / var(--opaque, .5));font-size:var(--t-corps,12px);line-height:1.4;color:rgb(var(--encre) / var(--opaque, .88))}
 
-/* Thèmes plats : liste et détail aux valeurs de la planche, verre intact. */
-.ov.trame [data-fen=appels]{--ligne:56px}
-/* Recherche en pilule de 44 px, même géométrie dans les trois thèmes. */
-.ov.trame [data-fen=appels] .recherche{min-height:44px;height:auto;margin-right:8px;padding:0 12px;border:1px solid var(--contour);border-radius:22px;color:var(--texte-2)}
-.ov.trame [data-fen=appels] .recherche svg{width:18px;height:18px}
-.ov.trame [data-fen=appels] .recherche input{height:auto;min-height:40px;font-size:.875rem;color:var(--texte)}
-.ov.trame [data-fen=appels] .recherche input::placeholder{color:var(--texte-2);opacity:1}
-.ov.trame [data-fen=appels] .recherche:focus-within{color:var(--texte)}
-.ov.trame [data-fen=appels] .recherche:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
-.ov.trame [data-fen=appels] .recherche input:focus-visible{outline:none}
-/* Colonnes reprises pour 14 px ; l'appel prend ce qui reste. */
-.ov.trame [data-fen=appels] thead th:nth-child(1){width:104px}
-.ov.trame [data-fen=appels] thead th:nth-child(2){width:auto}
-.ov.trame [data-fen=appels] thead th:nth-child(3){width:96px}
-.ov.trame [data-fen=appels] thead th:nth-child(4){width:60px}
-.ov.trame [data-fen=appels] thead th:nth-child(5){width:76px}
-.ov.trame [data-fen=appels] td.mono{font-family:inherit;font-size:.875rem}
-.ov.trame [data-fen=appels] .t-appel{font-weight:500;line-height:1.25rem}
-.ov.trame [data-fen=appels] .offre-appel{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
-.ov.trame [data-fen=appels] .offre-appel.sans{color:var(--texte-2)}
-.ov.trame [data-fen=appels] tr.choisi td{background:var(--selection);color:var(--texte)}
-.ov.trame [data-fen=appels] tr.choisi .d{color:var(--texte-2)}
-.ov.trame [data-fen=appels] tr.choisi td:first-child{box-shadow:inset 3px 0 0 var(--primaire)}
-.ov.trame [data-fen=appels] tr:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
-.ov.trame [data-fen=appels] .analyse-faite{font-size:.75rem;color:var(--info)}
-.ov.trame :is([data-fen=appels],.ruby-f) .direct-c{gap:6px;font-weight:500;color:var(--ok)}
-.ov.trame :is([data-fen=appels],.ruby-f) .direct-c::before,.ov.trame .ruby-f .voyant-live{width:8px;height:8px;border-radius:50%;background:var(--ok)}
-.ov.th-plein :is([data-fen=appels],.ruby-f) .direct-c::before,.ov.th-plein .ruby-f .voyant-live{box-shadow:none}
-.ov.trame [data-fen=appels] tr.vide-f td{color:var(--texte-2)}
-/* Détail : le titre entre la prise et la croix, à 52 px de chaque bord. */
-.ov.trame [data-fen=appel]{padding:8px 16px 12px}
-.ov.trame .appel-d{gap:10px}
-.ov.trame [data-fen=appel] .appel-d .titre-appel{width:calc(100% - 72px);margin-left:36px}
-.ov.trame .appel-d .titre-appel{height:auto;min-height:44px;border-bottom:1px solid var(--contour);font-size:1.125rem;font-weight:500;color:var(--texte)}
-.ov.trame .appel-d .titre-appel:hover{border-bottom-color:var(--texte)}
-.ov.trame .appel-d .titre-appel:focus{border-bottom-color:var(--primaire)}
-.ov.trame .appel-d .titre-appel:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-/* Verre : titre sans trait au repos, discret au survol, blanc au focus. */
-.ov.th-verre .appel-d .titre-appel:not(:focus){border-bottom-color:transparent}
-.ov.th-verre .appel-d .titre-appel:hover:not(:focus){border-bottom-color:rgb(var(--encre) / .25)}
-.ov.trame .appel-d .meta-appel{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
-.ov.trame .appel-d .saisie{min-height:44px}
-.ov.trame .appel-d .voix-appel .action{height:auto}
-.ov.trame .appel-d .defile-appel{scrollbar-width:auto}
-.ov.trame .appel-d .defile-appel .etiquette{font-size:.875rem;line-height:1.25rem;font-weight:500;color:var(--texte)}
-.ov.trame .appel-d .transcription{gap:4px}
-.ov.trame .appel-d .transcription li{font-size:.875rem;line-height:1.25rem;color:var(--texte)}
-.ov.trame .appel-d .transcription time{font-size:.75rem;color:var(--texte-2)}
-.ov.trame .appel-d .transcription b{font-weight:500}
-.ov.trame :is(.appel-d,.ruby-f) .v-moi{color:var(--ok)}
-.ov.trame :is(.appel-d,.ruby-f) .v-autre{color:var(--info)}
-.ov.trame .appel-d .analyse{grid-template-columns:112px minmax(0,1fr);gap:4px 12px;font-size:.875rem;line-height:1.25rem;color:var(--texte)}
-.ov.trame .appel-d .analyse dt{font-size:.75rem;line-height:1rem;font-weight:400;color:var(--texte-2)}
-.ov.trame .appel-d .analyse-brute{font-size:.875rem;line-height:1.25rem;color:var(--texte)}
-.ov.trame .appel-d .pied-appel{gap:8px;padding-top:8px;border-top:1px solid var(--filet)}
-.ov.trame .appel-d .vide-appel{font-size:.875rem;line-height:1.25rem;color:var(--texte-2)}
-.ov.trame .appel-d .vide-appel b{font-weight:500;color:var(--texte)}
-/* Panneau RUBY : choix de 44 px, avis pleins, direct sans lueur. */
+/* Thèmes plats : tuiles de 44 px, avis pleins. */
 .ov.trame .ruby-f .lieu-f{min-height:44px;justify-content:center}
 .ov.trame .ruby-f .lieu-f b{font-size:.875rem;font-weight:500}
 .ov.trame .ruby-f .lieu-f small{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
 .ov.trame .ruby-f .lieu-f:has(:checked) small{color:var(--sur-primaire-doux)}
 .ov.trame .ruby-f .lieu-f:has(:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
 .ov.trame .ruby-f .avis-f{padding:8px 12px;border-left:0;border-radius:8px;background:var(--surface-basse);font-size:.875rem;line-height:1.25rem;color:var(--texte)}
-.ov.trame .ruby-f .live-tete{gap:8px;font-size:.875rem;font-weight:500}
-.ov.trame .ruby-f .live-tete time{font-size:.875rem;font-weight:400;color:var(--texte-2)}
-.ov.trame .ruby-f .meta-f{font-size:.875rem;color:var(--texte-2)}

@@ -12,10 +12,12 @@ const MORCEAUX =
   '.f-corps>:not(.section-f):not(.f-tete):not(.bloc-f),.detail-appel>*,.echos-tete>*,.tuiles-sortes>*,.fil-actions>li,.tete>*';
 // Textes jamais touchés : la valeur d'un champ et les dessins
 const HORS = 'textarea,select,option,svg,script,style';
+// Texte d'attente qu'une valeur lue remplace : tiret, points, zéros ou rien
+const EN_ATTENTE = /^[\s—–\-…·.0]*$/;
 // Durées en ms : toute transition dure 300, effacement et voile compris dedans
 export const DUREES = { effacer: 130, ouvrir: DUREE_RANGEMENT, voile: 120, contenu: DUREE_RANGEMENT, signal: DUREE_RANGEMENT, canaux: DUREE_RANGEMENT };
-// Après la vague, le contenu qui arrive s'écrit encore pendant ce temps (ms)
-const ATTENTE = 1500;
+// Après la vague, le contenu qui arrive s'écrit encore, lecture lente comprise
+const ATTENTE = 6000;
 // Un geste dans la fenêtre clôt son arrivée : la suite vient de lui
 const GESTES = ['pointerdown', 'keydown', 'wheel'];
 
@@ -107,7 +109,9 @@ function animer(cible: Element, sens: 'ecrire' | 'effacer', { duree, delai = 0, 
   // Morceaux arrivés après le départ, chacun repris à sa fin
   const tard: Animation[] = [];
   const textes: Texte[] = [];
-  const vus = new WeakSet<Element>();
+  // Chaque morceau lancé, avec son animation ; chaque texte qu'il écrit
+  const vus = new WeakMap<Element, Animation>();
+  const suivis = new WeakMap<Text, Texte>();
   if (texte && plat) anims.push(cible.animate([{ opacity: ecrit ? 0 : 1 }, { opacity: ecrit ? 1 : 0 }], { duration: duree, delay: delai, easing: 'ease-out', fill: 'backwards' }));
   else if (texte) {
     anims.push(cible.animate([{ filter: 'drop-shadow(0 0 3px rgb(255 255 255 / .125))' }, { filter: 'none' }], { duration: duree * 2, delay: delai, easing: 'ease-out' }));
@@ -116,26 +120,26 @@ function animer(cible: Element, sens: 'ecrire' | 'effacer', { duree, delai = 0, 
   // La vague part à `o` ms ; `maintenant` : son temps déjà écoulé
   const lancer = (mesures: Mesure[], haut: number, h: number, o: number, maintenant: number, liste: Animation[]) => {
     for (const { el, b } of mesures) {
-      vus.add(el);
       // 0 au milieu de la cible, 1 à ses bords : l'écriture part du milieu
       const ecart = h ? Math.min(1, Math.abs((b.top + b.height / 2 - haut) / h - 0.5) * 2) : 0;
       const depart = o + (ecrit ? ecart * 0.4 : (1 - ecart) * 0.35) * duree;
       const longueur = (ecrit ? 0.45 : 0.6) * duree;
-      liste.push(
-        el.animate(
-          ecrit
-            ? plat
-              ? [{ opacity: 0, clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0% 0 0%)', offset: 0.4 }, { opacity: 1, clipPath: 'inset(0 0% 0 0%)' }]
-              // Sans opacité : une découpe nulle le cache, sans couche par morceau
-              : [{ clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0% 0 0%)' }]
-            : [{ opacity: 1, clipPath: 'inset(0 0% 0 0%)' }, { opacity: 0, clipPath: 'inset(0 50% 0 50%)' }],
-          { duration: longueur, delay: depart - maintenant, easing: ecrit ? 'cubic-bezier(.2,.7,.3,1)' : 'cubic-bezier(.5,0,.75,0)', fill: ecrit ? 'both' : 'forwards' },
-        ),
+      const a = el.animate(
+        ecrit
+          ? plat
+            ? [{ opacity: 0, clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0% 0 0%)', offset: 0.4 }, { opacity: 1, clipPath: 'inset(0 0% 0 0%)' }]
+            // Sans opacité : une découpe nulle le cache, sans couche par morceau
+            : [{ clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0% 0 0%)' }]
+          : [{ opacity: 1, clipPath: 'inset(0 0% 0 0%)' }, { opacity: 0, clipPath: 'inset(0 50% 0 50%)' }],
+        { duration: longueur, delay: depart - maintenant, easing: ecrit ? 'cubic-bezier(.2,.7,.3,1)' : 'cubic-bezier(.5,0,.75,0)', fill: ecrit ? 'both' : 'forwards' },
       );
+      liste.push(a);
+      vus.set(el, a);
       const debut = depart + (ecrit ? 0.05 * duree : 0);
       for (const n of plat ? [] : textesDe(el)) {
-        const v0 = n.nodeValue ?? '';
-        textes.push({ n, v0, dernier: v0, debut, fin: debut + longueur, fait: false });
+        const v0 = n.nodeValue ?? '', x = { n, v0, dernier: v0, debut, fin: debut + longueur, fait: false };
+        textes.push(x);
+        suivis.set(n, x);
       }
     }
   };
@@ -192,16 +196,33 @@ function animer(cible: Element, sens: 'ecrire' | 'effacer', { duree, delai = 0, 
 
   // Contenu posé après le départ : il rejoint la vague, ou en lance une à lui
   const ajouter = (ms: MutationRecord[]) => {
+    // Né dans un morceau en route, il s'écrit avec ; un morceau fini ne couvre plus
+    const enRoute = (e: Element) => {
+      const a = vus.get(e);
+      return !!a && a.playState !== 'finished' && a.playState !== 'idle';
+    };
     const couvert = (n: Element) => {
-      for (let e: Element | null = n; e && e !== cible; e = e.parentElement) if (vus.has(e)) return true;
+      for (let e: Element | null = n; e && e !== cible; e = e.parentElement) if (enRoute(e)) return true;
       return false;
     };
     const nouveaux: Element[] = [];
-    for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element && cible.contains(n) && !couvert(n)) nouveaux.push(n);
-    const racines = nouveaux.filter((n) => !nouveaux.some((x) => x !== n && x.contains(n)));
+    for (const m of ms) {
+      if (m.type === 'characterData') {
+        // Une valeur lue à la place d'un texte d'attente : son morceau s'écrit
+        const n = m.target as Text, p = n.parentElement, x = suivis.get(n);
+        if (p && p !== cible && (!x || n.nodeValue !== x.dernier) && EN_ATTENTE.test(m.oldValue ?? '') && LETTRE.test(n.nodeValue ?? '')
+          && !p.closest(HORS) && !couvert(p)) nouveaux.push(p);
+        continue;
+      }
+      for (const n of m.addedNodes) {
+        const e = n instanceof Element ? n : n.nodeType === Node.TEXT_NODE ? n.parentElement : null;
+        if (e && e !== cible && cible.contains(e) && !couvert(e)) nouveaux.push(e);
+      }
+    }
+    const racines = nouveaux.filter((n, i) => nouveaux.indexOf(n) === i && !nouveaux.some((x) => x !== n && x.contains(n)));
     if (!racines.length) return;
     const rc = cible.getBoundingClientRect();
-    const mesures = morceauxDe(racines, rc.top, hauteur(rc)).filter(({ el }) => !vus.has(el));
+    const mesures = morceauxDe(racines, rc.top, hauteur(rc)).filter(({ el }) => !enRoute(el));
     if (!mesures.length) return;
     // L'horloge de la vague : figée avec elle pendant la pause d'un passage
     const t = performance.now() - t0, horloge = anims[0]?.currentTime ?? null;
@@ -247,7 +268,7 @@ function animer(cible: Element, sens: 'ecrire' | 'effacer', { duree, delai = 0, 
     if (generique) ajouter(ms);
   }) : null;
   if (suivi) {
-    suivi.observe(cible, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-busy'] });
+    suivi.observe(cible, { subtree: true, childList: true, characterData: true, characterDataOldValue: true, attributes: true, attributeFilter: ['aria-busy'] });
     for (const g of GESTES) cible.addEventListener(g, clore, true);
     minuteur = window.setTimeout(clore, delai + duree + ATTENTE);
   }

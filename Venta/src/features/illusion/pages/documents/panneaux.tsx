@@ -4,12 +4,13 @@ import { useEffect, useId, useState } from 'react';
 import { appeler, telecharger } from '../../api';
 import { usePanneau, useVues } from '../../dock/Dock';
 import { AuPied, Confirmer, MarqueAdmin, Panneau, type Elements, type Onglet } from '../../dock/Panneau';
+import { initialesDe } from '../../partage/FicheEntreprise';
 import { ongletAjoutCompetence, ongletFicheOffre, type DemandeAjout } from '../../partage/FicheOffre';
 import { ApercuPage, Couleurs, FONDS, ListeFichiers, RELAIS, court, poids, useFichiers, type Fichier } from './commun';
-import { MODELE_VIDE, VIDES, type Documents, type Filtres, type Formulaire, type Genre, type Modele, type NomAtelier, type Parametres, type Production } from './index';
+import { MODELE_VIDE, VIDES, clePiece, etatPiece, type Documents, type Filtres, type Formulaire, type Genre, type Modele, type NomAtelier, type Parametres, type Production } from './index';
 import { duree } from '../commun';
 import { Action } from '../../elements/Action';
-import { Champ, Interrupteur, ChampSaisie, ChampListe, ChampZone, SectionFiche, LibelleValeur } from '../../elements/Champ';
+import { Champ, Interrupteur, ChampSaisie, ChampListe, ChampZone, SectionFiche, LibelleValeur, LIMITES } from '../../elements/Champ';
 import { ChoixCherche } from '../../elements/Menu';
 import { ICONES } from '../../elements/icones';
 import { message, nomFichier, quand, sansJson } from '../../elements/format';
@@ -46,17 +47,30 @@ export function PanneauDocuments({ d }: { d: Documents }) {
       const p = d.piece(cle);
       return p ? {
         cle: 'fiche', titre: `${p.nature === 'cv' ? 'CV' : 'Lettre'} · ${court(p.entreprise || '—', 14)}`, label: `Fiche de fabrication · ${p.entreprise || '—'}`,
-        corps: <FichePiece p={p} d={d} ajouter={(dm) => ajouter(dm, 'fiche', cle)} />, pied: true,
+        corps: <FichePiece p={p} d={d} ajouter={(dm) => ajouter(dm, 'fiche', cle)} />,
+        pastille: { initiales: initialesDe(p.entreprise || p.poste || '—'), classe: etatPiece(p)[1] },
       } : null;
     },
     'fiche-offre': (c) => ongletFicheOffre(c, { ajouterAuProfil: (dm) => ajouter(dm, 'fiche-offre', c) }),
     // Un modèle renommé garde sa fenêtre : la fiche ne disparaît pas sans nom
-    spontane: (nom) => ({
-      cle: 'spontane', titre: `Modèle ${court(nom, 14)}`, label: `Modèle de CV spontané · ${nom}`,
-      corps: d.parametres ? <FicheModele depart={d.parametres.cv_spontanes?.find((m) => m.nom === nom)} d={d} enregistre={(n) => n !== nom && ouvrir('spontane', n)} />
-        : <p className="texte-f" aria-busy>Lecture du modèle…</p>,
-      pied: !!d.parametres,
-    }),
+    spontane: (nom) => {
+      const m = d.parametres?.cv_spontanes?.find((x) => x.nom === nom);
+      const classe = m?.cv ? 'ep-envoi' : 'ep-neutre';
+      return {
+        cle: 'spontane', titre: `Modèle ${court(nom, 14)}`, label: `Modèle de CV spontané · ${nom}`,
+        pastille: { initiales: initialesDe(nom), classe },
+        corps: (
+          <div className="docs-fiche">
+            <TeteFiche sorte="spontane" objet={nom} classe={classe} titre={nom}
+              sous={<><span className="df-ent">Modèle spontané</span><span className={`eo ${classe}`}>{m?.cv ? 'Bâti' : 'À bâtir'}</span></>} />
+            <div className="df-corps">
+              {d.parametres ? <FicheModele depart={m} d={d} enregistre={(n) => n !== nom && ouvrir('spontane', n)} /> : <p className="texte-f" aria-busy>Lecture du modèle…</p>}
+            </div>
+          </div>
+        ),
+        pied: !!d.parametres,
+      };
+    },
   };
   const cv = useOngletFabrication(d, 'constructeur');
   const lettre = useOngletFabrication(d, 'lettre');
@@ -134,12 +148,38 @@ export function PanneauDocuments({ d }: { d: Documents }) {
   return <Panneau elements={elements} onglets={onglets} />;
 }
 
-// Fiche d'une pièce, une par fenêtre : son pied garde sa confirmation
+// En-tête d'une fiche : titre et sous-titre, voisines, croix
+function TeteFiche({ sorte, objet, classe, titre, sous }: { sorte: string; objet: string; classe: string; titre: string; sous: React.ReactNode }) {
+  const { ouvrir } = usePanneau();
+  // Précédente ou suivante : la vignette voisine dans la galerie montrée
+  const voisine = (pas: number) => {
+    const vignettes = [...document.querySelectorAll<HTMLElement>('[data-fen=galerie] [data-ouvre][data-objet]')];
+    const i = vignettes.findIndex((v) => v.dataset.ouvre === sorte && v.dataset.objet === objet);
+    const v = i < 0 ? undefined : vignettes[i + pas];
+    if (!v?.dataset.ouvre || !v.dataset.objet) return;
+    v.scrollIntoView({ block: 'nearest' });
+    ouvrir(v.dataset.ouvre, v.dataset.objet);
+  };
+  return (
+    <div className={`fe-tete ${classe}`}>
+      <div className="fe-titre">
+        <h3 title={titre}>{titre}</h3>
+        <div className="fe-meta">{sous}</div>
+      </div>
+      <div className="fe-nav">
+        <button type="button" className="f-btn fe-haut" title="Précédente" aria-label="Fiche précédente" onClick={() => voisine(-1)}>{ICONES.suite}</button>
+        <button type="button" className="f-btn" title="Suivante" aria-label="Fiche suivante" onClick={() => voisine(1)}>{ICONES.suite}</button>
+      </div>
+    </div>
+  );
+}
+
+// Fiche d'une pièce, une par fenêtre : ses gestes sous l'en-tête
 function FichePiece({ p, d, ajouter }: { p: Production; d: Documents; ajouter: (dm: DemandeAjout) => void }) {
   const { ouvrir, fermer } = usePanneau();
   const [confirmer, setConfirmer] = useState(false);
   const lien = `${RELAIS}/productions/${p.candidature}/${p.nature}`;
-  const piece = p.nature === 'cv' ? 'CV' : 'Lettre';
+  const [etat, classe] = etatPiece(p);
   const exporter = () => {
     const nom: NomAtelier = p.nature === 'cv' ? 'constructeur' : 'lettre';
     const couleurs = [p.fond_accent, p.fond_secondaire].filter((c): c is string => /^#[0-9a-f]{6}$/i.test(c ?? ''));
@@ -159,22 +199,30 @@ function FichePiece({ p, d, ajouter }: { p: Production; d: Documents; ajouter: (
     // La fiche supprime sa pièce, pas la sélection de la galerie
     if (await d.supprimer([p])) fermer();
   };
-  const tirage = ([['fond_mode', 'Fond'], ['fond_accent', 'Accent'], ['fond_famille', 'Police'], ['fond_structure', 'Structure'], ['fond_secondaire', 'Secondaire'], ['fond_photo', 'Photo']] as const)
+  // Le tirage, deux par rangée : fond, structure, accent, secondaire, police, photo
+  const tirage = ([['fond_mode', 'Fond'], ['fond_structure', 'Structure'], ['fond_accent', 'Accent'], ['fond_secondaire', 'Secondaire'], ['fond_famille', 'Police'], ['fond_photo', 'Photo']] as const)
     .filter(([c]) => p[c]);
   const ligne = ([c, lib]: (typeof tirage)[number]) => (
     <LibelleValeur key={c} as="li" libelle={lib}>{c === 'fond_photo' ? <span className="d">{p[c] === 'True' ? 'oui' : 'non'}</span>
         : hexa(p[c]) ? <span className="d mono"><i className="pastille petite" style={{ background: p[c] }} />{p[c]}</span> : <span className="d">{p[c]}</span>}</LibelleValeur>
   );
   const donne = `${STATUTS[p.statut] ?? p.statut}${p.statut === 'POSTULEE' && !p.reponse ? ' · pas encore de réponse' : ''}`;
+  const puces = (liste: string[], classe = '') => (liste.length ? <div className="puces">{liste.map((c) => <span key={c} className={`puce${classe}`}>{c}</span>)}</div> : <span className="aide-champ">—</span>);
   return (
-    <>
+    <div className="docs-fiche">
       {confirmer && (
         <Confirmer question={p.nature === 'cv' ? 'Supprimer ce CV ?' : 'Supprimer cette lettre ?'} action="Supprimer"
           detail={p.offre_reelle ? 'Le fichier part, la candidature envoyée reste.' : "Bâti sans annonce : rien d'autre n'en dépend."}
           onAnnuler={() => setConfirmer(false)} onConfirmer={supprimer} />
       )}
-      <div className="docs-f">
-        <div className="fiche">
+      <TeteFiche sorte="fiche" objet={clePiece(p)} classe={classe} titre={p.poste || '(sans intitulé)'}
+        sous={<><span className="df-ent">{p.entreprise || '—'}</span><span className={`eo ${classe}`}>{etat}</span></>} />
+      <div className="df-actions">
+        <Action plein icone={ICONES.telecharger} onClick={() => telecharger(`/productions/${p.candidature}/${p.nature}`).catch((e) => d.dire(message(e), true))}>Télécharger</Action>
+        <Action rouge icone={ICONES.supprimer} aria-haspopup="dialog" onClick={() => setConfirmer(true)}>Supprimer</Action>
+      </div>
+      <div className="df-corps docs-f">
+        <div className="df-apercu">
           {p.apercu ? (
             <a href={lien} target="_blank" rel="noopener noreferrer" className="grande" title="Ouvrir le fichier">
               <ApercuPage src={`${lien}/apercu?v=${encodeURIComponent(p.nom || p.date)}`} alt={`Aperçu ${p.nature === 'cv' ? 'du CV' : 'de la lettre'}`} />
@@ -183,54 +231,46 @@ function FichePiece({ p, d, ajouter }: { p: Production; d: Documents; ajouter: (
             <div className={`page grande${p.nature === 'lettre' ? ' lettre' : ''}`} style={{ ['--t' as string]: p.fond_accent || '#6E8FFE' }} role="img"
               aria-label="Pas d'aperçu : cette pièce est antérieure à la capture faite à l'export."><span className="format">{p.format || '?'}</span></div>
           )}
-          <div>
-            <ul className="liste-f">
-              <LibelleValeur as="li" libelle="Pièce" d>{piece} · <span className="mono" title={p.nom}>{p.nom}</span></LibelleValeur>
-              <LibelleValeur as="li" libelle="Poste" d>{p.poste || '(sans intitulé)'}</LibelleValeur>
-              <LibelleValeur as="li" libelle="Entreprise" d>{p.entreprise || '—'}</LibelleValeur>
-              <LibelleValeur as="li" libelle="Offre">{p.offre_reelle
-                ? <button type="button" className="d lien" aria-haspopup="dialog" data-ouvre="fiche-offre" data-objet={p.offre} onClick={() => ouvrir('fiche-offre', p.offre)}>Voir la fiche de poste</button>
-                : <span className="d">aucune annonce : bâti sans lien</span>}</LibelleValeur>
-              <LibelleValeur as="li" libelle="Profil"><span className="d mono">{nomFichier(p.profil_chemin || p.profil) || '—'}</span></LibelleValeur>
-              <LibelleValeur as="li" libelle="Fabriquée le" d>{quand(p.date)}{p.fabrication_s ? ` · en ${Math.round(p.fabrication_s)} s` : ''}</LibelleValeur>
-              <LibelleValeur as="li" libelle="Ce qu&apos;elle a donné" d>{p.essai ? 'Essai de mise en page' : donne}
-                {p.reponse && <> · <span className="t-rep">{REPONSES[p.reponse] ?? p.reponse}</span></>}{p.liens_suivis ? ` · ${p.clics} clic(s) sur ses liens` : ''}</LibelleValeur>
-            </ul>
-            {tirage.length > 0 && (
-              <>
-                <p className="sous-f">Mise en page</p>
-                <div className="grille-2">
-                  <ul className="liste-f">{tirage.filter(([c]) => ['fond_mode', 'fond_accent', 'fond_famille'].includes(c)).map(ligne)}</ul>
-                  <ul className="liste-f">{tirage.filter(([c]) => !['fond_mode', 'fond_accent', 'fond_famille'].includes(c)).map(ligne)}</ul>
-                </div>
-              </>
-            )}
+        </div>
+        <SectionFiche titre="Pièce">
+          <ul className="liste-f">
+            <LibelleValeur as="li" libelle="Fichier"><span className="d mono" title={p.nom}>{p.nom}</span></LibelleValeur>
+            {p.octets > 0 && <LibelleValeur as="li" libelle="Taille" d>{poids(p.octets)}</LibelleValeur>}
+            <LibelleValeur as="li" libelle="Offre">{p.offre_reelle
+              ? <button type="button" className="d lien" aria-haspopup="dialog" data-ouvre="fiche-offre" data-objet={p.offre} onClick={() => ouvrir('fiche-offre', p.offre)}>Voir la fiche de poste</button>
+              : <span className="d">aucune annonce : bâti sans lien</span>}</LibelleValeur>
+            <LibelleValeur as="li" libelle="Profil"><span className="d mono">{nomFichier(p.profil_chemin || p.profil) || '—'}</span></LibelleValeur>
+            <LibelleValeur as="li" libelle="Fabriquée le" d>{quand(p.date)}{p.fabrication_s ? ` · en ${Math.round(p.fabrication_s)} s` : ''}</LibelleValeur>
+            <LibelleValeur as="li" libelle="Ce qu&apos;elle a donné" d>{p.essai ? 'Essai de mise en page' : donne}
+              {p.reponse && <> · <span className="t-rep">{REPONSES[p.reponse] ?? p.reponse}</span></>}{p.liens_suivis ? ` · ${p.clics} clic(s) sur ses liens` : ''}</LibelleValeur>
+          </ul>
+        </SectionFiche>
+        <div className="section-f">
+          <div className="df-cap">
+            <h3>Mise en page</h3>
+            <Action icone={ICONES.exporter} txt title="Reprend le profil, l'offre et la palette de cette pièce dans « Créer document »" onClick={exporter}>Exporter les paramètres</Action>
           </div>
+          {tirage.length > 0 && <ul className="liste-f df-mise">{tirage.map(ligne)}</ul>}
         </div>
         {(p.retenues.length > 0 || p.manquantes.length > 0 || p.implicites.length > 0) && (
-          <div className="competences">
-            <div><p className="lib-champ lib-bloc">Compétences retenues</p>
-              {p.retenues.length ? <div className="puces">{p.retenues.map((c) => <span key={c} className="puce">{c}</span>)}</div> : <p className="aide-champ">—</p>}</div>
-            <div><p className="lib-champ lib-bloc">Compétences manquantes</p>
+          <SectionFiche titre="Compétences">
+            <div className="df-comp">
+              <span className="lib-champ">Retenues</span>
+              {puces(p.retenues)}
+              <span className="lib-champ">Manquantes</span>
               {p.manquantes.length ? (
                 <div className="puces">{p.manquantes.map((c) => (p.ajoutees.includes(c)
                   ? <span key={c} className="puce ajoutee" title="Manquante sur cette candidature-là, ajoutée au profil depuis : les suivantes la trouveront.">{c}<b>✓</b></span>
                   : <button key={c} type="button" className="puce" title={`Ajouter « ${c} » au profil`} aria-haspopup="dialog"
                     onClick={() => ajouter({ cle: p.offre, competence: c, profil: p.profil })}>{c}<b>+</b></button>))}</div>
-              ) : <p className="aide-champ">—</p>}</div>
-            <div><p className="lib-champ lib-bloc">Exigences sous-entendues</p>
-              {p.implicites.length ? <div className="puces">{p.implicites.map((c) => <span key={c} className="puce implicite">{c}</span>)}</div> : <p className="aide-champ">—</p>}</div>
-          </div>
+              ) : <span className="aide-champ">—</span>}
+              <span className="lib-champ">Sous-entendues</span>
+              {puces(p.implicites, ' implicite')}
+            </div>
+          </SectionFiche>
         )}
       </div>
-      <AuPied>
-        <Action className="gauche" rouge icone={ICONES.supprimer} onClick={() => setConfirmer(true)}>Supprimer</Action>
-        <Action icone={ICONES.exporter} txt title="Exporter les paramètres" onClick={exporter}>Exporter les paramètres</Action>
-        <Action plein iconeApres={ICONES.telecharger} onClick={() => telecharger(`/productions/${p.candidature}/${p.nature}`).catch((e) => d.dire(message(e), true))}>
-          Télécharger
-        </Action>
-      </AuPied>
-    </>
+    </div>
   );
 }
 
@@ -337,8 +377,8 @@ function useOngletReglages(d: Documents, actif: boolean, actifAdmin: boolean): {
         </SectionFiche>
         <SectionFiche titre="Lettre">
           <div className="grille-2">
-            <ChampZone id="rg-prompt" titre="Ce que le modèle doit écrire, et comment. Vide : la lettre est assemblée par le gabarit, sans réseau ni jeton." libelle="Prompt de la lettre" rows={3} value={brouillon.prompt} onChange={(e) => setBrouillon({ ...brouillon, prompt: e.target.value })} />
-            <ChampZone id="rg-notes" titre="Remises au modèle sous PROJETS : pour chaque projet, le contexte, la difficulté, la décision prise, ce que ça a donné." libelle="Vos notes (PROJETS)" rows={3} value={brouillon.notes} onChange={(e) => setBrouillon({ ...brouillon, notes: e.target.value })} />
+            <ChampZone id="rg-prompt" titre="Ce que le modèle doit écrire, et comment. Vide : la lettre est assemblée par le gabarit, sans réseau ni jeton." libelle="Prompt de la lettre" rows={3} maxLength={LIMITES.consigne} value={brouillon.prompt} onChange={(e) => setBrouillon({ ...brouillon, prompt: e.target.value })} />
+            <ChampZone id="rg-notes" titre="Remises au modèle sous PROJETS : pour chaque projet, le contexte, la difficulté, la décision prise, ce que ça a donné." libelle="Vos notes (PROJETS)" rows={3} maxLength={LIMITES.consigne} value={brouillon.notes} onChange={(e) => setBrouillon({ ...brouillon, notes: e.target.value })} />
           </div>
           <Champ titre="Fichiers texte joints aux notes de chaque lettre — un carnet de projet, un README, des chiffres. Rangés sous votre compte ; chacun est titré de son nom pour que le modèle cite sa source." groupe libelle="Fichiers de renfort">
             {aSupprimer && (
@@ -354,7 +394,7 @@ function useOngletReglages(d: Documents, actif: boolean, actifAdmin: boolean): {
         </SectionFiche>
       </div>
     ),
-    pied: <Action plein iconeApres={ICONES.fleche} disabled={!change} title={change ? undefined : "Rien n'a changé"} onClick={enregistrer}>Enregistrer</Action>,
+    pied: <Action plein className="enregistrer" disabled={!change} title={change ? undefined : "Rien n'a changé"} onClick={enregistrer}>Enregistrer</Action>,
   };
   // L'admin a son onglet, comme dans Offres : le modèle de la lettre
   return {
@@ -371,7 +411,7 @@ function useOngletReglages(d: Documents, actif: boolean, actifAdmin: boolean): {
           </SectionFiche>
         </div>
       ),
-      pied: <Action plein iconeApres={ICONES.fleche} disabled={!changeModele} title={changeModele ? undefined : "Rien n'a changé"} onClick={() => void d.enregistrer({ constructeur_modele: brouillon.modele })}>Enregistrer</Action>,
+      pied: <Action plein className="enregistrer" disabled={!changeModele} title={changeModele ? undefined : "Rien n'a changé"} onClick={() => void d.enregistrer({ constructeur_modele: brouillon.modele })}>Enregistrer</Action>,
     },
   };
 }
@@ -380,6 +420,8 @@ function useOngletReglages(d: Documents, actif: boolean, actifAdmin: boolean): {
 function FicheModele({ depart, commun, d, enregistre }: { depart?: Modele; commun?: { profil: string; poste: string }; d: Documents; enregistre: (nom: string) => void }) {
   const { fermer } = usePanneau();
   const [m, setM] = useState<(Modele & { original: string }) | null>(() => (depart ? { ...depart, ...commun, original: depart.nom } : null));
+  // Le modèle tel que lu ou enregistré en dernier
+  const [vu, setVu] = useState(() => JSON.stringify(m));
   const [rubriques, setRubriques] = useState<[string, string[]][] | null>(null);
   const [confirmer, setConfirmer] = useState(false);
   const [batit, setBatit] = useState(false);
@@ -429,7 +471,9 @@ function FicheModele({ depart, commun, d, enregistre }: { depart?: Modele; commu
     if (rang >= 0) liste[rang] = modele;
     else liste.push(modele);
     if (!await d.enregistrer({ cv_spontanes: liste }, avis ? `Modèle « ${nom} » enregistré.` : '')) return null;
-    setM({ ...modele, original: nom });
+    const garde = { ...modele, original: nom };
+    setM(garde);
+    setVu(JSON.stringify(garde));
     return nom;
   };
   const sauver = async () => {
@@ -444,7 +488,9 @@ function FicheModele({ depart, commun, d, enregistre }: { depart?: Modele; commu
     try {
       const bati = await appeler<Modele>(`/cv-spontanes/${encodeURIComponent(nom)}/batir`, { methode: 'POST' });
       d.setParametres(await appeler<Parametres>('/parametres'));
-      setM({ ...bati, original: bati.nom });
+      const garde = { ...bati, original: bati.nom };
+      setM(garde);
+      setVu(JSON.stringify(garde));
       d.dire(`CV spontané « ${bati.nom} » bâti.`);
       // Il ne change de fenêtre qu'une fois bâti, pour garder « Mise en page… »
       enregistre(bati.nom);
@@ -490,7 +536,7 @@ function FicheModele({ depart, commun, d, enregistre }: { depart?: Modele; commu
               <ChampSaisie id={id('poste')} libelle="Poste en tête du CV" placeholder="Vide : celui du profil" value={m.poste} onChange={(e) => changer({ poste: e.target.value })} />
             </div>
           )}
-          <ChampZone id={id('dest')} titre="Ce que l'IA lit pour choisir ce CV face à un employeur." libelle="Destiné à" className="saisie court" rows={2} placeholder="ESN et cabinets de conseil qui placent des consultants chez leurs clients" value={m.destination} onChange={(e) => changer({ destination: e.target.value })} />
+          <ChampZone id={id('dest')} titre="Ce que l'IA lit pour choisir ce CV face à un employeur." libelle="Destiné à" className="saisie court" rows={2} maxLength={500} placeholder="ESN et cabinets de conseil qui placent des consultants chez leurs clients" value={m.destination} onChange={(e) => changer({ destination: e.target.value })} />
           {commun ? miseEnPage : (
             <div className="grille-2">
               <ChampListe id={id('profil')} libelle="Profil mis en page" value={m.profil} onChange={(e) => changer({ profil: e.target.value, competences: [] })}>
@@ -536,7 +582,7 @@ function FicheModele({ depart, commun, d, enregistre }: { depart?: Modele; commu
       </form>
       <AuPied>
         {m.original && <Action className="gauche" rouge icone={ICONES.supprimer} onClick={() => setConfirmer(true)}>Supprimer</Action>}
-        <Action onClick={() => void sauver()}>Enregistrer</Action>
+        <Action className="enregistrer" disabled={JSON.stringify(m) === vu} onClick={() => void sauver()}>Enregistrer</Action>
         <Action plein iconeApres={ICONES.fleche} disabled={batit} onClick={() => void batir()}>
           {batit ? 'Mise en page…' : m.cv ? 'Rebâtir le CV' : 'Bâtir le CV'}
         </Action>

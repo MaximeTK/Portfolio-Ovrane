@@ -2,14 +2,20 @@
 
 import '../styles/illusion.css';
 import '../styles/themes.css';
+import '../styles/barre-laterale.css';
+import '../styles/neons.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useBackgroundStore } from '@/features/fond/backgroundStore';
-import { classesTheme, useApparence } from '../apparence';
+import { BandeLogiciel, useBandeActive } from '@/features/logiciel/BandeLogiciel';
+import { useHub } from '@/features/logiciel/contexte';
+import { classesTheme, nomTheme, useApparence } from '../apparence';
 import { DUREE_FLOTTANTE, LENTEUR_FLOTTANTE } from '../dock/moteur';
 import type { Compte } from '../api';
+import { CompteurSaisie } from '../elements/Champ';
 import { DemandeCode } from '../partage/DemandeCode';
 import { DUREES, ecrire, mouvementReduit, type Controle } from '../partage/glyphes';
 import { poserCompte } from '../stockage';
+import { BarreLaterale } from './BarreLaterale';
 
 type ProprietesRacine = {
   // Absent pour un visiteur d'Ovrane
@@ -21,10 +27,14 @@ type ProprietesRacine = {
   children: React.ReactNode;
 };
 
-// Racine des écrans d'Illusion sous l'en-tête du site : matière, thème, dock
+// Racine des écrans d'Illusion : bande du logiciel, barre latérale, thème, dock
 export function RacineIllusion({ compte, page, palette, children }: ProprietesRacine) {
-  const matiere = useApparence((s) => s.matiere);
-  const theme = useApparence((s) => s.theme);
+  const theme = nomTheme(useApparence((s) => s.teinte), useApparence((s) => s.matiere));
+  const forme = useApparence((s) => s.forme);
+  // Les thèmes sombres ont des néons qui luisent ; les clairs, aucun
+  const lueur = theme === 'verre' || theme === 'sombre';
+  // Dans le logiciel, sa bande sur toute la largeur, sous la barre latérale
+  const bande = useBandeActive();
   // Au rendu, avant les pages : leurs brouillons se lisent sous ce compte
   if (compte) poserCompte(compte.email);
 
@@ -33,19 +43,15 @@ export function RacineIllusion({ compte, page, palette, children }: ProprietesRa
     else useBackgroundStore.getState().loadPreference();
   }, [palette]);
 
-  // Thème plein : l'en-tête du site s'accorde par une classe, pas par :has()
-  const plein = theme !== 'verre';
-  useLayoutEffect(() => {
-    if (!plein) return;
-    document.body.classList.add('ov-plein');
-    return () => document.body.classList.remove('ov-plein');
-  }, [plein]);
-
+  // Entrée par le hub du logiciel : les fenêtres s'ouvrent, la barre arrivée
+  const entree = useHub((s) => s.phase === 'fenetres');
+  // Retour au hub : elles se referment sur leur ligne, puis la barre repart
+  const fermee = useHub((s) => s.phase === 'ferme' || s.phase === 'depart');
   // Arrivée dans Illusion, une seule fois : chaque fenêtre naît d'une ligne
   const racine = useRef<HTMLDivElement>(null);
   const [ouverture, setOuverture] = useState<string | null>(page);
   if (ouverture !== null && ouverture !== page) setOuverture(null);
-  const ouvre = ouverture === page;
+  const ouvre = ouverture === page || entree;
   // Écritures de l'arrivée : le contenu lu ensuite s'y écrit encore
   const ecrits = useRef<Controle[]>([]);
   useLayoutEffect(() => () => ecrits.current.forEach((c) => c.annuler()), []);
@@ -63,12 +69,14 @@ export function RacineIllusion({ compte, page, palette, children }: ProprietesRa
   }, [ouvre]);
 
   return (
-    <div ref={racine} className={`ov mat-${matiere} ${classesTheme(theme)}${compte?.admin ? ' admin' : ''}${page === 'accueil' ? ' vue-accueil' : ''}${ouvre ? ' ouverture' : ''}`}>
-      <div className="place-entete" aria-hidden="true" />
+    <div ref={racine} className={`ov ${classesTheme(theme, forme)}${compte?.admin ? ' admin' : ''}${ouvre ? ' ouverture' : ''}${fermee ? ' fermeture' : ''}${lueur ? '' : ' sans-lueur'}${compte ? '' : ' visiteur'}${bande ? ' avec-bande' : ''}`}>
+      <BandeLogiciel illusion />
+      {compte && <BarreLaterale compte={compte} />}
       <div key={page} className="scene">
         {children}
       </div>
       {compte && <DemandeCode />}
+      <CompteurSaisie />
     </div>
   );
 }

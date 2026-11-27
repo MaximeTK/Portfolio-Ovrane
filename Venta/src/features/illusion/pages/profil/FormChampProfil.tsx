@@ -30,7 +30,7 @@ export function ChampsDuProfil({ f, poser, entree, cles, libelleCle = 'Clé', ai
     <>
       <div className="grille-2">
         <Champ pour={`${id}-cle`} libelle={libelleCle}>
-          <input id={`${id}-cle`} className="saisie" type="text" list={`${id}-cles`} autoComplete="off" value={f.cle} onChange={poser('cle')} onKeyDown={entree} />
+          <input id={`${id}-cle`} className="saisie" type="text" maxLength={60} list={`${id}-cles`} autoComplete="off" value={f.cle} onChange={poser('cle')} onKeyDown={entree} />
           <datalist id={`${id}-cles`}>{cles.map((c) => <option key={c.cle} value={c.cle}>{c.libelle}</option>)}</datalist>
         </Champ>
         <ChampSaisie id={`${id}-lib`} libelle="Libellé" type="text" value={f.libelle} onChange={poser('libelle')} onKeyDown={entree} />

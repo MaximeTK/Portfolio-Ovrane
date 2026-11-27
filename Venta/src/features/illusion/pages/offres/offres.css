@@ -1,102 +1,123 @@
 /* Offres et Veille : file et écartées dans la fenêtre, profils au panneau. */
 
-/* Recherche libre : loupe et champ nus, en tête de rangée ; resserrée si étroit. */
-.ov [data-fen=offres] .recherche{display:inline-flex;align-items:center;gap:8px;flex:0 1 340px;min-width:220px;height:34px;margin-right:18px;color:rgb(var(--encre) / .6);cursor:text}
-.ov [data-fen=offres] .recherche svg{flex:none;width:13px;height:13px}
-.ov [data-fen=offres] .recherche input{flex:1;width:auto;min-width:0;height:28px;padding:0;border:0;background:none;font:inherit;font-size:var(--t-corps,12.5px);color:rgb(var(--encre))}
-.ov [data-fen=offres] .recherche input::placeholder{color:rgb(var(--encre) / .6)}
-.ov [data-fen=offres] .recherche input:focus{outline:none}
-.ov [data-fen=offres] .recherche:focus-within{color:rgb(var(--encre))}
+/* La fiche d'offre s'ouvre plus étroite que le panneau des autres pages. */
+.ov .coquille[data-page=offres]{--panneau:380px}
 
-/* Rangée d'outils : selon la largeur, les gestes se replient sur leur icône. */
-.ov [data-fen=offres] .outils{container-type:inline-size}
-.ov [data-fen=offres] .outils .action .marque-admin{margin-left:0}
-@container (max-width:1259px){.ov [data-fen=offres] .outils .repli-1 .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
-@container (max-width:1109px){.ov [data-fen=offres] .outils :is(.repli-1,.repli-2) :is(.txt,.marque-admin){position:absolute;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.ov [data-fen=offres] .outils .actions{gap:16px}}
 /* L'action pleine garde son texte tant que la rangée le tient. */
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])[data-l] .outils .actions .action.plein .txt{position:static;width:auto;height:auto;overflow:visible;clip:auto}
-@container (max-width:539px){.ov [data-fen=offres][data-l] .outils .actions .action.plein .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 
-/* File des offres : deux étages par offre, 44 px par ligne (40 si bas). */
-.ov [data-fen=offres] .file{--ligne:44px}
-@media (max-height:780px){.ov [data-fen=offres] .file{--ligne:40px}}
-.ov [data-fen=offres] .file td{line-height:1.35}
-.ov [data-fen=offres] .sous{display:block;overflow:hidden;text-overflow:ellipsis;font-size:var(--t-petit,11px);line-height:1.3;color:rgb(var(--encre) / .55)}
-.ov [data-fen=offres] .ent{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0;text-align:left;font-weight:600;color:rgb(var(--encre))}
-.ov [data-fen=offres] button.ent:hover{text-decoration:underline;text-decoration-color:rgb(var(--encre) / .35);text-underline-offset:2px}
-.ov [data-fen=offres] .lien-fiche{width:max-content;max-width:100%;padding:0;text-align:left;text-decoration:underline;text-decoration-color:rgb(var(--encre) / .25);text-underline-offset:2px}
-.ov [data-fen=offres] .lien-fiche:hover{color:rgb(var(--encre))}
-.ov [data-fen=offres] tr.ouverte .lien-fiche{color:rgb(var(--encre));text-decoration-color:rgb(var(--encre))}
-.ov [data-fen=offres] tbody tr:focus-visible{outline:1px solid rgb(var(--encre));outline-offset:-1px}
-.ov [data-fen=offres] tr.vide td{cursor:default;color:rgb(var(--encre) / .6)}
-.ov [data-fen=offres] tr.vide:hover td{background:none}
-/* Défilement : espaceurs nus, lignes d'une tranche attendue sans survol. */
-.ov [data-fen=offres] tr.espaceur td{height:auto;padding:0;border:0}
-.ov [data-fen=offres] tr:is(.espaceur,.attente) td{cursor:default}
-.ov [data-fen=offres] tr:is(.espaceur,.attente):hover td{background:none}
-/* Colonnes de la file : case fixe ; Intitulé prend la plus grande part du reste. */
-.ov [data-fen=offres] .file{--e:max(0px,calc((100cqw - 1003px) / 12))}
-.ov [data-fen=offres] .file thead th:nth-child(1){width:44px}
-.ov [data-fen=offres] .file thead th:nth-child(2){width:calc(56px + var(--e))}
-.ov [data-fen=offres] .file thead th:nth-child(3){width:calc(94px + var(--e))}
-.ov [data-fen=offres] .file thead th:nth-child(4){width:auto}
-.ov [data-fen=offres] .file thead th:nth-child(5){width:calc(106px + var(--e))}
-.ov [data-fen=offres] .file thead th:nth-child(6){width:calc(130px + var(--e))}
-.ov [data-fen=offres] .file thead th:nth-child(7){width:calc(120px + var(--e))}
-.ov [data-fen=offres] .file thead th:nth-child(8){width:calc(134px + var(--e))}
-.ov [data-fen=offres] .file thead th:nth-child(9){width:calc(80px + var(--e))}
-/* Moins de place : Profil et Source partent, puis Lieu, puis Publiée et Timer. */
-@container (max-width:1003px){
-  .ov [data-fen=offres] .file{--e:max(0px,calc((100cqw - 740px) / 8))}
-  .ov [data-fen=offres] .file :is(th,td):is(:nth-child(6),:nth-child(7)){display:none}
+/* Liste : l'hexagone coche, la ligne ouvre la fiche, trois étages au plus. */
+.ov [data-fen=offres] .liste-o{flex:1;min-height:0;display:flex;flex-direction:column;container:liste / inline-size}
+.ov.trame [data-fen=offres] .liste-o>.defile{border-top:0;overflow-anchor:none}
+.ov [data-fen=offres] .lignes-tete{display:none}
+.ov [data-fen=offres] .ligne-o{display:grid;grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"h titre eo" "h l2 l2" "h l3 chrono";align-items:center;gap:2px 12px;padding:10px 16px;border-bottom:1px solid var(--filet);cursor:pointer}
+.ov [data-fen=offres] .ligne-o:hover{background:var(--surface-basse)}
+.ov [data-fen=offres] .ligne-o.coche{background:var(--selection)}
+.ov [data-fen=offres] .ligne-o.ouverte{background:var(--surface-moyenne);box-shadow:inset 2px 0 0 var(--primaire)}
+.ov:is(.th-verre,.th-sombre) [data-fen=offres] .ligne-o.ouverte .o-titre{text-shadow:0 0 6px rgb(var(--encre) / .55)}
+.ov [data-fen=offres] .ligne-o:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.ov [data-fen=offres] .ligne-o.attente{cursor:default}
+.ov [data-fen=offres] .ligne-o.attente:hover{background:none}
+.ov [data-fen=offres] .ecartees .ligne-o{grid-template-areas:"h titre eo" "h l2 l2" "h l3 voir";cursor:default}
+.ov [data-fen=offres] .ecartees .ligne-o:hover{background:none}
+/* L'hexagone coche la ligne : plein de sa teinte, la coche à sa place. */
+.ov [data-fen=offres] .ligne-o>.hexa{grid-area:h;align-self:start;margin-top:2px}
+.ov [data-fen=offres] .o-tout{--t:var(--contour)}
+.ov [data-fen=offres] .lignes-tete>.o-tout[aria-checked=true]{--t:var(--primaire)}
+/* Intitulé, entreprise et lieu, source et date ; l'étape à droite. */
+.ov [data-fen=offres] .o-titre{grid-area:titre;min-width:0;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-fen=offres] :is(.o-l2,.o-l3){display:flex;min-width:0;color:var(--texte-2)}
+.ov [data-fen=offres] .o-l2{grid-area:l2;font-size:.8125rem;line-height:1.125rem}
+.ov [data-fen=offres] .o-l3{grid-area:l3;font-size:.75rem;line-height:1.125rem}
+.ov [data-fen=offres] :is(.o-l2,.o-l3)>*{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-fen=offres] :is(.o-l2,.o-l3)>*+*::before{content:"\00a0· "}
+.ov [data-fen=offres] button.o-ent{padding:0;border:0;background:none;font:inherit;line-height:inherit;color:inherit;text-align:left;cursor:pointer}
+.ov [data-fen=offres] button.o-ent:hover{color:var(--texte);text-decoration:underline;text-underline-offset:2px}
+.ov [data-fen=offres] :is(.o-lm,.o-profil){display:none;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-fen=offres] .o-profil .auto{margin-left:6px}
+.ov [data-fen=offres] .ligne-o>:is(.eo,.motif){grid-area:eo}
+.ov [data-fen=offres] .o-chrono{grid-area:chrono;justify-self:end;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:.75rem;line-height:1.125rem;color:var(--texte-2);white-space:nowrap}
+.ov [data-fen=offres] .o-voir{grid-area:voir;justify-self:end}
+.ov.trame [data-fen=offres] .ligne-o>.o-voir{min-height:0}
+.ov [data-fen=offres] .ligne-o>.motif{justify-self:end}
+.ov [data-fen=offres] .vide-liste{padding:32px 16px;text-align:center;font-size:.875rem;color:var(--texte-2)}
+/* Dès 640 px : une colonne par donnée, deux étages, leurs noms en tête. */
+@container liste (min-width:640px){
+  .ov [data-fen=offres] :is(.ligne-o,.lignes-tete){grid-template-columns:32px minmax(0,1fr) minmax(0,150px) 112px 120px;gap:2px 12px}
+  .ov [data-fen=offres] .ligne-o{grid-template-areas:"h titre lieu src eo" "h ent lm date chrono";padding:9px 16px}
+  .ov [data-fen=offres] .ecartees :is(.ligne-o,.lignes-tete){grid-template-columns:32px minmax(0,1fr) minmax(0,150px) 112px 160px}
+  .ov [data-fen=offres] .ecartees .ligne-o{grid-template-areas:"h titre lieu src eo" "h ent . date voir"}
+  .ov [data-fen=offres] .lignes-tete{flex:none;display:grid;align-items:center;min-height:34px;padding:0 16px;border-bottom:1px solid var(--filet);font-size:.875rem;font-weight:500;color:var(--texte-2)}
+  .ov [data-fen=offres] .lignes-tete .t-profil{display:none}
+  .ov [data-fen=offres] .ligne-o>.hexa{align-self:center;margin:0}
+  .ov [data-fen=offres] :is(.o-l2,.o-l3){display:contents}
+  .ov [data-fen=offres] :is(.o-l2,.o-l3)>*+*::before{content:none}
+  .ov [data-fen=offres] .o-ent{grid-area:ent;justify-self:start;max-width:100%;font-size:.8125rem;line-height:1.125rem}
+  .ov [data-fen=offres] .o-lieu{grid-area:lieu;font-size:.875rem;line-height:1.25rem}
+  .ov [data-fen=offres] .o-src{grid-area:src;font-size:.875rem;line-height:1.25rem}
+  .ov [data-fen=offres] .o-date{grid-area:date;font-size:.75rem;line-height:1.125rem}
+  .ov [data-fen=offres] .o-lm{display:block;grid-area:lm;font-size:.75rem;line-height:1.125rem;color:var(--texte-2)}
 }
-@container (max-width:759px){
-  .ov [data-fen=offres] .file{--e:0px}
-  .ov [data-fen=offres] .file :is(th,td):nth-child(5){display:none}
+/* Dès 1000 px : le profil de CV a sa colonne. */
+@container liste (min-width:1000px){
+  .ov [data-fen=offres] .liste-o:not(.ecartees) :is(.ligne-o,.lignes-tete){grid-template-columns:32px minmax(0,2fr) minmax(0,1fr) minmax(0,160px) 150px 124px}
+  .ov [data-fen=offres] .liste-o:not(.ecartees) .ligne-o{grid-template-areas:"h titre lieu prof src eo" "h ent lm prof date chrono"}
+  .ov [data-fen=offres] .lignes-tete .t-profil{display:block}
+  .ov [data-fen=offres] .o-profil{display:block;grid-area:prof;font-size:.875rem;color:var(--texte-2)}
+  .ov [data-fen=offres] .ecartees :is(.ligne-o,.lignes-tete){grid-template-columns:32px minmax(0,2fr) minmax(0,1fr) 150px 200px}
 }
-@container (max-width:560px){.ov [data-fen=offres] .file :is(th,td):is(:nth-child(2),:nth-child(9)){display:none}}
+
+/* Bande de sélection : le nombre, les gestes, puis tout désélectionner. */
+.ov [data-fen=offres] .bande-sel{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:52px;padding:4px 6px 4px 16px;border-bottom:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--primaire);font-size:.875rem;color:var(--texte)}
+.ov [data-fen=offres] .bande-sel .bs-n{margin-right:12px}
+.ov [data-fen=offres] .bande-sel>.f-btn{margin-left:auto}
+.ov.trame [data-fen=offres].tableau .bande-sel .action.rouge{display:inline-flex}
+@container liste (min-width:640px){.ov [data-fen=offres] .bande-sel .bs-tout{display:none}}
+@container liste (max-width:519px){.ov [data-fen=offres] .bande-sel .action.rouge .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 
 /* Tuiles du parcours : dix étapes entre deux filets, la choisie allumée en blanc. */
+/* Le tableau de bord reprend leur dessin, pas leur grille. */
 /* Dix colonnes si la rangée les tient, sinon deux rangées de cinq. */
-.ov [data-fen=offres] .tuiles-o{flex:none;container-type:inline-size;margin:0 14px;border-top:1px solid rgb(var(--encre) / .12);border-bottom:1px solid rgb(var(--encre) / .12)}
+.ov [data-fen=offres] .tuiles-o{flex:none;container-type:inline-size;margin:0 14px;border-top:1px solid rgb(var(--encre) / var(--opaque, .12));border-bottom:1px solid rgb(var(--encre) / var(--opaque, .12))}
 .ov [data-fen=offres] .grille-o{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 @container (min-width:1200px){.ov [data-fen=offres] .grille-o{grid-template-columns:repeat(10,minmax(0,1fr))}}
-.ov [data-fen=offres] .tuile-o{position:relative;display:flex;flex-direction:column;gap:3px;min-width:0;padding:8px 12px 7px;transition:background-color .2s}
-.ov [data-fen=offres] .tuile-o+.tuile-o{border-left:1px solid rgb(var(--encre) / .08)}
-.ov [data-fen=offres] .tuile-o::before{content:"";position:absolute;left:12px;top:-1px;width:18px;height:2px;background:var(--c,transparent);box-shadow:0 0 6px var(--c,transparent)}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o{position:relative;display:flex;flex-direction:column;gap:3px;min-width:0;padding:8px 12px 7px;transition:background-color .2s}
+.ov [data-fen=offres] .tuile-o+.tuile-o{border-left:1px solid rgb(var(--encre) / var(--opaque, .08))}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o::before{content:"";position:absolute;left:12px;top:-1px;width:18px;height:2px;background:var(--c,transparent);box-shadow:0 0 6px var(--c,transparent)}
 /* Un néon par étape : blanc, orange, mauve, rouge, vert, jaune, rose, cyan, rouge vif. */
-.ov [data-fen=offres] .tuile-o.t-blanc{--c:rgb(var(--encre))}
-.ov [data-fen=offres] .tuile-o.t-orange{--c:rgb(var(--orange))}
-.ov [data-fen=offres] .tuile-o.t-offres{--c:var(--c-offres)}
-.ov [data-fen=offres] .tuile-o.t-rouge{--c:rgb(var(--rouge))}
-.ov [data-fen=offres] .tuile-o.t-faire{--c:var(--c-afaire)}
-.ov [data-fen=offres] .tuile-o.t-envoi{--c:var(--c-envoi)}
-.ov [data-fen=offres] .tuile-o.t-refus{--c:var(--c-refus)}
-.ov [data-fen=offres] .tuile-o.t-arep{--c:var(--c-reponse)}
-.ov [data-fen=offres] .tuile-o.t-entretien{--c:var(--c-entretien)}
-.ov [data-fen=offres] .tuile-o.t-relance{--c:var(--c-relance)}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-blanc{--c:rgb(var(--encre))}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-orange{--c:rgb(var(--orange))}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-offres{--c:var(--c-offres)}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-rouge{--c:rgb(var(--rouge))}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-faire{--c:var(--c-afaire)}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-envoi{--c:var(--c-envoi)}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-refus{--c:var(--c-refus)}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-arep{--c:var(--c-reponse)}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-entretien{--c:var(--c-entretien)}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-relance{--c:var(--c-relance)}
 /* Thème clair : la barre garde son néon ; Trouvées reste à l'encre */
-.ov.th-clair [data-fen=offres] .tuile-o:is(.t-orange,.t-relance)::before{--c:rgb(var(--neon-orange))}
-.ov.th-clair [data-fen=offres] .tuile-o.t-offres::before{--c:rgb(var(--neon-violet))}
-.ov.th-clair [data-fen=offres] .tuile-o.t-faire::before{--c:rgb(var(--neon-jaune))}
-.ov.th-clair [data-fen=offres] .tuile-o.t-rouge::before{--c:rgb(var(--neon-rouge))}
-.ov.th-clair [data-fen=offres] .tuile-o.t-refus::before{--c:rgb(255 77 77)}
-.ov.th-clair [data-fen=offres] .tuile-o.t-arep::before{--c:rgb(var(--neon-cyan))}
-.ov.th-clair [data-fen=offres] .tuile-o.t-envoi::before{--c:rgb(var(--neon-vert))}
-.ov.th-clair [data-fen=offres] .tuile-o.t-entretien::before{--c:rgb(var(--neon-rose))}
-.ov [data-fen=offres] .tuile-choix{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;max-width:100%;padding:0;text-align:left;color:rgb(var(--encre) / .72)}
-.ov [data-fen=offres] .tuile-choix::after{content:"";position:absolute;inset:0}
-.ov [data-fen=offres] .tuile-choix:disabled{cursor:default;opacity:.45}
-.ov [data-fen=offres] .tuile-choix:focus-visible{outline:none}
-.ov [data-fen=offres] .tuile-o:has(.tuile-choix:focus-visible){outline:1px solid rgb(var(--encre));outline-offset:-1px}
-.ov [data-fen=offres] .tuile-o .etiquette{display:block;max-width:100%;overflow:hidden;font-size:var(--t-petit,8.5px);letter-spacing:.14em;white-space:nowrap;text-overflow:ellipsis}
-.ov [data-fen=offres] .tuile-o b{font-size:19px;font-weight:600;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums}
-.ov [data-fen=offres] .tuile-o.urgent b{color:var(--c)}
-.ov [data-fen=offres] .tuile-o:hover:not(.allumee){background:rgb(var(--encre) / .04)}
-.ov [data-fen=offres] .tuile-o.allumee{background:rgb(var(--encre) / .1);box-shadow:inset 0 -2px 0 rgb(var(--encre))}
-.ov [data-fen=offres] .tuile-o.allumee .tuile-choix{color:rgb(var(--encre))}
+.ov.th-clair :is([data-fen=offres],[data-page=accueil]) .tuile-o:is(.t-orange,.t-relance)::before{--c:rgb(var(--neon-orange))}
+.ov.th-clair :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-offres::before{--c:rgb(var(--neon-violet))}
+.ov.th-clair :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-faire::before{--c:rgb(var(--neon-jaune))}
+.ov.th-clair :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-rouge::before{--c:rgb(var(--neon-rouge))}
+.ov.th-clair :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-refus::before{--c:rgb(255 77 77)}
+.ov.th-clair :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-arep::before{--c:rgb(var(--neon-cyan))}
+.ov.th-clair :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-envoi::before{--c:rgb(var(--neon-vert))}
+.ov.th-clair :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-entretien::before{--c:rgb(var(--neon-rose))}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-choix{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;max-width:100%;padding:0;text-align:left;color:rgb(var(--encre) / var(--opaque, .72))}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-choix::after{content:"";position:absolute;inset:0}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-choix:disabled{cursor:default;opacity:.45}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-choix:focus-visible{outline:none}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o:has(.tuile-choix:focus-visible){outline:1px solid rgb(var(--encre));outline-offset:-1px}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o .etiquette{display:block;max-width:100%;overflow:hidden;font-size:var(--t-petit,8.5px);letter-spacing:.14em;white-space:nowrap;text-overflow:ellipsis}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o b{font-size:19px;font-weight:600;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.urgent b{color:var(--c)}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o:hover:not(.allumee){background:rgb(var(--encre) / .04)}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.allumee{background:rgb(var(--encre) / .1);box-shadow:inset 0 -2px 0 rgb(var(--encre))}
+.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.allumee .tuile-choix{color:rgb(var(--encre))}
 /* Deux rangées : la seconde sous un filet. */
-@container (max-width:1199px){.ov [data-fen=offres] .tuile-o:nth-child(6){border-left:0}.ov [data-fen=offres] .tuile-o:nth-child(n+6){border-top:1px solid rgb(var(--encre) / .08)}}
+@container (max-width:1199px){.ov [data-fen=offres] .tuile-o:nth-child(6){border-left:0}.ov [data-fen=offres] .tuile-o:nth-child(n+6){border-top:1px solid rgb(var(--encre) / var(--opaque, .08))}}
+.ov.sans-lueur :is([data-fen=offres],[data-page=accueil]) .tuile-o::before{box-shadow:none}
 
 /* Étape de chaque offre : la couleur de sa tuile ; écartée, sans tuile, reste neutre. */
 .ov [data-fen=offres] .eo.file{color:var(--c-offres)}
@@ -106,27 +127,11 @@
 .ov [data-fen=offres] .eo.arep{color:var(--c-reponse)}
 .ov [data-fen=offres] .eo.refus{color:var(--c-refus)}
 .ov [data-fen=offres] .eo.relancee{color:var(--c-relance)}
-.ov:not(.th-plein) [data-fen=offres] .eo:is(.file,.entretien,.arep,.refus,.relancee)::before{opacity:1;box-shadow:0 0 6px currentColor}
+.ov:not(.th-clair) [data-fen=offres] .eo:is(.file,.entretien,.arep,.refus,.relancee)::before{opacity:1;box-shadow:0 0 6px currentColor}
 .ov.th-plein [data-fen=offres] .eo:is(.file,.entretien,.arep,.refus,.relancee){background:color-mix(in srgb,currentColor 14%,var(--surface))}
 
-/* Écartées : motif en pastille rouge claire, lien « voir » ; ligne fermée. */
-.ov [data-fen=offres] .ecartees tbody tr{cursor:default}
+/* Écartées : motif en pastille rouge claire, lien « voir ». */
 .ov [data-fen=offres] .motif{display:inline-flex;align-items:center;max-width:100%;height:20px;padding:0 7px;overflow:hidden;border:1px solid rgb(var(--rouge) / .4);background:rgb(var(--rouge) / .08);font-size:var(--t-petit,11.5px);color:rgb(var(--rouge));white-space:nowrap}
-.ov [data-fen=offres] .ecartees thead th:nth-child(1){width:calc(66px + (100cqw - 838px) / 7)}
-.ov [data-fen=offres] .ecartees thead th:nth-child(2){width:calc(172px + (100cqw - 838px) / 7)}
-.ov [data-fen=offres] .ecartees thead th:nth-child(3){width:calc(78px + (100cqw - 838px) / 7)}
-.ov [data-fen=offres] .ecartees thead th:nth-child(4){width:calc(212px + (100cqw - 838px) / 7)}
-.ov [data-fen=offres] .ecartees thead th:nth-child(5){width:calc(142px + (100cqw - 838px) / 7)}
-.ov [data-fen=offres] .ecartees thead th:nth-child(6){width:calc(130px + (100cqw - 838px) / 7)}
-.ov [data-fen=offres] .ecartees thead th:nth-child(7){width:calc(38px + (100cqw - 838px) / 7)}
-@container (max-width:869px){
-  .ov [data-fen=offres] .ecartees :is(th,td):is(:nth-child(5),:nth-child(6)){display:none}
-  .ov [data-fen=offres] .ecartees thead th:nth-child(1){width:calc(66px + (100cqw - 566px) / 5)}
-  .ov [data-fen=offres] .ecartees thead th:nth-child(2){width:calc(172px + (100cqw - 566px) / 5)}
-  .ov [data-fen=offres] .ecartees thead th:nth-child(3){width:calc(78px + (100cqw - 566px) / 5)}
-  .ov [data-fen=offres] .ecartees thead th:nth-child(4){width:calc(212px + (100cqw - 566px) / 5)}
-  .ov [data-fen=offres] .ecartees thead th:nth-child(7){width:calc(38px + (100cqw - 566px) / 5)}
-}
 
 /* Notification en bas de la fenêtre, 3,5 s ; une erreur bordée de rouge. */
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche]) .avis{position:absolute;left:14px;right:14px;bottom:52px;z-index:6;margin:0;padding:9px 12px;border-left:2px solid rgb(var(--encre));background:rgb(var(--sombre-14) / .92);font-size:var(--t-corps,12.5px);line-height:1.4;color:rgb(var(--encre))}
@@ -134,9 +139,9 @@
 
 /* Cartes du panneau : empilées, trait fin ; liseré rouge si profil bloqué. */
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .cartes{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
-.ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .carte-f{padding:12px;border:1px solid rgb(var(--encre) / .14);background:rgb(var(--noir) / .18)}
+.ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .carte-f{padding:12px;border:1px solid rgb(var(--encre) / var(--opaque, .14));background:rgb(var(--noir) / .18)}
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .carte-f.alerte{border-color:rgb(var(--rouge) / .45)}
-.ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .carte-f.en-vol{opacity:.6;outline:1px dashed rgb(var(--encre) / .5)}
+.ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .carte-f.en-vol{opacity:.6;outline:1px dashed rgb(var(--encre) / var(--opaque, .5))}
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .carte-f .champ{margin-bottom:8px}
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .carte-f textarea.saisie{min-height:0;height:54px;resize:none}
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .carte-f .reglage{min-height:34px}
@@ -146,76 +151,22 @@
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .lien-d:disabled{opacity:.4;cursor:default}
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .carte-pied{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .carte-pied .inter{gap:10px}
-.ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .poignee-carte{cursor:grab;font-size:14px;color:rgb(var(--encre) / .5);touch-action:none;user-select:none}
+.ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .poignee-carte{cursor:grab;font-size:14px;color:rgb(var(--encre) / var(--opaque, .5));touch-action:none;user-select:none}
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .poignee-carte:is(:hover,:focus-visible){color:rgb(var(--encre))}
-.ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .puce-p{display:inline-flex;align-items:center;height:22px;padding:0 7px;font-size:var(--t-petit,11.5px);color:rgb(var(--encre) / .72);cursor:pointer;white-space:nowrap}
+.ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .puce-p{display:inline-flex;align-items:center;height:22px;padding:0 7px;font-size:var(--t-petit,11.5px);color:rgb(var(--encre) / var(--opaque, .72));cursor:pointer;white-space:nowrap}
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .puce-p:has(:focus-visible){outline:1px solid rgb(var(--encre));outline-offset:1px}
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .puce-lien{color:inherit}
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .puce-lien:hover{text-decoration:underline;text-underline-offset:2px}
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .saisie.fichier{height:auto;padding:5px 10px}
 
-/* Thèmes plats : file de la planche, deux étages sur 52 px, 14 px de texte. */
-.ov.trame [data-fen=offres] .file{--ligne:52px;--e:max(0px,calc((100cqw - 1110px) / 12))}
-.ov.trame [data-fen=offres] .file td{line-height:1.25rem}
-.ov.trame [data-fen=offres] .file thead th:nth-child(1){width:52px}
-.ov.trame [data-fen=offres] .file thead th:nth-child(2){width:calc(68px + var(--e))}
-.ov.trame [data-fen=offres] .file thead th:nth-child(3){width:calc(112px + var(--e))}
-.ov.trame [data-fen=offres] .file thead th:nth-child(4){width:auto}
-.ov.trame [data-fen=offres] .file thead th:nth-child(5){width:calc(136px + var(--e))}
-.ov.trame [data-fen=offres] .file thead th:nth-child(6){width:calc(150px + var(--e))}
-.ov.trame [data-fen=offres] .file thead th:nth-child(7){width:calc(140px + var(--e))}
-.ov.trame [data-fen=offres] .file thead th:nth-child(8){width:calc(148px + var(--e))}
-.ov.trame [data-fen=offres] .file thead th:nth-child(9){width:calc(104px + var(--e))}
-/* Moins de place : Profil et Source partent, puis Lieu, puis Publiée et Timer. */
-@container (max-width:1110px){
-  .ov.trame [data-fen=offres] .file{--e:max(0px,calc((100cqw - 820px) / 8))}
-  .ov.trame [data-fen=offres] .file :is(th,td):is(:nth-child(6),:nth-child(7)){display:none}
-}
-@container (max-width:860px){
-  .ov.trame [data-fen=offres] .file{--e:0px}
-  .ov.trame [data-fen=offres] .file :is(th,td):nth-child(5){display:none}
-}
-@container (max-width:620px){.ov.trame [data-fen=offres] .file :is(th,td):is(:nth-child(2),:nth-child(9)){display:none}}
-/* Écartées : mêmes marges, le motif en pastille rouge douce. */
-.ov.trame [data-fen=offres] .ecartees{--e:max(0px,calc((100cqw - 900px) / 6))}
-.ov.trame [data-fen=offres] .ecartees thead th:nth-child(1){width:calc(68px + var(--e))}
-.ov.trame [data-fen=offres] .ecartees thead th:nth-child(2){width:calc(180px + var(--e))}
-.ov.trame [data-fen=offres] .ecartees thead th:nth-child(3){width:calc(100px + var(--e))}
-.ov.trame [data-fen=offres] .ecartees thead th:nth-child(4){width:auto}
-.ov.trame [data-fen=offres] .ecartees thead th:nth-child(5){width:calc(136px + var(--e))}
-.ov.trame [data-fen=offres] .ecartees thead th:nth-child(6){width:calc(168px + var(--e))}
-.ov.trame [data-fen=offres] .ecartees thead th:nth-child(7){width:calc(60px + var(--e))}
-@container (max-width:869px){
-  .ov.trame [data-fen=offres] .ecartees{--e:max(0px,calc((100cqw - 760px) / 4))}
-}
+/* Thèmes plats : le motif en pastille rouge douce. */
 .ov.trame [data-fen=offres] .motif{height:auto;min-height:24px;padding:0 10px;border:0;border-radius:8px;background:var(--erreur-douce);font-size:.75rem;line-height:1rem;color:var(--erreur)}
-/* Sous-lignes en texte second, lien de fiche primaire souligné. */
-.ov.trame [data-fen=offres] .sous{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
-.ov.trame [data-fen=offres] button.ent:hover{text-decoration-color:currentColor;text-underline-offset:2px}
-.ov.trame [data-fen=offres] .lien-fiche{display:flex;align-items:center;min-width:44px;min-height:24px;color:var(--primaire);text-decoration-color:currentColor;text-underline-offset:2px}
-.ov.trame [data-fen=offres] .lien-fiche:hover,.ov.trame [data-fen=offres] tr.ouverte .lien-fiche{color:var(--primaire);text-decoration-color:currentColor}
-.ov.trame [data-fen=offres] tr.ouverte .lien-fiche{font-weight:700}
-.ov.trame [data-fen=offres] tbody tr:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
-.ov.trame [data-fen=offres] tr.vide td{font-size:.875rem;color:var(--texte-2)}
-/* Gestes : l'écart vient de la rangée, pas d'une marge du verre. */
-.ov.trame [data-fen=offres] .outils .actions{gap:4px}
-/* Recherche en pilule de 44 px, même géométrie dans les trois thèmes. */
-.ov.trame [data-fen=offres] .recherche{min-height:44px;height:auto;margin-right:8px;padding:0 12px;border:1px solid var(--contour);border-radius:22px;color:var(--texte-2)}
-.ov.trame [data-fen=offres] .recherche svg{width:18px;height:18px}
-.ov.trame [data-fen=offres] .recherche input{height:auto;min-height:40px;font-size:.875rem;color:var(--texte)}
-.ov.trame [data-fen=offres] .recherche input::placeholder{color:var(--texte-2);opacity:1}
-.ov.trame [data-fen=offres] .recherche:focus-within{color:var(--texte)}
-.ov.trame [data-fen=offres] .recherche:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
-.ov.trame [data-fen=offres] .recherche input:focus-visible{outline:none}
 /* L'avis : une barre pleine au-dessus de la pagination, inversée. */
 .ov.trame :is([data-fen=offres],[data-fen=veille],[data-fen=recherche]) .avis{bottom:68px;padding:10px 16px;border-left:0;border-radius:8px;background:var(--texte);box-shadow:var(--ombre-3);font-size:.875rem;line-height:1.25rem;color:var(--surface)}
 .ov.trame :is([data-fen=offres],[data-fen=veille],[data-fen=recherche]) .avis.erreur{background:var(--erreur-douce);color:var(--sur-erreur-douce)}
 /* Onglets du panneau à la ligne, gestes du pied resserrés sur une rangée. */
-.ov.trame :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .p-tete{align-items:flex-start}
 .ov.trame :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .p-onglets{flex-wrap:wrap}
 .ov.trame :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .p-onglet{flex:none;padding:0 8px}
-.ov.trame :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .p-onglet.actif::after{left:8px;right:8px}
-.ov.trame :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .p-tete .f-btn{margin-top:2px}
 .ov.trame :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .f-pied .action{padding:0 8px}
 .ov.trame :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .action:disabled{opacity:1;color:var(--contour)}
 /* Cartes du panneau : surface pleine et filet, 12 px d'angle et d'écart. */
@@ -239,20 +190,23 @@
 
 /* Onglet Admin d'Offres : les gestes sur le stock, en rangée qui passe à la ligne. */
 .ov [data-fen=offres]~[data-fen^=panneau] .gestes-admin{display:flex;flex-wrap:wrap;gap:8px 20px}
+/* Filtres en dialogue : deux champs par rangée dès que la place le permet. */
+.ov .filtres-o{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px 16px}
+.ov.trame .filtres-o>.champ{margin:0}
 
 /* En direct : onglets des candidatures à gauche, écran à droite. */
 .ov [data-fen^=panneau] .direct{display:grid;grid-template-columns:168px minmax(0,1fr);gap:16px}
 .ov [data-fen^=panneau] .onglets-d{display:flex;flex-direction:column;gap:6px}
 .ov [data-fen^=panneau] .onglet-d{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:7px 10px;text-align:left;min-width:0}
 .ov [data-fen^=panneau] .onglet-d strong{display:flex;align-items:center;max-width:100%;font-size:var(--t-corps,12.5px);font-weight:600;overflow-wrap:anywhere}
-.ov [data-fen^=panneau] .onglet-d small{font-size:var(--t-petit,11px);color:rgb(var(--encre) / .62);overflow-wrap:anywhere}
+.ov [data-fen^=panneau] .onglet-d small{font-size:var(--t-petit,11px);color:rgb(var(--encre) / var(--opaque, .62));overflow-wrap:anywhere}
 .ov [data-fen^=panneau] .ecran-d h3{font-size:14px;font-weight:600;line-height:1.3}
 .ov [data-fen^=panneau] .ecran-d>.d{margin-top:2px !important;font-size:var(--t-corps,12px)}
 .ov [data-fen^=panneau] .chiffres-d{display:flex;gap:22px;margin:14px 0 12px}
-.ov [data-fen^=panneau] .chiffres-d span{font-size:var(--t-petit,11px);color:rgb(var(--encre) / .65)}
+.ov [data-fen^=panneau] .chiffres-d span{font-size:var(--t-petit,11px);color:rgb(var(--encre) / var(--opaque, .65))}
 .ov [data-fen^=panneau] .chiffres-d b{display:block;font-size:22px;font-weight:600;line-height:1.15;color:rgb(var(--encre));font-variant-numeric:tabular-nums}
 .ov [data-fen^=panneau] .etat-d{font-size:var(--t-corps,12px);line-height:1.4;color:var(--accent)}
-.ov [data-fen^=panneau] .page-d{margin-top:6px !important;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);line-height:1.4;color:rgb(var(--encre) / .6);overflow-wrap:anywhere}
+.ov [data-fen^=panneau] .page-d{margin-top:6px !important;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);line-height:1.4;color:rgb(var(--encre) / var(--opaque, .6));overflow-wrap:anywhere}
 .ov .carre.arretee{color:rgb(var(--rouge))}
 .ov.trame [data-fen=offres]~[data-fen^=panneau] .reglage>select.saisie{width:min(62%,240px)}
 .ov.trame [data-fen^=panneau] .onglets-d{gap:8px}

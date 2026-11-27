@@ -1,18 +1,21 @@
 'use client';
 
 import './fiche-offre.css';
-import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useUIStore } from '@/lib/uiStore';
 import { appeler, RACINE, televerser } from '../api';
-import type { Onglet } from '../dock/Panneau';
+import { usePanneau } from '../dock/Dock';
+import { type Onglet } from '../dock/Panneau';
 import { aOublier, repris, useGarder } from '../stockage';
 import { Action } from '../elements/Action';
-import { Champ, ChampListe, SectionFiche } from '../elements/Champ';
-import { LibelleValeur } from '../elements/Champ';
+import { ChampListe, LibelleValeur, SectionFiche } from '../elements/Champ';
 import { AvisBref, type Avis } from '../elements/Avis';
 import { dateUtc, dollars, dureeOuTiret, jourEtHeure, jourMoisIso, libelleSource, lienSur, message, MOTIFS, nomFichier, nomProfil } from '../elements/format';
 import { ICONES } from '../elements/icones';
 import { NOM_LAPIS } from '../pages/liste';
+import { Menu, useMenu } from '../elements/Menu';
+import { AjoutCompetence, comparable, initialesDe, type DemandeAjout } from './FicheEntreprise';
+import { LienIllusion } from './LienIllusion';
 
 // Ce que rend /offres/{cle}/dossier : offre, candidature, courrier et suites
 type Offre = {
@@ -40,17 +43,17 @@ type Dossier = {
   offre: Offre; candidature: Envoi | null; suivi: Suivi | null; mails: Courrier[]; saisies: Saisie[]; attribution: Attribution | null;
   mesures: Mesures | null; contacts: { profil_url: string; nom: string; titre: string }[]; annonce: string; annonce_a_relire: boolean;
 };
-export type DemandeAjout = { cle: string; competence: string; profil: string };
+export type { DemandeAjout };
 
-// Les étapes d'une offre, sous leur nom et leur trait de couleur
+// Les étapes d'une offre, sous leur nom et leur teinte
 export const ETAPES: Record<string, { nom: string; classe: string }> = {
-  A_POSTULER: { nom: 'À postuler', classe: '' }, A_LA_MAIN: { nom: 'À faire à la main', classe: 'main' }, SOCLE: { nom: 'Socle', classe: '' },
+  A_POSTULER: { nom: 'En file', classe: 'file' }, A_LA_MAIN: { nom: 'À faire à la main', classe: 'main' }, SOCLE: { nom: 'Socle', classe: 'file' },
   ENVOYEE: { nom: 'Envoyée', classe: 'env' }, INADAPTEE: { nom: 'Inadaptée', classe: 'inad' }, ECHEC: { nom: 'Échec', classe: 'ech' },
   ECARTEE: { nom: 'Écartée', classe: 'eca' },
 };
 const RAISONS: Record<string, string> = {
-  rattachee: 'rattachée à une fiche', creee: "fiche créée depuis l'offre", inconnue: 'employeur introuvable dans Sirene',
-  a_identifier: 'employeur pas encore recherché', intermediaire: 'pas un employeur', hors_cible: 'hors cible',
+  rattachee: 'Rattachée', creee: "Créée depuis l'offre", inconnue: 'Employeur introuvable dans Sirene',
+  a_identifier: 'Employeur pas encore recherché', intermediaire: 'Pas un employeur', hors_cible: 'Hors cible',
 };
 // D'où vient une valeur saisie
 export const SOURCES_SAISIE: Record<string, string> = {
@@ -88,19 +91,32 @@ const court = (u: string) => {
     return u;
   }
 };
-// Les cinq onglets de la fiche, dans l'ordre où elle se lit
-const ONGLETS_FICHE = [['apercu', 'Aperçu'], ['documents', 'Documents'], ['echanges', 'Échanges'], ['annonce', 'Annonce'], ['details', 'Détails']] as const;
+// Les onglets de la fiche, dans l'ordre où elle se lit ; Admin à l'admin seul
+const ONGLETS_FICHE = [['annonce', 'Annonce'], ['candidature', 'Candidature'], ['suivi', 'Suivi'], ['details', 'Détails'], ['admin', 'Admin']] as const;
 type OngletFiche = (typeof ONGLETS_FICHE)[number][0];
 // Les lignes à montrer : une valeur vide ou un tiret les retire
 const remplies = (lignes: Record<string, React.ReactNode>) => Object.entries(lignes).filter(([, valeur]) => valeur && valeur !== '—');
+// Les quatre pas d'une candidature, chacun dans sa teinte
+const PAS = [['Trouvée', 'file'], ['Envoyée', 'env'], ['Réponse', 'arep'], ['Entretien', 'entretien']] as const;
 
-
+// Où en est l'offre : son nom, sa teinte et le pas atteint du parcours
+function etatDe(d: Dossier) {
+  const o = d.offre, s = d.suivi, etape = ETAPES[o.etape] ?? { nom: o.etape, classe: 'file' };
+  const tags = new Set(d.mails.flatMap((m) => m.tags));
+  if (d.candidature?.statut === 'POSTULEE' && s) {
+    if (s.cle === 'refus') return { nom: s.libelle, teinte: 'refus', rang: 2 };
+    if (POSITIVES.some((t) => tags.has(t))) return tags.has('rendez_vous') ? { nom: s.libelle, teinte: 'entretien', rang: 3 } : { nom: s.libelle, teinte: 'arep', rang: 2 };
+    return { nom: s.libelle, teinte: s.cle.startsWith('relancee') ? 'relancee' : 'env', rang: 1 };
+  }
+  const tente = ['A_LA_MAIN', 'ECHEC', 'INADAPTEE', 'ENVOYEE'].includes(o.etape);
+  return { nom: s && tente && o.etape !== 'ECHEC' && o.etape !== 'INADAPTEE' ? s.libelle : etape.nom, teinte: etape.classe, rang: tente ? 1 : 0 };
+}
 
 // Une offre a changé dans une fiche : les pages qui la listent se relisent
 export const OFFRE_CHANGEE = 'illusion:offre-changee';
 const prevenirPages = (cle: string) => window.dispatchEvent(new CustomEvent(OFFRE_CHANGEE, { detail: cle }));
 
-// Les dossiers lus, partagés par le titre, le corps et le pied de la fiche
+// Les dossiers lus, partagés par le titre et le corps de la fiche
 const dossiers = new Map<string, { dossier?: Dossier; erreur?: string }>();
 aOublier(() => dossiers.clear());
 const abonnes = new Set<() => void>();
@@ -119,11 +135,16 @@ async function charger(cle: string) {
   abonnes.forEach((f) => f());
 }
 const useDossier = (cle: string | null) => useSyncExternalStore(abonner, () => (cle ? dossiers.get(cle) : undefined), () => undefined);
+// Une compétence ajoutée : le dossier se relit, les pages qui le listent aussi
+const rafraichir = async (cle: string) => {
+  await charger(cle);
+  prevenirPages(cle);
+};
 
-// Le titre de l'onglet : « Fiche · ALTEN » une fois le dossier lu
+// Le titre de l'onglet : « Product Designer H/F · Sewan » une fois le dossier lu
 function TitreFiche({ cle }: { cle: string | null }) {
-  const nom = useDossier(cle)?.dossier?.offre.entreprise_brute;
-  return <>{nom ? `Fiche · ${nom}` : 'Fiche'}</>;
+  const o = useDossier(cle)?.dossier?.offre;
+  return <>{[o?.titre, o?.entreprise_brute].filter(Boolean).join(' · ') || 'Offre'}</>;
 }
 
 // Contrat de la fiche d'offre : onglet `fiche-offre` à mettre au Panneau
@@ -131,53 +152,41 @@ export function ongletFicheOffre(
   cle: string | null,
   options: { ouvrirEntreprise?: (siren: string) => void; ajouterAuProfil?: (demande: DemandeAjout) => void } = {},
 ): Onglet {
+  const lu = cle ? dossiers.get(cle)?.dossier : undefined;
   return {
     cle: 'fiche-offre',
     titre: <TitreFiche cle={cle} />,
     label: 'Fiche offre',
     corps: cle ? <CorpsFiche cle={cle} ouvrirEntreprise={options.ouvrirEntreprise} ajouterAuProfil={options.ajouterAuProfil} /> : <p className="texte-f">Aucune offre choisie.</p>,
-    pied: cle ? <PiedFiche cle={cle} ouvrirEntreprise={options.ouvrirEntreprise} /> : undefined,
+    pastille: lu && { initiales: initialesDe(lu.offre.entreprise_brute || lu.offre.titre || '?'), classe: `o-${etatDe(lu).teinte}` },
   };
 }
 
-function PiedFiche({ cle, ouvrirEntreprise }: { cle: string; ouvrirEntreprise?: (siren: string) => void }) {
-  const d = useDossier(cle)?.dossier;
-  if (!d) return null;
-  const o = d.offre, lien = lienSur(o.apply_url || o.url);
-  // « Postuler » n'a plus de sens sur une offre déposée : l'annonce se revoit
-  const deposee = d.candidature && d.candidature.statut !== 'PRETE';
-  return (
-    <>
-      {o.entreprise_siren && ouvrirEntreprise && (
-        <Action className="gauche" aria-haspopup="dialog" data-ouvre="fiche-entreprise" data-objet={o.entreprise_siren} onClick={() => ouvrirEntreprise(o.entreprise_siren!)}>Voir la fiche entreprise</Action>
-      )}
-      {lien && (
-        <a className="action plein" href={lien} target="_blank" rel="noopener noreferrer">
-          {deposee ? "Page de l'offre" : 'Postuler'}
-          <span className="ico">{ICONES.fleche}</span>
-        </a>
-      )}
-    </>
-  );
+// Lien fléché vers une page d'Illusion : profil de CV ou recherche
+function Vers({ vers, titre, children }: { vers: string; titre: string; children?: React.ReactNode }) {
+  return <LienIllusion vers={vers} className="lien d vers-fo" title={titre} aria-label={children ? undefined : titre}>{children}{ICONES.sortie}</LienIllusion>;
 }
 
 type Agir = (nom: string, geste: () => Promise<string>) => Promise<void>;
+// Une ligne du suivi : sa date, son texte, sa teinte et son mail s'il en a un
+type Evenement = { quand: string; date: string; texte: string; teinte: string; mail?: Courrier };
 
 function CorpsFiche({ cle, ouvrirEntreprise, ajouterAuProfil }: {
   cle: string; ouvrirEntreprise?: (siren: string) => void; ajouterAuProfil?: (demande: DemandeAjout) => void;
 }) {
   const lu = useDossier(cle);
+  const { ouvrir } = usePanneau();
   const [avis, setAvis] = useState<Avis>(null);
   const [occupe, setOccupe] = useState('');
   const [ajout, setAjout] = useState<DemandeAjout | null>(null);
   // L'onglet choisi vaut pour toutes les fiches, le temps de la session
-  const [onglet, setOnglet] = useState(() => repris<OngletFiche>('fiche-offre:onglet', 'apercu'));
+  const [onglet, setOnglet] = useState(() => repris<OngletFiche>('fiche-offre:onglet', 'annonce'));
   useGarder('fiche-offre', { onglet });
   const id = useId();
-  // Détails reste à l'admin : un onglet retiré revient à l'aperçu
+  // Admin reste à l'admin : un onglet retiré ou d'avant revient à l'annonce
   const admin = useUIStore((s) => !!s.compteIllusion?.admin);
-  const onglets = ONGLETS_FICHE.filter(([c]) => admin || c !== 'details');
-  const ouvert = admin || onglet !== 'details' ? onglet : 'apercu';
+  const onglets = ONGLETS_FICHE.filter(([c]) => admin || c !== 'admin');
+  const ouvert = onglets.some(([c]) => c === onglet) ? onglet : 'annonce';
   // Chaque offre ouverte relit son dossier : une autre page a pu le changer
   useEffect(() => {
     void charger(cle);
@@ -185,7 +194,7 @@ function CorpsFiche({ cle, ouvrirEntreprise, ajouterAuProfil }: {
 
   if (!lu?.dossier) return <p className="texte-f" role={lu?.erreur ? 'alert' : undefined} aria-busy={!lu?.erreur || undefined}>{lu?.erreur ?? 'Lecture du dossier…'}</p>;
   const d = lu.dossier, o = d.offre, envoi = d.candidature;
-  if (ajout?.cle === cle) return <AjoutCompetence demande={ajout} fini={(texte) => { setAjout(null); setAvis(texte ? { texte } : null); }} />;
+  if (ajout?.cle === cle) return <AjoutCompetence demande={ajout} apres={() => rafraichir(cle)} fini={(texte) => { setAjout(null); setAvis(texte ? { texte } : null); }} />;
 
   // Un geste sur l'offre : son message, puis le dossier et les listes relus
   const agir: Agir = async (nom, geste) => {
@@ -201,16 +210,12 @@ function CorpsFiche({ cle, ouvrirEntreprise, ajouterAuProfil }: {
     }
   };
   const poster = (chemin: string, corps?: unknown) => appeler<Record<string, unknown>>(chemin, { methode: 'POST', corps });
-  const tags = new Set(d.mails.flatMap((m) => m.tags));
-  const reponse = POSITIVES.some((t) => tags.has(t)) ? { nom: 'Réponse positive', classe: 't-envoi' }
-    : tags.has('refus') ? { nom: 'Refus', classe: 'refus' } : tags.size ? { nom: 'Réponse reçue', classe: 't-rep' } : null;
-  const etape = ETAPES[o.etape] ?? { nom: o.etape, classe: '' };
+  const etat = etatDe(d);
   const demander = (competence: string) => {
     const demande = { cle, competence, profil: nomFichier(envoi?.profil_candidature) };
     if (ajouterAuProfil) ajouterAuProfil(demande);
     else setAjout(demande);
   };
-  // Contacts et préparation se lancent de l'Aperçu comme des Échanges
   const chercherContacts = () => agir('lapis', async () => {
     const r = await poster('/lapis/contacts', { offre_cle: cle });
     return r.lancee ? `${NOM_LAPIS} cherche des contacts chez cet employeur : ils apparaîtront ici.` : `Une passe de ${NOM_LAPIS} tourne déjà.`;
@@ -219,102 +224,132 @@ function CorpsFiche({ cle, ouvrirEntreprise, ajouterAuProfil }: {
     await poster(`/candidatures/${candidature}/preparation`);
     return "Préparation de l'entretien rédigée.";
   });
-  // Le suivi d'un dossier sorti de la file ; l'étape nomme mieux un échec
-  const suivi = o.etape === 'A_POSTULER' || o.etape === 'SOCLE' ? null : d.suivi;
-  const statut = suivi && !['ECHEC', 'INADAPTEE', 'ECARTEE'].includes(o.etape) ? suivi.libelle : etape.nom;
-  const depuis = suivi && (suivi.jours === 0 ? "aujourd'hui" : suivi.jours === 1 ? '1 jour' : `${suivi.jours} jours`);
+  // Précédente ou suivante : la ligne voisine dans la liste à l'écran
+  const voisine = (pas: number) => {
+    const lignes = [...document.querySelectorAll<HTMLElement>('[data-ouvre="fiche-offre"][data-objet]')].filter((l) => !l.closest('[data-fen^=panneau]'));
+    const i = lignes.findIndex((l) => l.dataset.objet === cle);
+    const l = i < 0 ? undefined : lignes[i + pas];
+    if (!l?.dataset.objet) return;
+    l.scrollIntoView({ block: 'nearest' });
+    ouvrir('fiche-offre', l.dataset.objet);
+  };
   const envoyee = envoi?.statut === 'POSTULEE';
+  const enFile = o.etape === 'A_POSTULER' || o.etape === 'SOCLE';
+  const depuis = d.suivi && !enFile ? (d.suivi.jours === 0 ? "aujourd'hui" : d.suivi.jours === 1 ? 'depuis 1 jour' : `depuis ${d.suivi.jours} jours`) : '';
+  const lien = lienSur(o.apply_url || o.url);
   const vueSur = d.mesures?.origine.vue_sur ?? [];
   const retenues = envoi?.competences_retenues ?? [], manquantes = envoi?.competences_manquantes ?? [], implicites = envoi?.competences_implicites ?? [];
-  const champs = remplies({
+  const modifiable = !!d.attribution?.modifiable;
+
+  // Un seul geste selon l'étape : postuler, puis préparer l'entretien ; la relance vit dans Mails
+  const geste = envoyee ? (etat.teinte === 'arep' || etat.teinte === 'entretien') && (
+    <Action className="fo-geste fort" icone={ICONES.crayon} disabled={occupe === 'preparer'} onClick={() => preparer(envoi.id)}>
+      {occupe === 'preparer' ? 'Rédaction en cours…' : envoi.preparation ? 'Refaire la préparation' : "Préparer l'entretien"}
+    </Action>
+  ) : lien ? (
+    <a className="action fo-geste fort" href={lien} target="_blank" rel="noopener noreferrer"><span className="ico">{ICONES.envoyer}</span>Postuler</a>
+  ) : <Action className="fo-geste fort" icone={ICONES.envoyer} disabled>Postuler</Action>;
+  // À côté : écarter de la file, ou le geste propre à l'étape
+  const second = enFile ? (
+    <Action className="fo-geste ecarter" icone={ICONES.ecarter} disabled={!!occupe} title="Sort l'offre de la file sans y postuler. Elle n'y reviendra pas."
+      onClick={() => agir('ecarter', async () => (await poster(`/candidatures/${encodeURIComponent(cle)}/ignorer`), 'Offre écartée de la file.'))}>Écarter</Action>
+  ) : envoi?.statut === 'A_LA_MAIN' ? (
+    <Action className="fo-geste" icone={ICONES.valider} disabled={!!occupe} title="Une fois la vérification humaine faite et la candidature envoyée par vous, l'offre passe en « Envoyée »."
+      onClick={() => agir('finie', async () => (await poster(`/candidatures/${encodeURIComponent(cle)}/finie`), 'Candidature comptée envoyée.'))}>Marquer envoyée</Action>
+  ) : envoi && ['ECHEC', 'INADAPTEE', 'IGNOREE'].includes(envoi.statut) ? (
+    <Action className="fo-geste" icone={ICONES.reprendre} disabled={!!occupe} title="Efface cette ligne : l'offre repart dans la file et sera rejouée."
+      onClick={() => agir('rendre', async () => (await poster(`/candidatures/${encodeURIComponent(cle)}/rendre`), 'Offre rendue à la file : elle sera rejouée au prochain lot.'))}>Rendre à la file</Action>
+  ) : null;
+
+  const profil = remplies({
+    ...(!modifiable && envoi ? {
+      'Profil de CV': nomProfil(envoi.profil_candidature) && <Vers vers={`profil?fiche=${encodeURIComponent(nomProfil(envoi.profil_candidature))}`} titre="Ouvrir le profil de CV">{nomProfil(envoi.profil_candidature)}</Vers>,
+      Recherche: envoi.profil_recherche && <Vers vers={`recherche?profil=${encodeURIComponent(envoi.profil_recherche)}`} titre="Ouvrir la recherche">{envoi.profil_recherche}</Vers>,
+    } : {}),
     [envoyee ? 'Envoyée le' : 'Tentée le']: envoi && jourEtHeure(envoi.date),
     Envoi: envoyee && d.suivi && (d.suivi.origine === 'manuelle' ? 'À la main' : 'Par Illusion'),
-    [o.metiers.length > 1 ? 'Métiers' : 'Métier']: o.metiers.join(', '),
-    'Publiée le': jourMoisIso(o.publiee_le),
-    Lieu: [o.lieu, o.dept && `(${o.dept})`].filter(Boolean).join(' '),
-    Contrat: o.contrat,
-    Langue: o.langue !== '-' && o.langue.toUpperCase(),
-    'Profil de CV': nomProfil(envoi?.profil_candidature),
-    'Profil de recherche': envoi?.profil_recherche,
     Relances: d.suivi?.relances,
     Motif: envoi && !envoyee && envoi.motif && (MOTIFS[envoi.motif] ?? envoi.motif),
   });
   const details = remplies({
-    'Clé de dédoublonnage': <span className="mono">{o.cle}</span>,
-    SIREN: o.entreprise_siren?.replace(/(\d{3})(?=\d)/g, '$1 '),
-    "Site de l'entreprise": lienSur(o.site_entreprise) && <a className="lien" href={lienSur(o.site_entreprise)} target="_blank" rel="noopener noreferrer">{hote(o.site_entreprise!)}</a>,
-    Source: o.source && <>{libelleSource(o.source)}{vueSur.length > 0 && <span className="d"> · vue aussi sur {vueSur.map(libelleSource).join(', ')}</span>}</>,
-    Rattachement: RAISONS[o.rattachement] ?? o.rattachement,
-    'Vue par la veille': jourEtHeure(o.vue_le),
-    'Détectée le': jourEtHeure(d.mesures?.origine.detectee_le),
-    Gestes: envoi?.gestes && `${envoi.aboutis} aboutis sur ${envoi.gestes}`,
-    Fin: envoi?.fin,
+    "Adresse de l'offre": lienSur(o.url) && <a className="lien d" href={lienSur(o.url)} target="_blank" rel="noopener noreferrer">{hote(o.url)}</a>,
+    'Page de dépôt': lienSur(o.apply_url) && <a className="lien d" href={lienSur(o.apply_url)} target="_blank" rel="noopener noreferrer">{court(o.apply_url)}</a>,
+    Source: o.source && <span className="d">{libelleSource(o.source)}</span>,
+    'Vue aussi sur': vueSur.length > 0 && <span className="d">{vueSur.map(libelleSource).join(', ')}</span>,
+    'Détectée le': d.mesures?.origine.detectee_le && <span className="d">{jourEtHeure(d.mesures.origine.detectee_le)}</span>,
+    Langue: o.langue && o.langue !== '-' && <span className="d">{o.langue.toUpperCase()}</span>,
+    [o.metiers.length > 1 ? 'Métiers' : 'Métier']: o.metiers.length > 0 && <span className="d">{o.metiers.join(', ')}</span>,
+    'Fiche entreprise': o.rattachement && <span className="d">{RAISONS[o.rattachement] ?? o.rattachement}</span>,
   });
-  // Le CV et la lettre du dossier, dans l'Aperçu comme dans Documents
-  const documents = envoi && (
-    <SectionFiche titre="Documents envoyés" className="docs-fo">
-      <ul className="pieces-fo">
-        <Piece envoi={envoi} nature="cv" nom={envoi.cv} occupe={occupe === 'cv'} agir={agir} />
-        <Piece envoi={envoi} nature="lettre" nom={envoi.lettre_pdf || envoi.lettre_txt} occupe={occupe === 'lettre'} agir={agir} />
-      </ul>
-    </SectionFiche>
-  );
+  const technique = remplies({
+    'Clé de dédoublonnage': <span className="d mono">{o.cle}</span>,
+    SIREN: o.entreprise_siren && <span className="d">{o.entreprise_siren.replace(/(\d{3})(?=\d)/g, '$1 ')}</span>,
+    "Site de l'entreprise": lienSur(o.site_entreprise) && <a className="lien d" href={lienSur(o.site_entreprise)} target="_blank" rel="noopener noreferrer">{hote(o.site_entreprise!)}</a>,
+    'Vue par la veille': o.vue_le && <span className="d">{jourEtHeure(o.vue_le)}</span>,
+    Gestes: envoi?.gestes && <span className="d">{envoi.aboutis} aboutis sur {envoi.gestes}</span>,
+    Fin: envoi?.fin && <span className="d">{envoi.fin}</span>,
+  });
+  // Le suivi, du plus récent : publication, veille, envoi, courrier
+  const evenements = [
+    o.publiee_le && { quand: o.publiee_le, date: jourMoisIso(o.publiee_le), texte: `Publiée sur ${libelleSource(o.source)}`, teinte: 'neutre' },
+    o.vue_le && { quand: o.vue_le, date: jourEtHeure(o.vue_le), texte: 'Trouvée par la veille', teinte: 'file' },
+    envoi && { quand: envoi.date, date: jourEtHeure(envoi.date), teinte: ETAPES[o.etape]?.classe ?? 'file',
+      texte: envoyee ? `Candidature envoyée${d.suivi?.origine === 'manuelle' ? ' à la main' : ''}` : `${ETAPES[o.etape]?.nom ?? envoi.statut}${envoi.fin ? ` : ${envoi.fin}` : ''}` },
+    ...d.mails.map((m) => ({ quand: m.recu_le, date: jourMoisIso(dateUtc(m.recu_le).toISOString()), texte: m.sens === 'sortant' ? 'Mail envoyé' : 'Mail reçu', mail: m,
+      teinte: m.tags.includes('refus') ? 'refus' : m.tags.includes('rendez_vous') ? 'entretien' : POSITIVES.some((t) => m.tags.includes(t)) ? 'arep' : 'neutre' })),
+  ].filter((e): e is Evenement => !!e).sort((a, b) => dateUtc(b.quand).getTime() - dateUtc(a.quand).getTime());
+
   const vues: Record<OngletFiche, React.ReactNode> = {
-    apercu: (
+    annonce: (
       <>
-        {champs.length > 0 && (
-          <div className="grille-fiche">
-            {champs.map(([libelle, valeur]) => <LibelleValeur key={libelle} libelle={libelle}><span>{valeur}</span></LibelleValeur>)}
+        {d.annonce ? <p className="texte-f annonce-f">{d.annonce}</p> : <p className="texte-f">Texte non relevé</p>}
+        {d.annonce && d.annonce_a_relire && <p className="note-fo">Texte peut-être coupé</p>}
+        {(lienSur(o.url) || (o.entreprise_siren && ouvrirEntreprise)) && (
+          <div className="liens-fo">
+            {lienSur(o.url) && <a className="action" href={lienSur(o.url)} target="_blank" rel="noopener noreferrer"><span className="ico">{ICONES.sortie}</span>Page de l&apos;offre</a>}
+            {o.entreprise_siren && ouvrirEntreprise && (
+              <Action icone={ICONES.immeuble} aria-haspopup="dialog" data-ouvre="fiche-entreprise" data-objet={o.entreprise_siren} onClick={() => ouvrirEntreprise(o.entreprise_siren!)}>Fiche entreprise</Action>
+            )}
           </div>
         )}
-        {documents}
-        <div className="actions-fo">
-          {(o.etape === 'A_POSTULER' || o.etape === 'SOCLE') && (
-            <Action icone={ICONES.vider} disabled={!!occupe} title="Sort l'offre de la file sans y postuler. Elle n'y reviendra pas."
-              onClick={() => agir('ecarter', async () => (await poster(`/candidatures/${encodeURIComponent(cle)}/ignorer`), 'Offre écartée de la file.'))}>Écarter</Action>
-          )}
-          {envoi?.statut === 'A_LA_MAIN' && (
-            <Action icone={ICONES.valider} disabled={!!occupe} title="Une fois la vérification humaine faite et la candidature envoyée par vous, l'offre passe en « Envoyée »."
-              onClick={() => agir('finie', async () => (await poster(`/candidatures/${encodeURIComponent(cle)}/finie`), 'Candidature comptée envoyée.'))}>Marquer envoyée</Action>
-          )}
-          {envoi && ['ECHEC', 'INADAPTEE', 'IGNOREE'].includes(envoi.statut) && (
-            <Action icone={ICONES.reprendre} disabled={!!occupe} title="Efface cette ligne : l'offre repart dans la file et sera rejouée."
-              onClick={() => agir('rendre', async () => (await poster(`/candidatures/${encodeURIComponent(cle)}/rendre`), 'Offre rendue à la file : elle sera rejouée au prochain lot.'))}>Rendre à la file</Action>
-          )}
-          <Action icone={ICONES.contacts} disabled={occupe === 'lapis'} onClick={chercherContacts}>Chercher des contacts</Action>
-          {envoi?.statut === 'POSTULEE' && (
-            <Action icone={ICONES.crayon} disabled={occupe === 'preparer'} onClick={() => preparer(envoi.id)}>
-              {occupe === 'preparer' ? 'Rédaction en cours…' : envoi.preparation ? 'Refaire la préparation' : "Préparer l'entretien"}
-            </Action>
-          )}
-        </div>
-        {d.attribution?.modifiable && <Profils cle={cle} attribution={d.attribution} agir={agir} />}
       </>
     ),
-    documents: documents || retenues.length || manquantes.length || implicites.length || d.saisies.length ? (
+    candidature: (
       <>
-        {documents}
-        {retenues.length + manquantes.length + implicites.length > 0 && (
-          <SectionFiche titre="Compétences" className="competences-fo">
-            <div className="grille-fiche">
-              {retenues.length > 0 && <LibelleValeur libelle="Retenues"><span className="puces">{retenues.map((c) => <span key={c} className="puce">{c}</span>)}</span></LibelleValeur>}
-              {manquantes.length > 0 && (
-                <LibelleValeur libelle="Manquantes">
-                  <span className="puces">
-                    {manquantes.map((c) => envoi?.competences_ajoutees.includes(c) ? (
-                      <span key={c} className="puce ajoutee" title="Manquante sur cette candidature-là, ajoutée au profil depuis : les suivantes la trouveront.">{c} ✓</span>
-                    ) : (
-                      <span key={c} className="puce manque">{c}<button type="button" aria-haspopup="dialog" title={`Ajouter « ${c} » au profil`} aria-label={`Ajouter « ${c} » au profil`} onClick={() => demander(c)}>+</button></span>
-                    ))}
-                  </span>
-                </LibelleValeur>
-              )}
-              {implicites.length > 0 && <LibelleValeur libelle="Sous-entendues"><span className="puces">{implicites.map((c) => <span key={c} className="puce implicite">{c}</span>)}</span></LibelleValeur>}
-            </div>
+        {(envoi || enFile) && (
+          <SectionFiche titre="Pièces jointes">
+            <ul className="pieces-fo">
+              {envoi ? (
+                <>
+                  <Piece envoi={envoi} nature="cv" nom={envoi.cv} envoyee={envoyee} occupe={occupe === 'cv'} agir={agir} />
+                  <Piece envoi={envoi} nature="lettre" nom={envoi.lettre_pdf || envoi.lettre_txt} envoyee={envoyee} occupe={occupe === 'lettre'} agir={agir} />
+                </>
+              ) : (['CV', 'Lettre'] as const).map((n) => (
+                <li key={n} className="attente"><span className="ico-fo">{n === 'CV' ? ICONES.offre : ICONES.enveloppe}</span><span className="nom-fo"><span className="p-nom">{n}</span><span className="p-det">À créer</span></span></li>
+              ))}
+            </ul>
+          </SectionFiche>
+        )}
+        {(modifiable || profil.length > 0 || retenues.length + manquantes.length + implicites.length > 0) && (
+          <SectionFiche titre="Profil">
+            {modifiable && <Profils cle={cle} attribution={d.attribution!} agir={agir} />}
+            {profil.length > 0 && <ul className="liste-f rangs-fo">{profil.map(([libelle, valeur]) => <LibelleValeur key={libelle} as="li" libelle={libelle}>{typeof valeur === 'object' ? valeur : <span className="d">{valeur}</span>}</LibelleValeur>)}</ul>}
+            {retenues.length + manquantes.length + implicites.length > 0 && (
+              <span className="puces comp-fo" aria-label="Compétences">
+                {retenues.map((c) => <span key={c} className="puce cv" title="Sur le CV envoyé">{c}</span>)}
+                {manquantes.map((c) => envoi?.competences_ajoutees.includes(c) ? (
+                  <span key={c} className="puce ajoutee" title="Manquante sur cette candidature-là, ajoutée au profil depuis : les suivantes la trouveront.">{c} ✓</span>
+                ) : (
+                  <span key={c} className="puce manque" title="Absente du CV">{c}<button type="button" aria-haspopup="dialog" title={`Ajouter « ${c} » à ${nomProfil(envoi?.profil_candidature) || 'un profil'}`}
+                    aria-label={`Ajouter « ${c} » à ${nomProfil(envoi?.profil_candidature) || 'un profil'}`} onClick={() => demander(c)}>+</button></span>
+                ))}
+                {implicites.map((c) => <span key={c} className="puce implicite" title="Sous-entendue par l'annonce">{c}</span>)}
+              </span>
+            )}
           </SectionFiche>
         )}
         {d.saisies.length > 0 && (
-          <SectionFiche titre={<>Ce qui a été saisi<span className="compteur">{d.saisies.length}</span></>}>
+          <SectionFiche titre={<>Champs remplis<span className="compteur">{d.saisies.length}</span></>}>
             <ul className="liste-f saisies-f">
               {d.saisies.map((s, n) => (
                 <li key={n}>
@@ -331,66 +366,66 @@ function CorpsFiche({ cle, ouvrirEntreprise, ajouterAuProfil }: {
             </ul>
           </SectionFiche>
         )}
+        {!envoi && !enFile && !modifiable && !d.saisies.length && <p className="texte-f">Aucune candidature</p>}
       </>
-    ) : <p className="texte-f">Aucun document</p>,
-    echanges: (
+    ),
+    suivi: (
       <>
-        <SectionFiche titre={<>Courrier{d.mails.length > 0 && <span className="compteur">{d.mails.length}</span>}{reponse && <span className={`reponse-fo ${reponse.classe}`}>{reponse.nom}</span>}</>}>
-          {d.mails.length ? (
-            <ul className="liste-f">
-              {d.mails.map((m) => (
-                <li key={m.message_id}>
-                  <span className="sujet">{m.sens === 'sortant' ? '↗ ' : ''}{m.sujet || '(sans objet)'}</span>
-                  <span className="d">{m.expediteur && `${m.expediteur.replace(/^.*<(.+)>.*$/, '$1')} · `}{jourMoisIso(dateUtc(m.recu_le).toISOString())}</span>
-                  <button type="button" className="lien-d" disabled={!!occupe} title="Sort tout ce fil de l'offre ; ni la relève ni « Rattacher » ne l'y remettront."
-                    onClick={() => agir('detacher', async () => {
-                      const r = await poster('/mails/fil/offre', { message_id: m.message_id, offre_cle: '' });
-                      return `${r.mails} mail(s) du fil détaché(s) de l'offre.`;
-                    })}>Détacher</button>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="texte-f">Aucun mail</p>}
-        </SectionFiche>
-        <SectionFiche titre={<>Contacts LinkedIn{d.contacts.length > 0 && <span className="compteur">{d.contacts.length}</span>}</>}>
-          {d.contacts.length ? (
-            <ul className="liste-f">{d.contacts.map((c) => (
-              <li key={c.profil_url}>{lienSur(c.profil_url) ? <a className="lien" href={lienSur(c.profil_url)} target="_blank" rel="noopener noreferrer">{c.nom}</a> : c.nom}<span className="d">{c.titre}</span></li>
-            ))}</ul>
-          ) : <p className="texte-f">{o.entreprise_brute ? `Aucun contact chez ${o.entreprise_brute}` : 'Aucun contact'}</p>}
-          <Action icone={ICONES.contacts} disabled={occupe === 'lapis'} onClick={chercherContacts}>Chercher des contacts</Action>
-        </SectionFiche>
-        {envoi?.statut === 'POSTULEE' && (
+        <ol className="histo-fe">
+          {evenements.map(({ quand, date, texte, teinte, mail }, n) => (
+            <li key={n} className={`o-${teinte}`}>
+              <time dateTime={quand}>{date}</time>
+              <span>{texte}</span>
+              {mail && (
+                <span className="mail-fo">
+                  {ICONES.enveloppe}
+                  <span title={mail.sujet}>{mail.expediteur.replace(/^.*<(.+)>.*$/, '$1') || '(sans expéditeur)'}</span>
+                  <MenuMail mail={mail} cle={cle} occupe={!!occupe} ranger={(offre, texte) => agir(offre ? 'rattacher' : 'detacher', async () => {
+                    const r = await poster('/mails/fil/offre', { message_id: mail.message_id, offre_cle: offre });
+                    return texte(Number(r.mails));
+                  })} />
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+        {envoyee && (
           <SectionFiche titre="Préparation de l'entretien">
             {envoi.preparation ? <Preparation texte={envoi.preparation} candidature={envoi.id} setAvis={setAvis} /> : <p className="texte-f">Aucune préparation</p>}
-            <Action icone={ICONES.crayon} disabled={occupe === 'preparer'} onClick={() => preparer(envoi.id)}>
-              {occupe === 'preparer' ? 'Rédaction en cours…' : envoi.preparation ? 'Refaire la préparation' : 'Préparer'}
-            </Action>
+            {etat.teinte !== 'arep' && etat.teinte !== 'entretien' && (
+              <Action icone={ICONES.crayon} disabled={occupe === 'preparer'} onClick={() => preparer(envoi.id)}>
+                {occupe === 'preparer' ? 'Rédaction en cours…' : envoi.preparation ? 'Refaire la préparation' : 'Préparer'}
+              </Action>
+            )}
           </SectionFiche>
         )}
       </>
     ),
-    annonce: (
-      <>
-        {(lienSur(o.url) || lienSur(o.apply_url)) && (
-          <div className="grille-fiche">
-            {lienSur(o.url) && <LibelleValeur libelle="Annonce"><a className="lien" href={lienSur(o.url)} target="_blank" rel="noopener noreferrer">{hote(o.url)}</a></LibelleValeur>}
-            {lienSur(o.apply_url) && <LibelleValeur libelle="Candidater"><a className="lien" href={lienSur(o.apply_url)} target="_blank" rel="noopener noreferrer">{court(o.apply_url)}</a></LibelleValeur>}
-          </div>
-        )}
-        {d.annonce ? (
-          <div>
-            {d.annonce_a_relire && <p className="texte-f d">Texte peut-être coupé</p>}
-            <p className="texte-f annonce-f">{d.annonce}</p>
-          </div>
-        ) : <p className="texte-f">Texte non relevé</p>}
-      </>
-    ),
     details: (
       <>
-        <dl className="def">
-          {details.map(([libelle, valeur]) => <Fragment key={libelle}><dt className="lib-champ">{libelle}</dt><dd>{valeur}</dd></Fragment>)}
-        </dl>
+        {details.length > 0 && <ul className="liste-f rangs-fo">{details.map(([libelle, valeur]) => <LibelleValeur key={libelle} as="li" libelle={libelle}>{valeur}</LibelleValeur>)}</ul>}
+        <div className="section-f contacts-fo">
+          <div className="tete-fo">
+            <h3>Contacts{d.contacts.length > 0 && <span className="compteur">{d.contacts.length}</span>}</h3>
+            <Action className="chercher-fo" icone={ICONES.contacts} disabled={occupe === 'lapis'} onClick={chercherContacts}>Chercher des contacts</Action>
+          </div>
+          {d.contacts.length ? (
+            <ul className="contacts-l">
+              {d.contacts.map((c) => (
+                <li key={c.profil_url}>
+                  <span className="hexa o-neutre" aria-hidden="true">{initialesDe(c.nom || '?')}</span>
+                  <span className="c-txt"><span className="c-nom">{c.nom}</span><span className="c-titre">{c.titre}</span></span>
+                  {lienSur(c.profil_url) && <a className="f-btn" href={lienSur(c.profil_url)} target="_blank" rel="noopener noreferrer" title="Profil" aria-label={`Profil de ${c.nom}`}>{ICONES.sortie}</a>}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="texte-f">{o.entreprise_brute ? `Aucun contact chez ${o.entreprise_brute}` : 'Aucun contact'}</p>}
+        </div>
+      </>
+    ),
+    admin: (
+      <>
+        <ul className="liste-f rangs-fo">{technique.map(([libelle, valeur]) => <LibelleValeur key={libelle} as="li" libelle={libelle}>{valeur}</LibelleValeur>)}</ul>
         {d.mesures && <BlocMesures m={d.mesures} />}
       </>
     ),
@@ -398,23 +433,46 @@ function CorpsFiche({ cle, ouvrirEntreprise, ajouterAuProfil }: {
 
   return (
     <div className="fiche-offre">
-      <div className="f-tete">
-        {avis && <AvisBref {...avis} classe="avis-fiche" />}
-        <h3>{o.titre || 'Offre sans intitulé'}</h3>
-        <p className="f-meta">
-          {o.entreprise_brute && (o.entreprise_siren && ouvrirEntreprise ? (
-            <button type="button" className="lien" aria-haspopup="dialog" data-ouvre="fiche-entreprise" data-objet={o.entreprise_siren} onClick={() => ouvrirEntreprise(o.entreprise_siren!)}>{o.entreprise_brute}</button>
-          ) : <span className="ent-fo">{o.entreprise_brute}</span>)}
-          <span className={`statut-fo${suivi ? ` s-${suivi.couleur}` : ''}`}>{statut}{depuis && ` · ${depuis}`}</span>
-        </p>
+      <div className={`fe-tete fo-tete o-${etat.teinte}`}>
+        <div className="fe-titre">
+          <h3 title={o.titre}>{o.titre || 'Offre sans intitulé'}</h3>
+          <div className="fe-meta">
+            {o.entreprise_brute && (o.entreprise_siren && ouvrirEntreprise ? (
+              <button type="button" className="lien ent-fo" aria-haspopup="dialog" data-ouvre="fiche-entreprise" data-objet={o.entreprise_siren} onClick={() => ouvrirEntreprise(o.entreprise_siren!)}>{o.entreprise_brute}</button>
+            ) : <span className="ent-fo">{o.entreprise_brute}</span>)}
+            <span className="eo" title={depuis ? `${etat.nom}, ${depuis}` : undefined}>{etat.nom}</span>
+          </div>
+        </div>
+        <div className="fe-nav">
+          <button type="button" className="f-btn fe-haut" title="Précédente" aria-label="Offre précédente" onClick={() => voisine(-1)}>{ICONES.suite}</button>
+          <button type="button" className="f-btn" title="Suivante" aria-label="Offre suivante" onClick={() => voisine(1)}>{ICONES.suite}</button>
+        </div>
       </div>
-      <div className="onglets-fo" role="tablist" aria-label="Sections de la fiche">
+      {avis && <AvisBref {...avis} classe="avis-fiche" />}
+      <div className="cote-fo">
+        <dl className="faits-fo">
+          <div><dt className="lib-champ">Lieu</dt><dd>{[o.lieu, o.dept && `(${o.dept})`].filter(Boolean).join(' ') || '—'}</dd></div>
+          <div><dt className="lib-champ">Contrat</dt><dd>{o.contrat || '—'}</dd></div>
+          <div><dt className="lib-champ">Source</dt><dd>{libelleSource(o.source)}</dd></div>
+          <div><dt className="lib-champ">Publiée</dt><dd>{jourMoisIso(o.publiee_le)}</dd></div>
+        </dl>
+        <ol className="pas-fo" aria-label="Parcours">
+          {PAS.map(([libelle, teinte], k) => (
+            <li key={libelle} aria-current={k === etat.rang ? 'step' : undefined}
+              className={`o-${k === etat.rang ? etat.teinte : teinte}${k < etat.rang ? ' fait' : k === etat.rang ? ' ici' : ''}${etat.teinte === 'refus' && k === 3 ? ' clos' : ''}`}>{libelle}</li>
+          ))}
+        </ol>
+        {(geste || second) && <div className="gestes-fo">{geste}{second}</div>}
+      </div>
+      <div className="onglets-fe" role="tablist" aria-label="Sections de la fiche">
         {onglets.map(([c, nom]) => (
-          <button key={c} type="button" role="tab" id={`${id}-${c}`} aria-selected={c === ouvert} aria-controls={`${id}-${c}-vue`} className="onglet-fo" onClick={() => setOnglet(c)}>{nom}</button>
+          <button key={c} type="button" role="tab" id={`${id}-${c}`} aria-selected={c === ouvert} aria-controls={`${id}-${c}-vue`} className="onglet-fe" onClick={() => setOnglet(c)}>
+            {nom}{c === 'suivi' && <b>{evenements.length}</b>}
+          </button>
         ))}
       </div>
       {onglets.map(([c]) => (
-        <div key={c} className="vue-fo" role="tabpanel" id={`${id}-${c}-vue`} aria-labelledby={`${id}-${c}`} hidden={c !== ouvert}>{vues[c]}</div>
+        <div key={c} className="vue-fe" role="tabpanel" id={`${id}-${c}-vue`} aria-labelledby={`${id}-${c}`} hidden={c !== ouvert}>{vues[c]}</div>
       ))}
     </div>
   );
@@ -430,39 +488,39 @@ function Profils({ cle, attribution, agir }: { cle: string; attribution: Attribu
     return r.note ? `Profils enregistrés : ${r.note}.` : 'Profils enregistrés : la prochaine candidature les prendra.';
   });
   return (
-    <SectionFiche titre="Profils">
-      <div className="grille-2">
-        <ChampListe id={`recherche-${cle}`} libelle="Profil de recherche" value={attribution.profil_recherche} onChange={(e) => changer('profil_recherche', e.target.value)}>
-            {attribution.choix.map((c) => <option key={c.recherche} value={c.recherche}>{c.recherche || '— aucun —'}</option>)}
-          </ChampListe>
-        <ChampListe id={`cv-${cle}`} libelle="Profil de CV" value={choisi} title="« Automatique » : la rotation du profil de recherche choisit, celui qui a le moins servi." onChange={(e) => changer('profil_cv', e.target.value)}>
-            <option value="">{attribution.cv_auto && attribution.profil_cv ? `Automatique · ${nomProfil(attribution.profil_cv)}` : 'Automatique'}</option>
-            {tous.map((c) => <option key={c} value={c}>{nomProfil(c)}</option>)}
-          </ChampListe>
-      </div>
-    </SectionFiche>
+    <div className="grille-2">
+      <ChampListe id={`recherche-${cle}`} value={attribution.profil_recherche} onChange={(e) => changer('profil_recherche', e.target.value)}
+        libelle={<>Recherche{attribution.profil_recherche && <Vers vers={`recherche?profil=${encodeURIComponent(attribution.profil_recherche)}`} titre="Ouvrir la recherche" />}</>}>
+        {attribution.choix.map((c) => <option key={c.recherche} value={c.recherche}>{c.recherche || '— aucun —'}</option>)}
+      </ChampListe>
+      <ChampListe id={`cv-${cle}`} value={choisi} title="« Automatique » : la rotation du profil de recherche choisit, celui qui a le moins servi." onChange={(e) => changer('profil_cv', e.target.value)}
+        libelle={<>Profil de CV{attribution.profil_cv && <Vers vers={`profil?fiche=${encodeURIComponent(nomProfil(attribution.profil_cv))}`} titre="Ouvrir le profil de CV" />}</>}>
+        <option value="">{attribution.cv_auto && attribution.profil_cv ? `Automatique · ${nomProfil(attribution.profil_cv)}` : 'Automatique'}</option>
+        {tous.map((c) => <option key={c} value={c}>{nomProfil(c)}</option>)}
+      </ChampListe>
+    </div>
   );
 }
 
 // Une pièce du dossier : vue en aperçu, remplaçable par un fichier du poste
-function Piece({ envoi, nature, nom, occupe, agir }: { envoi: Envoi; nature: 'cv' | 'lettre'; nom: string; occupe: boolean; agir: Agir }) {
+function Piece({ envoi, nature, nom, envoyee, occupe, agir }: { envoi: Envoi; nature: 'cv' | 'lettre'; nom: string; envoyee: boolean; occupe: boolean; agir: Agir }) {
   const choix = useRef<HTMLInputElement>(null);
   const remplacer = (fichier: File) => agir(nature, async () => {
     const lu = await televerser(fichier);
     await appeler(`/candidatures/${envoi.id}/piece`, { methode: 'POST', corps: { nature, ...lu } });
     return `${nature === 'cv' ? 'CV remplacé' : 'Lettre remplacée'} par ${lu.nom}.`;
   });
+  const sorte = nature === 'cv' ? 'CV' : 'Lettre';
   return (
-    <li>
-      {ICONES.offre}
+    <li className={nom ? undefined : 'attente'}>
+      <span className="ico-fo">{nature === 'cv' ? ICONES.offre : ICONES.enveloppe}</span>
       <span className="nom-fo">
-        <span className="lib-champ">{nature === 'cv' ? 'CV' : 'Lettre'}</span>
-        {nom ? (
-          <a className="lien" href={`${RACINE}/productions/${envoi.id}/${nature}`} target="_blank" rel="noopener noreferrer" title={nom}>{nom}</a>
-        ) : nature === 'lettre' && <span className="d">non jointe</span>}
+        <span className="p-nom" title={nom || undefined}>{nom || (nature === 'cv' ? 'CV non joint' : 'Lettre non jointe')}</span>
+        <span className="p-det">{sorte}{nom && envoyee && ` · ${nature === 'cv' ? 'envoyé' : 'envoyée'} le ${jourEtHeure(envoi.date)}`}</span>
       </span>
-      <button type="button" className="lien-d" disabled={occupe} title="Envoyer un autre fichier de votre poste : il entre dans la base, l'ancien en part."
-        onClick={() => choix.current?.click()}>{nom ? 'Changer' : 'Choisir'}</button>
+      {nom && <a className="f-btn" href={`${RACINE}/productions/${envoi.id}/${nature}`} target="_blank" rel="noopener noreferrer" title="Voir" aria-label={`Voir ${nom}`}>{ICONES.oeil}</a>}
+      <button type="button" className="f-btn" disabled={occupe} title="Envoyer un autre fichier de votre poste : il entre dans la base, l'ancien en part."
+        aria-label={`${nom ? 'Changer' : 'Choisir'} ${nature === 'cv' ? 'le CV' : 'la lettre'}`} onClick={() => choix.current?.click()}>{ICONES.reprendre}</button>
       <input ref={choix} type="file" hidden accept={nature === 'cv' ? '.pdf' : '.pdf,.txt'} aria-label={nature === 'cv' ? 'CV à déposer' : 'Lettre à déposer'}
         onChange={(e) => {
           const fichier = e.target.files?.[0];
@@ -473,21 +531,24 @@ function Piece({ envoi, nature, nom, occupe, agir }: { envoi: Envoi; nature: 'cv
   );
 }
 
-// Mesures de la candidature, coûts et appels ; rien de mesuré, rien de rendu
+// Mesures en tuiles, puis coûts et appels ; sans mesure, rien
 function BlocMesures({ m }: { m: Mesures }) {
   const x = m.mesures;
   const fabrication = [x.cv_s && `CV ${Math.round(x.cv_s)} s`, x.lettre_s && `lettre ${Math.round(x.lettre_s)} s`].filter(Boolean).join(', ');
   if (!x.site && !m.couts.length && !m.appels.length) return null;
+  const tuiles = x.site ? [
+    [dureeOuTiret(x.duree_s), 'Durée'], [String(x.tours ?? 0), 'Tours du modèle'], [String(x.jade ?? 0), 'Appels JADE'],
+    [String(x.gestes ?? 0), `Gestes, ${x.rejoues ?? 0} rejoués`], [String(x.remplis ?? 0), `Champs, ${x.remplis_ia ?? 0} par l'IA`], [dollars(m.cout_total), 'Coût'],
+  ] : [];
   return (
-    <SectionFiche titre={<>Mesures{(m.couts.length > 0 || m.appels.length > 0) && <span className="compteur">{dollars(m.cout_total)}</span>}</>}>
+    <SectionFiche titre="Mesures">
+      {tuiles.length > 0 && <div className="mesures-fo">{tuiles.map(([v, l]) => <div key={l}><b>{v}</b><span title={l}>{l}</span></div>)}</div>}
       {x.site && (
-        <dl className="def">
-          <dt className="lib-champ">Candidature</dt><dd>{x.duree_s ? `${dureeOuTiret(x.duree_s)} sur ` : ''}{x.site}{x.reglage && <span className="d"> workflow : {x.reglage}</span>}</dd>
-          <dt className="lib-champ">Modèle</dt><dd>{x.tours} tour(s), JADE {x.jade} appel(s)</dd>
-          <dt className="lib-champ">Gestes</dt><dd>{x.gestes}, dont {x.rejoues} rejoué(s) sans l&apos;IA{x.conversation != null && <span className="d"> {x.conversation} % conversés</span>}</dd>
-          <dt className="lib-champ">Infos utilisées</dt><dd>{x.remplis} champ(s) remplis, dont {x.remplis_ia} par l&apos;IA</dd>
-          {fabrication && <><dt className="lib-champ">Fabrication</dt><dd>{fabrication}</dd></>}
-        </dl>
+        <ul className="liste-f rangs-fo">
+          <LibelleValeur as="li" libelle="Site" d>{x.site}{x.reglage && ` · workflow ${x.reglage}`}</LibelleValeur>
+          {x.conversation != null && <LibelleValeur as="li" libelle="Conversés" d>{x.conversation} %</LibelleValeur>}
+          {fabrication && <LibelleValeur as="li" libelle="Fabrication" d>{fabrication}</LibelleValeur>}
+        </ul>
       )}
       {m.couts.length > 0 && (
         <ul className="liste-f">{m.couts.map((p) => (
@@ -565,73 +626,70 @@ function Preparation({ texte, candidature, setAvis }: { texte: string; candidatu
   );
 }
 
-// « Ajouter « X » au profil » : rubrique existante ou neuve ; Entrée l'ajoute
-function AjoutCompetence({ demande, fini }: { demande: DemandeAjout; fini: (texte?: string) => void }) {
-  const [rubriques, setRubriques] = useState<string[] | null>(null);
-  const [rubrique, setRubrique] = useState('');
-  const [neuve, setNeuve] = useState('');
-  const [avis, setAvis] = useState<Avis>(null);
-  const [occupe, setOccupe] = useState(false);
+// Une offre candidatée où un fil peut se ranger, telle que /mails/offres la rend
+type Rattachable = { cle: string; titre: string; entreprise: string };
+
+// Les trois points d'un mail du suivi : son fil se détache, ou va sur une autre offre
+function MenuMail({ mail, cle, occupe, ranger }: {
+  mail: Courrier; cle: string; occupe: boolean; ranger: (offre: string, texte: (n: number) => string) => Promise<void>;
+}) {
+  const { ouvert, setOuvert, fermer, hote } = useMenu(true);
+  const [choix, setChoix] = useState(false);
+  const [offres, setOffres] = useState<Rattachable[] | null>(null);
+  const [q, setQ] = useState('');
   useEffect(() => {
-    let vivant = true;
-    appeler<{ contenu: string }>(`/profils-candidature/${encodeURIComponent(demande.profil)}`)
-      .then((r) => {
-        const lues = JSON.parse(r.contenu)?.competences;
-        if (vivant) setRubriques(lues && !Array.isArray(lues) && typeof lues === 'object' ? Object.keys(lues) : []);
-      })
-      .catch((e) => {
-        if (vivant) {
-          setRubriques([]);
-          setAvis({ texte: message(e), erreur: true });
-        }
-      });
-    return () => {
-      vivant = false;
-    };
-  }, [demande.profil]);
-  const ajouter = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const choisie = neuve.trim() || rubrique;
-    if (!choisie) return setAvis({ texte: 'Dites dans quelle rubrique la ranger.', erreur: true });
-    setOccupe(true);
-    try {
-      const r = await appeler<{ ajoutee: boolean; competence: string; rubrique: string }>(
-        `/profils-candidature/${encodeURIComponent(demande.profil)}/competences`, { methode: 'POST', corps: { competence: demande.competence, rubrique: choisie } });
-      await charger(demande.cle);
-      prevenirPages(demande.cle);
-      fini(r.ajoutee ? `« ${r.competence} » rangée dans ${r.rubrique}.` : `« ${r.competence} » était déjà dans le profil.`);
-    } catch (err) {
-      setAvis({ texte: message(err), erreur: true });
-      setOccupe(false);
-    }
+    if (!choix || offres) return;
+    appeler<Rattachable[]>('/mails/offres').then(setOffres).catch(() => setOffres([]));
+  }, [choix, offres]);
+  const aller = (offre: string, texte: (n: number) => string) => {
+    fermer();
+    void ranger(offre, texte);
   };
+  const vise = comparable(q);
+  const trouvees = (offres ?? []).filter((o) => o.cle !== cle && comparable(`${o.entreprise} ${o.titre}`).includes(vise));
   return (
-    <form className="ajout-competence" onSubmit={ajouter} aria-label={`Ajouter « ${demande.competence} » au profil`}>
-      <h3 className="titre-ajout">Ajouter « {demande.competence} » au profil</h3>
-      <p className="texte-f">Dans <span className="mono">{nomProfil(demande.profil)}</span>. Écrite noir sur blanc, elle sera reconnue sur les prochaines annonces qui la demandent, et imprimée sur le CV quand elles la demandent.</p>
-      {avis && <AvisBref {...avis} classe="avis-fiche" />}
-      <ChampListe id="ajout-rubrique" libelle="Rubrique" value={rubrique} onChange={(e) => setRubrique(e.target.value)} disabled={rubriques === null}>
-          <option value="">{rubriques === null ? 'Lecture du profil…' : '— laquelle ?'}</option>
-          {(rubriques ?? []).map((r) => <option key={r} value={r}>{r}</option>)}
-        </ChampListe>
-      <Champ pour="ajout-neuve" libelle="Ou une rubrique neuve">
-        <input id="ajout-neuve" className="saisie" maxLength={80} placeholder="IA, DevOps, Données…" value={neuve} onChange={(e) => setNeuve(e.target.value)} />
-        <span className="aide-champ">Remplie, elle l&apos;emporte sur la rubrique choisie.</span>
-      </Champ>
-      <div className="actions-ajout">
-        <Action onClick={() => fini()}>Annuler</Action>
-        <Action plein iconeApres={ICONES.plus_pages} type="submit" disabled={occupe}>Ajouter</Action>
-      </div>
-    </form>
+    <div ref={hote} className={`menu-hote mail-menu${ouvert ? ' ouvert' : ''}`}>
+      <button type="button" className="f-btn" title="Plus" aria-label={`Plus : mail de ${mail.expediteur}`} aria-haspopup="menu" aria-expanded={ouvert} disabled={occupe}
+        onClick={() => {
+          setChoix(false);
+          setOuvert((o) => !o);
+        }}>{ICONES.points}</button>
+      {ouvert && (
+        <Menu role="menu" aria-label="Fil du mail">
+          {choix ? (
+            <>
+              <label className="mm-recherche">
+                {ICONES.loupe}
+                <input type="search" autoFocus maxLength={120} placeholder="Entreprise, poste…" aria-label="Chercher une offre" value={q} onChange={(e) => setQ(e.target.value)} />
+              </label>
+              <div className="menu-liste" role="listbox" aria-label="Offres">
+                {offres === null ? <p className="mm-vide">Lecture des offres…</p> : trouvees.length ? trouvees.slice(0, 60).map((o) => (
+                  <button key={o.cle} type="button" role="option" aria-selected={false} className="menu-option mm-offre"
+                    onClick={() => aller(o.cle, (n) => `${n} mail(s) du fil rattaché(s) à « ${o.titre || o.entreprise || 'cette offre'} ».`)}>
+                    <span>{o.entreprise || '—'}</span><small>{o.titre || '(sans intitulé)'}</small>
+                  </button>
+                )) : <p className="mm-vide">Aucune offre</p>}
+              </div>
+            </>
+          ) : (
+            <div className="menu-liste">
+              <button type="button" role="menuitem" className="menu-option" onClick={() => aller('', (n) => `${n} mail(s) du fil détaché(s) de l'offre.`)}>{ICONES.ecarter}<span>Détacher</span></button>
+              <button type="button" role="menuitem" className="menu-option" aria-haspopup="listbox" onClick={() => setChoix(true)}>{ICONES.rattacher}<span>Rattacher…</span></button>
+            </div>
+          )}
+        </Menu>
+      )}
+    </div>
   );
 }
 
-// Onglet « Ajouter « X » au profil », ouvert à côté de la fiche
+// Onglet « Ajouter « X » », ouvert à côté de la fiche
 export function ongletAjoutCompetence(demande: DemandeAjout | null, fini: (texte?: string) => void): Onglet {
   return {
     cle: 'ajout-competence',
-    titre: 'Ajouter au profil',
-    label: demande ? `Ajouter « ${demande.competence} » au profil` : 'Ajouter au profil',
-    corps: demande ? <AjoutCompetence key={`${demande.cle}-${demande.competence}`} demande={demande} fini={fini} /> : <p className="texte-f">Aucune compétence choisie.</p>,
+    titre: demande ? `Ajouter « ${demande.competence} »` : 'Ajouter une compétence',
+    label: demande ? `Ajouter « ${demande.competence} »` : 'Ajouter une compétence',
+    corps: demande ? <AjoutCompetence key={`${demande.cle}-${demande.competence}`} demande={demande} apres={() => rafraichir(demande.cle)} fini={fini} />
+      : <p className="texte-f">Aucune compétence choisie.</p>,
   };
 }

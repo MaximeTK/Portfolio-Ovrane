@@ -3,13 +3,15 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { appeler, telecharger, televerser } from '../../api';
 import { useSondage } from '../../activite/sondage';
+import { usePanneau } from '../../dock/Dock';
 import { AuPied, Confirmer, MarqueAdmin, type Onglet } from '../../dock/Panneau';
+import { initialesDe } from '../../partage/FicheEntreprise';
 import { LienIllusion } from '../../partage/LienIllusion';
 import { aOublier, repris, useGarder } from '../../stockage';
 import { useGeste, useParametresOuverts, duree } from '../commun';
 import { Action } from '../../elements/Action';
 import type { Dire } from '../../elements/Avis';
-import { Champ, Interrupteur, ChampSaisie, ChampZone, ChampListe, OptionsModele, SectionFiche } from '../../elements/Champ';
+import { Champ, Interrupteur, ChampSaisie, ChampZone, ChampListe, LibelleValeur, OptionsModele, SectionFiche, LIMITES } from '../../elements/Champ';
 import { ActionOnglet } from '../../elements/Groupes';
 import { ICONES } from '../../elements/icones';
 import { jourMois, message, parVirgules, quand } from '../../elements/format';
@@ -48,6 +50,10 @@ export const RATTACHEMENTS: Record<string, string> = {
   nom: "nom de l'entreprise dans l'expéditeur ou l'objet", envoi: "écrit d'ici : il porte le rattachement du fil",
   manuel: 'rangé à la main : ni la relève ni « Rattacher » n\'y reviennent', inconnu: 'aucun rapprochement : ni ATS, ni domaine, ni nom connus',
 };
+// Le rattachement en un mot, son explication en infobulle
+const RATTACHE: Record<string, string> = { ats: 'ATS', domaine: 'Domaine', nom: 'Nom', envoi: 'Envoi', manuel: 'Manuel', inconnu: '—' };
+// La teinte d'un hexagone ou d'un trait : celle de la nature, neutre sinon
+export const teinte = (tag?: string) => ({ '--t': (tag && COULEURS_NATURE[tag]) || 'var(--neutre)' }) as React.CSSProperties;
 // Les natures qu'on pose à la main, en plus de celles que la brique trouve
 const NATURES_POSABLES = ['candidature_recue', 'refus', 'proposition', 'rendez_vous', 'prise_information', 'inscription', 'relance', 'inutile'];
 // L'ordre de ETIQUETTES_PAR_MOTS (app/services/mails.py)
@@ -150,7 +156,7 @@ function useEnvoi({ id, cle, depart, dire, apres }: {
         <ChampSaisie id={`${id}-dest`} libelle="Destinataire" type="email" required placeholder="rh@exemple.fr" value={destinataire} onChange={(e) => setDestinataire(e.target.value)} />
         <ChampSaisie id={`${id}-objet`} libelle="Objet" value={sujet} onChange={(e) => setSujet(e.target.value)} />
       </div>
-      <ChampZone id={`${id}-message`} libelle="Message" rows={9} value={corps} onChange={(e) => setCorps(e.target.value)} />
+      <ChampZone id={`${id}-message`} libelle="Message" rows={9} maxLength={LIMITES.note} value={corps} onChange={(e) => setCorps(e.target.value)} />
       {liste.length > 0 && (
         <p className="pieces">
           {liste.map((p, rang) => (
@@ -185,9 +191,9 @@ function CorpsHtml({ id, sujet }: { id: string; sujet: string }) {
   return <iframe className="corps-html" title={sujet || 'Mail'} sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={html} />;
 }
 
-// Initiales d'un nom, dans la pastille du mail lu
+// Initiales d'un nom, dans l'hexagone d'un message
 const initiales = (nom: string) => nom.split(/\s+/).filter(Boolean).slice(0, 2).map((mot) => mot.charAt(0).toUpperCase()).join('');
-// Le début d'un mail sur une ligne, dans la colonne des messages
+// Le début d'un mail sur une ligne, sous un message replié
 const apercu = (texte: string) => texte.replace(/\s+/g, ' ').trim().slice(0, 160);
 // Moi pour un mail parti d'ici, sinon le nom de l'expéditeur
 const auteurDe = (m: MailLu) => (m.sens === 'sortant' ? 'Moi' : nomAffiche(m.expediteur) || '—');
@@ -209,8 +215,8 @@ const sansCitation = (m: MailLu) => {
   return garde.length ? garde.join('\n') : m.corps;
 };
 
-// Le mail choisi : qui, quand, le corps en texte ou d'origine, les pièces
-function Lecture({ m }: { m: MailLu }) {
+// Un message du fil : replié, sa tête ; déplié, son corps en texte ou d'origine
+function Message({ m, ouvert, vise, objetFil, basculer }: { m: MailLu; ouvert: boolean; vise: boolean; objetFil: string; basculer: () => void }) {
   const sortant = m.sens === 'sortant';
   const [original, setOriginal] = useState(m.a_html && !m.corps.trim());
   const nom = auteurDe(m);
@@ -227,27 +233,39 @@ function Lecture({ m }: { m: MailLu }) {
     </p>
   );
   return (
-    <article className="lecture-fil">
-      <div className="lecture-tete">
-        <span className="initiales" aria-hidden="true">{initiales(nom)}</span>
-        <p className="qui-fil"><b>{nom}</b><span className="d">{sortant ? `à ${adresseSeule(m.destinataire) || '—'}` : adresseSeule(m.expediteur)}</span></p>
-        <time>{quand(m.recu_le)}</time>
-        {m.a_html && (
-          <div className="bascule-fil" role="group" aria-label="Affichage du mail">
-            <button type="button" aria-pressed={!original} onClick={() => setOriginal(false)}>Texte</button>
-            <button type="button" aria-pressed={original} onClick={() => setOriginal(true)}>Original</button>
-          </div>
-        )}
-      </div>
-      <p className="objet-fil">{m.sujet || '(sans objet)'}</p>
-      {original ? <CorpsHtml id={m.message_id} sujet={m.sujet} /> : <p className="msg-corps">{sansCitation(m)}</p>}
-      {pieces}
-    </article>
+    <li className={`msg-m${ouvert ? ' ouvert' : ''}${sortant ? ' sortant' : ''}`} data-vise={vise || undefined}>
+      <button type="button" className="msg-tete" aria-expanded={ouvert} onClick={basculer}>
+        <span className="hexa msg-av" aria-hidden="true">{initiales(nom)}</span>
+        <span className="msg-de">{nom}</span>
+        <span className={`msg-sens${sortant ? '' : ' recu'}`} title={sortant ? 'Envoyé' : 'Reçu'}>{ICONES.sortie}</span>
+        <time className="msg-date">{quand(m.recu_le)}</time>
+        <span className="msg-sous">{ouvert ? (sortant ? `à ${adresseSeule(m.destinataire) || '—'}` : adresseSeule(m.expediteur))
+          : apercu(sansCitation(m)) || m.sujet || '(sans objet)'}</span>
+      </button>
+      {ouvert && (
+        <div className="msg-ouvert">
+          {(m.sujet !== objetFil || m.a_html) && (
+            <div className="msg-objet">
+              <p>{m.sujet !== objetFil && (m.sujet || '(sans objet)')}</p>
+              {m.a_html && (
+                <div className="bascule-fil" role="group" aria-label="Affichage du mail">
+                  <button type="button" aria-pressed={!original} onClick={() => setOriginal(false)}>Texte</button>
+                  <button type="button" aria-pressed={original} onClick={() => setOriginal(true)}>Original</button>
+                </div>
+              )}
+            </div>
+          )}
+          {original ? <CorpsHtml id={m.message_id} sujet={m.sujet} /> : <p className="msg-texte">{sansCitation(m)}</p>}
+          {pieces}
+        </div>
+      )}
+    </li>
   );
 }
 
 type Rattachable = { cle: string; titre: string; entreprise: string; statut: string; date: string };
-type FilLu = { fil?: MailLu[]; offres?: Rattachable[]; erreur?: string };
+// `relance` : le mail où la relance de l'offre du fil se rédigerait, vide sinon
+type FilLu = { fil?: MailLu[]; relance?: string; offres?: Rattachable[]; erreur?: string };
 
 // Fils lus par identifiant, partagés par les fenêtres qui en montrent un.
 const fils = new Map<string, FilLu>();
@@ -265,33 +283,55 @@ const poserFil = (id: string, lu: FilLu) => {
 };
 const useFilLu = (id: string) => useSyncExternalStore(abonner, () => fils.get(id), () => undefined);
 
-type ProprietesFil = { dire: Dire; relire: () => void; voirFiche: (siren: string) => void; voirOffre: (cle: string) => void; fermer: () => void };
+// Le nom d'une entreprise par son SIREN, tel que la boîte l'a lu
+type NomEntreprise = (siren: string | null) => string;
+type ProprietesFil = {
+  dire: Dire; relire: () => void; voirFiche: (siren: string) => void; voirOffre: (cle: string) => void; fermer: () => void; nomEntreprise: NomEntreprise;
+};
 
 // Fil : échange, offre où il est rangé, réponse au dernier mail reçu.
 export function ongletFil(id: string, proprietes: ProprietesFil): Onglet {
   return {
-    cle: 'fil', titre: <TitreFil id={id} />, label: `Fil · ${fils.get(id)?.fil?.[0]?.sujet || '(sans objet)'}`,
-    corps: <CorpsFil id={id} {...proprietes} />, pied: true,
+    cle: 'fil', titre: <TitreFil id={id} nomEntreprise={proprietes.nomEntreprise} />, label: `Fil · ${fils.get(id)?.fil?.[0]?.sujet || '(sans objet)'}`,
+    corps: <CorpsFil id={id} {...proprietes} />, pied: true, pastille: <PastilleFil id={id} nomEntreprise={proprietes.nomEntreprise} />,
+  };
+}
+
+// Ce qu'un fil lu dit de lui : offre, entreprise, correspondant, nature
+function resumeFil(lu: FilLu | undefined, nomEntreprise: NomEntreprise) {
+  const fil = lu?.fil ?? [];
+  const racine = fil[0];
+  if (!racine) return null;
+  const dernierRecu = [...fil].reverse().find((m) => m.sens === 'entrant');
+  const offre = lu?.offres?.find((o) => o.cle === racine.offre_cle);
+  return {
+    offre, entreprise: offre?.entreprise || nomEntreprise(racine.entreprise_siren),
+    correspondant: nomAffiche(dernierRecu ? dernierRecu.expediteur : racine.destinataire),
+    tag: [...fil].reverse().find((m) => m.tags.length)?.tags[0],
   };
 }
 
 // Le titre : « Fil · ALTEN » une fois le fil lu
-function TitreFil({ id }: { id: string }) {
+function TitreFil({ id, nomEntreprise }: { id: string; nomEntreprise: NomEntreprise }) {
   const lu = useFilLu(id);
-  const fil = lu?.fil ?? [];
-  const racine = fil[0];
-  const dernierRecu = [...fil].reverse().find((m) => m.sens === 'entrant');
-  const entreprise = lu?.offres?.find((o) => o.cle === racine?.offre_cle)?.entreprise || (dernierRecu ? nomAffiche(dernierRecu.expediteur) : '') || racine?.sujet;
-  return <>{`Fil · ${entreprise || '…'}`}</>;
+  const r = resumeFil(lu, nomEntreprise);
+  return <>{`Fil · ${r?.entreprise || r?.correspondant || lu?.fil?.[0]?.sujet || '…'}`}</>;
 }
 
-function CorpsFil({ id, dire, relire, voirFiche, voirOffre, fermer }: ProprietesFil & { id: string }) {
+// L'hexagone du fil dans les onglets ouverts : ses initiales, sa nature
+function PastilleFil({ id, nomEntreprise }: { id: string; nomEntreprise: NomEntreprise }) {
+  const r = resumeFil(useFilLu(id), nomEntreprise);
+  return <span className="co-hexa" style={teinte(r?.tag)} aria-hidden="true">{initialesDe(r?.entreprise || r?.correspondant || '?')}</span>;
+}
+
+function CorpsFil({ id, dire, relire, voirFiche, voirOffre, fermer, nomEntreprise }: ProprietesFil & { id: string }) {
   const lu = useFilLu(id);
   const [tour, setTour] = useState(0);
-  // Mail lu dans le volet : celui cliqué dans la liste ; ou la réponse écrite
-  const [choisi, setChoisi] = useState(id);
+  // Messages dépliés : celui ouvert depuis la boîte, puis ceux qu'on ouvre
+  const [deplies, setDeplies] = useState(() => new Set([id]));
   const [repondre, setRepondre] = useState(false);
   const { occupe, geste } = useGeste((t) => dire(t, true));
+  const { ouvrir } = usePanneau();
   const uid = useId();
   const relireListe = useRef(relire);
   useEffect(() => {
@@ -301,10 +341,10 @@ function CorpsFil({ id, dire, relire, voirFiche, voirOffre, fermer }: Proprietes
     let vivant = true;
     if (fils.get(id)?.erreur) poserFil(id, { erreur: '' });
     // Sans la liste des offres, le fil se lit mais ne se range pas d'ici.
-    Promise.all([appeler<{ fil: MailLu[] }>(`/mails/fil/${encodeURIComponent(id)}`), appeler<Rattachable[]>('/mails/offres').catch(() => [])])
+    Promise.all([appeler<{ fil: MailLu[]; relance: string }>(`/mails/fil/${encodeURIComponent(id)}`), appeler<Rattachable[]>('/mails/offres').catch(() => [])])
       .then(([f, offres]) => {
         if (!vivant) return;
-        poserFil(id, { fil: f.fil, offres, erreur: '' });
+        poserFil(id, { fil: f.fil, relance: f.relance, offres, erreur: '' });
         // Ouvrir le fil le marque lu : la liste le dit aussitôt
         relireListe.current();
       })
@@ -315,14 +355,14 @@ function CorpsFil({ id, dire, relire, voirFiche, voirOffre, fermer }: Proprietes
   }, [id, tour]);
   const fil = lu?.fil ?? [];
   const erreur = lu?.erreur ?? '';
-  const colonne = useRef<HTMLOListElement>(null);
-  // Le mail choisi reste visible dans la colonne, sans faire défiler la page
+  const corps = useRef<HTMLDivElement>(null);
+  // Le mail ouvert depuis la boîte se montre, sans faire défiler la page
   useEffect(() => {
-    const c = colonne.current, el = c?.querySelector('[aria-current]');
+    const c = corps.current, el = c?.querySelector('[data-vise]');
     if (!c || !el) return;
     const r = el.getBoundingClientRect(), b = c.getBoundingClientRect();
-    if (r.top < b.top || r.bottom > b.bottom) c.scrollTop += r.top - b.top - (b.height - r.height) / 2;
-  }, [choisi, fil.length]);
+    if (r.top < b.top || r.top > b.bottom - 120) c.scrollTop += r.top - b.top - 8;
+  }, [fil.length]);
   const racine = fil[0], dernier = fil[fil.length - 1];
   // On répond au dernier mail reçu ; un brouillon sur un plus ancien d'abord.
   const dernierRecu = [...fil].reverse().find((m) => m.sens === 'entrant');
@@ -350,6 +390,13 @@ function CorpsFil({ id, dire, relire, voirFiche, voirOffre, fermer }: Proprietes
       setTour((t) => t + 1);
     });
   };
+  // La relance se rédige en brouillon sur le mail visé, ouvert s'il est d'un autre fil
+  const relancer = () => geste(async () => {
+    const r = await appeler<{ message_id: string; erreur: string }>(`/mails/relance/${encodeURIComponent(id)}`, { methode: 'POST' });
+    dire(r.erreur ? `Relance non rédigée : ${r.erreur}` : "Relance rédigée : relisez-la, rien n'est parti.", !!r.erreur);
+    if (fil.some((m) => m.message_id === r.message_id)) setTour((t) => t + 1);
+    else ouvrir('fil', r.message_id);
+  });
   const ranger = async (cle: string) => {
     try {
       const r = await appeler<{ mails: number }>('/mails/fil/offre', { methode: 'POST', corps: { message_id: id, offre_cle: cle } });
@@ -369,80 +416,126 @@ function CorpsFil({ id, dire, relire, voirFiche, voirOffre, fermer }: Proprietes
     );
   }
   if (!racine) return <p className="texte-f" aria-busy>Lecture du fil…</p>;
-  const vu = fil.find((m) => m.message_id === choisi) ?? dernier;
-  const debut = jourMois(racine.recu_le), fin = jourMois(dernier.recu_le);
-  const brouillon = dernierRecu?.a_repondre && (
-    <Action icone={ICONES.reprendre} disabled={occupe} title="Le modèle écrit la réponse au dernier mail reçu ; elle attend ici, rien ne part." onClick={() => void rediger()}>{occupe ? 'Rédaction…' : dernierRecu.reponse ? 'Réécrire le brouillon' : 'Rédiger le brouillon'}
-    </Action>
-  );
+  const r = resumeFil(lu, nomEntreprise);
+  const nom = r?.entreprise || r?.correspondant || '';
+  const reponse = aRelire?.reponse ?? '', echec = reponse ? '' : aRelire?.reponse_erreur ?? '';
+  // Précédent ou suivant : la ligne voisine dans la boîte de cette page
+  const voisin = (pas: number) => (e: React.MouseEvent<HTMLElement>) => {
+    const lignes = [...(e.currentTarget.closest('[data-page]')?.querySelectorAll<HTMLElement>(':scope > [data-fen=boite] .ligne-m[data-objet]') ?? [])];
+    const i = lignes.findIndex((l) => l.dataset.objet === id);
+    const l = i < 0 ? undefined : lignes[i + pas];
+    if (!l?.dataset.objet) return;
+    l.scrollIntoView({ block: 'nearest' });
+    ouvrir('fil', l.dataset.objet);
+  };
+  const basculer = (cle: string) => setDeplies((d) => {
+    const s = new Set(d);
+    if (!s.delete(cle)) s.add(cle);
+    return s;
+  });
   return (
-    <div className="fil-f">
-      <div className="tete-fil">
-        <div>
-          <h3>{racine.sujet || '(sans objet)'}</h3>
-          <p className="meta-f">
-            {pluriel(fil.length, 'message')} · {debut === fin ? `le ${fin}` : `du ${debut} au ${fin}`} · <span title={RATTACHEMENTS[racine.rattachement] ?? ''}>{racine.rattachement}</span>
-            {dernier.tags.length > 0 && <> · {dernier.tags.map((t) => <Nature key={t} tag={t} />)}</>}
-          </p>
+    <div className="fil-m">
+      <div className="fe-tete" style={teinte(r?.tag)}>
+        <div className="fe-titre">
+          <h3 title={dernier.sujet}>{dernier.sujet || '(sans objet)'}</h3>
+          <div className="fe-meta">
+            {nom && <span className="fm-nom">{nom}</span>}
+            <span className="fm-nb">{pluriel(fil.length, 'message')}</span>
+            {r?.tag && <Nature tag={r.tag} />}
+          </div>
         </div>
-        <div className="actions actions-f">
-          {racine.entreprise_siren && (
-            <Action icone={ICONES.fiche} aria-haspopup="dialog" data-ouvre="fiche-entreprise" data-objet={racine.entreprise_siren} onClick={() => voirFiche(racine.entreprise_siren!)}>Voir la fiche
-            </Action>
-          )}
-          {racine.offre_cle && (
-            <Action icone={ICONES.offre} aria-haspopup="dialog" data-ouvre="fiche-offre" data-objet={racine.offre_cle} onClick={() => voirOffre(racine.offre_cle!)}>Voir l&apos;offre
-            </Action>
-          )}
+        <div className="fe-nav">
+          <button type="button" className="f-btn fe-haut" title="Précédent" aria-label="Mail précédent" onClick={voisin(-1)}>{ICONES.suite}</button>
+          <button type="button" className="f-btn" title="Suivant" aria-label="Mail suivant" onClick={voisin(1)}>{ICONES.suite}</button>
         </div>
       </div>
-      <div className="corps-fil">
-        <ol ref={colonne} className="messages-fil" aria-label="Messages du fil">
-          {fil.map((m) => (
-            <li key={m.message_id}>
-              <button type="button" className="msg-court" aria-current={!repondre && m.message_id === vu.message_id ? 'true' : undefined}
-                onClick={() => { setChoisi(m.message_id); setRepondre(false); }}>
-                <span><span className={`sens ${m.sens === 'sortant' ? 'envoye' : 'recu'}`} aria-hidden="true">{m.sens === 'sortant' ? '↗' : '↘'}</span><b>{auteurDe(m)}</b><time>{jourMois(m.recu_le)}</time></span>
-                <span>{apercu(sansCitation(m)) || m.sujet || '(sans objet)'}</span>
-                {m.pieces_jointes.length > 0 && <span>{ICONES.trombone}{pluriel(m.pieces_jointes.length, 'pièce jointe')}</span>}
-              </button>
-            </li>
-          ))}
-          {repondre && <li className="msg-court" aria-current="true"><span><b>Votre réponse</b><time>brouillon</time></span></li>}
-        </ol>
-        <div className="volet-fil">
-          {repondre && aRelire ? (
-            <div className="reponse-fil">
-              <div className="reponse-tete">
-                <h4>Réponse à {nomAffiche(aRelire.expediteur)}</h4>
-                {aRelire.reponse ? <span className="puce-fil">Brouillon d&apos;Illusion</span>
-                  : aRelire.reponse_erreur && <span className="puce-fil echec" title={aRelire.reponse_erreur}>Brouillon en échec</span>}
-                {dernierRecu?.a_repondre && <Action icone={ICONES.reprendre} disabled={occupe} onClick={() => void rediger()}>{occupe ? 'Rédaction…' : 'Réécrire'}</Action>}
-              </div>
-              {envoi.champs}
+      {repondre && aRelire ? (
+        <div className="fil-corps seul">
+          <div className="reponse-m">
+            <div className="reponse-tete">
+              <h4>Réponse à {nomAffiche(aRelire.expediteur)}</h4>
+              {aRelire.reponse ? <span className="badge-m">Brouillon d&apos;Illusion</span>
+                : aRelire.reponse_erreur && <span className="badge-m echec" title={aRelire.reponse_erreur}>Brouillon en échec</span>}
+              {dernierRecu?.a_repondre && <Action icone={ICONES.reprendre} disabled={occupe} onClick={() => void rediger()}>{occupe ? 'Rédaction…' : 'Réécrire'}</Action>}
             </div>
-          ) : <Lecture key={vu.message_id} m={vu} />}
+            {envoi.champs}
+          </div>
         </div>
-      </div>
-      {/* Au pied : ranger le fil et répondre, ou joindre et envoyer */}
+      ) : (
+        <div ref={corps} className="fil-corps">
+          <ol className="fil-msgs" aria-label="Messages du fil">
+            {fil.map((m) => (
+              <Message key={m.message_id} m={m} ouvert={deplies.has(m.message_id)} vise={m.message_id === id} objetFil={dernier.sujet} basculer={() => basculer(m.message_id)} />
+            ))}
+          </ol>
+          <div className="fil-cote">
+            {(reponse || echec || dernierRecu?.a_repondre) && (
+              <section className={`bloc-m brouillon-m${echec ? ' rate' : ''}`} aria-label="Brouillon">
+                <div className="bloc-tete">
+                  <span className="cap">Brouillon</span>
+                  {reponse ? <span className="badge-m">Rédigé</span> : echec && <span className="badge-m echec">Échec</span>}
+                  {dernierRecu?.a_repondre && (reponse || echec) && (
+                    <button type="button" className="f-btn" title={reponse ? 'Réécrire le brouillon' : 'Rédiger de nouveau'} aria-label={reponse ? 'Réécrire le brouillon' : 'Rédiger de nouveau'}
+                      disabled={occupe} onClick={() => void rediger()}>{ICONES.reprendre}</button>
+                  )}
+                </div>
+                {reponse ? <p className="bb-texte">{reponse}</p> : echec ? <p className="bb-erreur">{echec}</p> : (
+                  <Action icone={ICONES.reprendre} disabled={occupe} title="Le modèle écrit la réponse au dernier mail reçu ; elle attend ici, rien ne part." onClick={() => void rediger()}>
+                    {occupe ? 'Rédaction…' : 'Rédiger le brouillon'}
+                  </Action>
+                )}
+                {reponse && repondable && <Action className="bb-relire" icone={ICONES.envoyer} onClick={() => setRepondre(true)}>Relire et envoyer</Action>}
+              </section>
+            )}
+            <section className="bloc-m" aria-label="Offre du fil">
+              <div className="bloc-tete"><span className="cap">Offre du fil</span></div>
+              {(racine.offre_cle || racine.entreprise_siren) && (
+                <div className="offre-m">
+                  <span className="hexa" style={teinte(r?.tag)} aria-hidden="true">{initialesDe(r?.entreprise || r?.offre?.titre || '?')}</span>
+                  <span className="om-txt">
+                    <span className="om-poste">{r?.offre?.titre || (racine.offre_cle ? 'Offre rattachée' : 'Sans offre')}</span>
+                    {r?.entreprise && <span className="om-ent">{r.entreprise}</span>}
+                  </span>
+                  {racine.entreprise_siren && (
+                    <button type="button" className="f-btn" title="Voir la fiche" aria-label="Voir la fiche de l'entreprise" aria-haspopup="dialog" data-ouvre="fiche-entreprise"
+                      data-objet={racine.entreprise_siren} onClick={() => voirFiche(racine.entreprise_siren!)}>{ICONES.immeuble}</button>
+                  )}
+                  {racine.offre_cle && (
+                    <button type="button" className="f-btn" title="Voir l'offre" aria-label="Voir la fiche de l'offre" aria-haspopup="dialog" data-ouvre="fiche-offre"
+                      data-objet={racine.offre_cle} onClick={() => voirOffre(racine.offre_cle!)}>{ICONES.offre}</button>
+                  )}
+                </div>
+              )}
+              <select id={`${uid}-offre`} className="saisie" aria-label="Offre du fil" title="Tout le fil suit : ses mails passent sur l'offre choisie, ou sur aucune."
+                value={racine.offre_cle ?? ''} onChange={(e) => void ranger(e.target.value)}>
+                <option value="">— aucune (fil détaché) —</option>
+                {racine.offre_cle && !connue && <option value={racine.offre_cle}>offre actuelle</option>}
+                {offres.map((o) => <option key={o.cle} value={o.cle}>{`${o.entreprise || '—'} — ${o.titre || '(sans intitulé)'} · ${jourMois(o.date)}`}</option>)}
+              </select>
+              <ul className="liste-f">
+                <LibelleValeur as="li" libelle="Rattachement" d><span title={RATTACHEMENTS[racine.rattachement] ?? ''}>{RATTACHE[racine.rattachement] ?? racine.rattachement}</span></LibelleValeur>
+                <LibelleValeur as="li" libelle="Dernier message" d>{quand(dernier.recu_le)}</LibelleValeur>
+              </ul>
+            </section>
+          </div>
+        </div>
+      )}
+      {/* Au pied : répondre, ou joindre et envoyer */}
       <AuPied>
         {repondre ? (
           <>
             {envoi.joindre}
             {envoi.envoyer}
             {/* À droite, là où était Répondre : un double clic n'envoie rien */}
-            <Action onClick={() => setRepondre(false)}>Revenir au mail</Action>
+            <Action onClick={() => setRepondre(false)}>Revenir au fil</Action>
           </>
         ) : (
           <>
-            <ChampListe id={`${uid}-offre`} classeChamp="offre-pied gauche" titre="Tout le fil suit : ses mails passent sur l'offre choisie, ou sur aucune." libelle="Offre du fil" value={racine.offre_cle ?? ''} onChange={(e) => void ranger(e.target.value)}>
-              <option value="">— aucune (fil détaché) —</option>
-              {racine.offre_cle && !connue && <option value={racine.offre_cle}>offre actuelle</option>}
-              {offres.map((o) => <option key={o.cle} value={o.cle}>{`${o.entreprise || '—'} — ${o.titre || '(sans intitulé)'} · ${jourMois(o.date)}`}</option>)}
-            </ChampListe>
-            {brouillon}
-            {aRelire && (repondable ? <Action plein onClick={() => setRepondre(true)}>Répondre</Action>
-              : <span className="texte-f">Ce mail est arrivé sur votre boîte personnelle : répondez-y depuis celle-ci.</span>)}
+            {lu?.relance && <Action icone={ICONES.reprendre} disabled={occupe} onClick={() => void relancer()}>{occupe ? 'Rédaction…' : 'Relancer'}</Action>}
+            {aRelire && (
+              <Action plein disabled={!repondable} title={repondable ? undefined : 'Ce mail est arrivé sur votre boîte personnelle : répondez-y depuis celle-ci.'}
+                onClick={() => setRepondre(true)}>Répondre</Action>
+            )}
           </>
         )}
       </AuPied>
@@ -479,8 +572,7 @@ export function useOngletEtiqueter({ n, selection, dire, relire, fermer }: {
     cle: 'etiqueter', titre: 'Étiqueter', groupe: 'etiqueter', label: `Étiqueter ${pluriel(n, 'mail')}`,
     corps: (
       <form id="etiqueter-f" onSubmit={(e) => void appliquer(e)}>
-        <p className="aide-champ">Les tags servent au classement : un mail peut en porter plusieurs.</p>
-        <div className="tags-f" role="group" aria-label="Tags">
+        <div className="tags-f" role="group" aria-label="Tags" title="Les tags servent au classement : un mail peut en porter plusieurs.">
           {NATURES_POSABLES.map((t) => (
             <label key={t} className="choix tag-f">
               <input type="checkbox" className="cache" checked={coches.has(t)} onChange={(e) => {
@@ -526,7 +618,7 @@ export function useOngletEcrire({ allume, dire, apres }: { allume: boolean; dire
     cle: 'ecrire', titre: 'Écrire', groupe: 'ecrire', label: 'Nouveau message',
     corps: (
       <>
-        <p className="meta-f">{allume ? "Part de votre adresse pour ce site si vous en avez une, sinon de votre adresse fixe." : "Le suivi des mails n'est pas encore en service : l'envoi sera refusé."}</p>
+        {!allume && <p className="meta-f">Le suivi des mails n&apos;est pas encore en service : l&apos;envoi sera refusé.</p>}
         {envoi.champs}
       </>
     ),
@@ -673,13 +765,10 @@ export function useOngletExecuter({ actif, fermer, dire }: { actif: boolean; fer
         )}
         <div className="section-f">
           {booleens.map((a) => (
-            <div key={a.cle}>
-              <Interrupteur libelle={<>{a.libelle}<MarqueAdmin /></>} checked={!!valeurs[a.cle]} onChange={(e) => setValeurs({ ...valeurs, [a.cle]: e.target.checked })} />
-              {a.aide && <p className="aide-champ">{a.aide}</p>}
-            </div>
+            <Interrupteur key={a.cle} libelle={<>{a.libelle}<MarqueAdmin /></>} title={a.aide || undefined} checked={!!valeurs[a.cle]} onChange={(e) => setValeurs({ ...valeurs, [a.cle]: e.target.checked })} />
           ))}
-          <Interrupteur libelle={<>Mode test<MarqueAdmin /></>} checked={test} onChange={(e) => setTest(e.target.checked)} />
-          <p className="aide-champ">Coché : la brique tourne, sa sortie s&apos;affiche ici, et RIEN n&apos;est écrit en base. Décoché : le lancement passe par le pipeline et le résultat est conservé.</p>
+          <Interrupteur libelle={<>Mode test<MarqueAdmin /></>} checked={test} onChange={(e) => setTest(e.target.checked)}
+            title="Coché : la brique tourne, sa sortie s'affiche ici, et RIEN n'est écrit en base. Décoché : le lancement passe par le pipeline et le résultat est conservé." />
         </div>
         {badge && (
           <div className="section-f sortie-brique">
@@ -752,7 +841,7 @@ export function useOngletReglages({ actif, fermer, dire, boite }: {
   const pied = (liste: string[], form: string) => (
     <>
       <Action onClick={() => { if (lus) reprendre(liste, lus); fermer(); }}>Annuler</Action>
-      <Action plein iconeApres={ICONES.fleche} type="submit" form={form} disabled={!changesDe(liste).length || occupe}>Enregistrer</Action>
+      <Action plein className="enregistrer" type="submit" form={form} disabled={!changesDe(liste).length || occupe}>Enregistrer</Action>
     </>
   );
   // Gestes de l'admin sur la boîte : écoute, rattachement, vidage
@@ -799,19 +888,18 @@ export function useOngletReglages({ actif, fermer, dire, boite }: {
                 {nombre('mail_timeout_secondes', 'Timeout (s)', 30)}
                 <Interrupteur libelle="Rédiger les réponses" title="Demandes d'informations et refus d'une adresse qui lit ses réponses : le brouillon attend d'être relu dans le fil, il ne part pas tout seul. Désactivé : étiquetage seul, sans tokens."
                   checked={!!valeurs.mail_reponses} onChange={(e) => poser('mail_reponses', e.target.checked)} />
-                <ChampSaisie id="rm-signature" libelle="Signature" titre="Reprise à la fin des brouillons rédigés. Vide : aucune." value={String(valeurs.mail_signature ?? '')}
+                <ChampSaisie id="rm-signature" libelle="Signature" maxLength={LIMITES.adresse} titre="Reprise à la fin des brouillons rédigés. Vide : aucune." value={String(valeurs.mail_signature ?? '')}
                   onChange={(e) => poser('mail_signature', e.target.value)} />
                 {nombre('mail_relance_jours', 'Relancer après (jours)', 0, 'Une candidature restée sans nouvelles N jours reçoit un brouillon de relance, deux au plus, jamais vers un no-reply. 0 : aucune relance.')}
                 <Interrupteur libelle="Préparer les entretiens" title="Un mail qui propose un rendez-vous fait rédiger la préparation de l'entretien, à lire dans la fiche de l'offre."
                   checked={!!valeurs.mail_preparation} onChange={(e) => poser('mail_preparation', e.target.checked)} />
               </SectionFiche>
-              <SectionFiche titre="Tri par mots-clés">
-                <p className="aide-champ">Un mot lu dans l&apos;objet ou le corps d&apos;un mail reçu lui pose ce tag d&apos;office, sans appeler le modèle.</p>
+              <SectionFiche titre={<span title="Un mot lu dans l'objet ou le corps d'un mail reçu lui pose ce tag d'office, sans appeler le modèle.">Tri par mots-clés</span>}>
                 {MOTS_ETIQUETTES.map((tag) => {
                   const x = mots[tag];
                   return (
                     <Champ key={tag} pour={`rm-mots-${tag}`} libelle={<Nature tag={tag} />}>
-                      <input id={`rm-mots-${tag}`} className="saisie" placeholder="mots séparés par des virgules" value={Array.isArray(x) ? x.join(', ') : String(x ?? '')}
+                      <input id={`rm-mots-${tag}`} className="saisie" placeholder="mots séparés par des virgules" maxLength={LIMITES.adresse} value={Array.isArray(x) ? x.join(', ') : String(x ?? '')}
                         onChange={(e) => poser('mail_mots_etiquettes', { ...mots, [tag]: e.target.value })} />
                     </Champ>
                   );

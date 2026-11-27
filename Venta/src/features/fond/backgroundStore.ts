@@ -21,7 +21,8 @@ export const urlPhoto = (id: string) => `/fonds/${id}.jpg`;
 
 // Fond vivant de la Bande 16, ses bokeh seuls, dégradé de la palette, ou une photo
 export type Fond = 'organique' | 'bokeh' | 'degrade' | `photo:${string}`;
-const fondConnu = (v: unknown): v is Fond => v === 'organique' || v === 'bokeh' || v === 'degrade' || PHOTOS.some((p) => v === `photo:${p.id}`);
+// Les photos ne se choisissent plus : une photo gardée redevient le fond organique
+const fondConnu = (v: unknown): v is Fond => v === 'organique' || v === 'bokeh' || v === 'degrade';
 
 // Le logiciel démarre sans le fond organique ; les réglages le rallument
 let sansOrganique = false;

@@ -1,7 +1,7 @@
 'use client';
 
 import './reglages.css';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { appeler, televerser } from '../../api';
 import { repris, useGarder } from '../../stockage';
 import { Fenetre } from '../../dock/Dock';
@@ -11,21 +11,20 @@ import { NOM_LAPIS, type ProprietesPage } from '../liste';
 import { FENETRES_REGLAGES, useApparenceReglages } from './apparence';
 import { ReglagesLogiciel } from './logiciel';
 import { useModeLogiciel } from '@/features/logiciel/contexte';
-import { useEchap, useGeste } from '../commun';
+import { useEchap } from '../commun';
 import { FONDS } from '../documents/commun';
 import { COULEURS_NATURE, GenererRegles, MOTS_ETIQUETTES, NATURES } from '../mails/panneaux';
 import { AUDIT, COLLECTE, PARSER, REGLAGES, prochainePage } from '../entreprises';
-import { CorpsReglages, PiedReglages, useReglages } from '../collecte/fiches';
+import { CorpsReglages, useReglages } from '../collecte/fiches';
 import { useOngletReglages as useReglagesRadar } from '../lapis';
-import { useFormParametres } from './useFormParametres';
-import { TitreGroupe } from '../../elements/Menu';
+import { egal, useFormParametres } from './useFormParametres';
 import { Action } from '../../elements/Action';
-import { Champ, Interrupteur, SectionFiche } from '../../elements/Champ';
+import { Champ, Interrupteur, SectionFiche, LIMITES } from '../../elements/Champ';
 import { ICONES } from '../../elements/icones';
 import { SaisieSecrete } from '../../elements/Champ';
 import { useAvis } from '../../elements/Avis';
 import { avecAbsent, message, optionsModele } from '../../elements/format';
-import { CorpsGroupes, PiedGroupe, Rubrique } from '../../elements/Groupes';
+import { CadreReglages, type GroupeSommaire } from '../../elements/Groupes';
 import { PageDock } from '../../activite/PageDock';
 
 type Parametres = Record<string, unknown> & { modeles: { nom: string; modele?: string }[] };
@@ -37,6 +36,26 @@ type Piece = { nom: string; taille: number };
 type Confirmation = { sorte: 'piece'; nom: string } | null;
 
 const poids = (o: number) => (o < 1024 ? `${o} o` : `${(o / 1024).toFixed(1).replace('.', ',')} Ko`);
+// Ce qui est à l'admin passe après le reste, partout dans les réglages
+const adminEnBas = (a: { admin?: boolean }, b: { admin?: boolean }) => Number(!!a.admin) - Number(!!b.admin);
+
+// Un changement part seul, frappe posée ; fenêtre fermée avant, il part aussitôt
+function useEnvoiPose(envoyer: (() => void) | null) {
+  const attente = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    attente.current = envoyer;
+    if (!envoyer) return;
+    const minuteur = window.setTimeout(() => {
+      attente.current = null;
+      envoyer();
+    }, 800);
+    return () => window.clearTimeout(minuteur);
+  }, [envoyer]);
+  useEffect(() => {
+    const a = attente;
+    return () => a.current?.();
+  }, []);
+}
 // Radar enregistre seul ; ici, ni galerie à relire ni passe à suivre
 const rien = () => {};
 const sansSuite = async () => {};
@@ -120,8 +139,8 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
     if (e) dire(e, true);
   }, [dire]);
   const champsVus = GROUPES.flatMap((g) => (g.sections ?? []).filter((s) => admin || !s.admin).flatMap((s) => s.champs.filter((c) => admin || !c.admin)));
-  const { lus, valeurs, poser: poserValeur, changes, corps, secret, reprendre } = useFormParametres({ depart, champs: champsVus, surErreur });
-  const groupes = GROUPES.filter((x) => admin || !x.admin);
+  const { lus, setLus, valeurs, setValeurs, poser: poserValeur, changes, corps, secret } = useFormParametres({ depart, champs: champsVus, surErreur });
+  const groupes = GROUPES.filter((x) => admin || !x.admin).sort(adminEnBas);
   // Le groupe Logiciel n'existe que dans la fenêtre du logiciel Ovrane
   const logiciel = useModeLogiciel();
   // Le groupe du lien, sinon celui de la dernière visite ; inconnu, le premier
@@ -133,7 +152,6 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
   useGarder('reglages', { lus, groupe, pieces });
   const [renomme, setRenomme] = useState<{ nom: string; nouveau: string } | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation>(null);
-  const { occupe, geste } = useGeste((t) => dire(`Enregistrement refusé : ${t}`, true));
   const fichiers = useRef<HTMLInputElement>(null);
 
   const lirePieces = useCallback(() => {
@@ -145,6 +163,16 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
 
   // Entreprises et Radar : leurs réglages, avec les composants de leur page
   const entreprises = useReglages('entreprises', REGLAGES, dire);
+  // Entreprises : le même envoi de lui-même, sans avis quand tout va
+  const { change: changeEntreprises, enregistrer: enregistrerEntreprises } = entreprises;
+  const cleEntreprises = admin && changeEntreprises ? JSON.stringify(entreprises.valeurs) : '';
+  const dernierEntreprises = useRef('');
+  useEnvoiPose(useMemo(() => (cleEntreprises ? () => {
+    // Le même envoi ne repart pas : un champ réécrit par le serveur ne boucle pas
+    if (cleEntreprises === dernierEntreprises.current) return;
+    dernierEntreprises.current = cleEntreprises;
+    void enregistrerEntreprises(true);
+  } : null), [cleEntreprises, enregistrerEntreprises]));
   const radar = useReglagesRadar({ actif: groupe === 'radar', fermer: rien, dire, relire: sansSuite, suivre: sansSuite });
   const [curseur, setCurseur] = useState<Record<string, number> | null>(null);
   useEffect(() => {
@@ -156,21 +184,35 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
     if (confirmation) setConfirmation(null);
   });
 
-  const libelles = changes.map((c) => c.libelle);
-
-  const enregistrer = () => {
-    const envoi = corps();
-    if (!Object.keys(envoi).length) return;
-    return geste(async () => {
+  // Les réglages s'enregistrent d'eux-mêmes ; les envois partent en file
+  const file = useRef<Promise<unknown>>(Promise.resolve());
+  const dernier = useRef('');
+  const enregistrer = useCallback((envoi: Record<string, unknown>, avant: Record<string, unknown>) => {
+    file.current = file.current.catch(() => undefined).then(async () => {
       const r = await appeler<Parametres & { rejeu_bannis?: { ecartees?: number }; rejeu_mails?: number }>('/parametres', { methode: 'PUT', corps: envoi });
-      reprendre(r);
+      setLus(r);
+      // Ce qui a changé pendant l'envoi reste ; le reste prend la forme du serveur
+      setValeurs((v) => ({ ...r, ...Object.fromEntries(Object.entries(v).filter(([k, x]) => !egal(x, avant[k]))) }));
       // Mots bannis rejoués sur le stock : on le dit, sinon des offres disparaissent.
       const bannis = r.rejeu_bannis?.ecartees ? ` — mots bannis rejoués : ${r.rejeu_bannis.ecartees} offre(s) sortie(s) de la file` : '';
       // Mots-clés des tags rejoués sur la boîte : des mails changent de tag.
       const mails = r.rejeu_mails ? ` — ${r.rejeu_mails} mail(s) réétiqueté(s) par mots-clés` : '';
-      dire(`Réglages enregistrés${bannis + mails || ' — les lots les reprennent aussitôt'}.`);
+      if (bannis || mails) dire(`Réglages enregistrés${bannis + mails}.`);
+    }).catch((e) => {
+      // Refusé : le même envoi pourra repartir au prochain changement
+      dernier.current = '';
+      dire(`Enregistrement refusé : ${message(e)}`, true);
     });
-  };
+  }, [dire, setLus, setValeurs]);
+  // Un nombre vide ou hors de ses bornes attend d'être fini pour partir
+  const pret = changes.every((c) => c.sorte !== 'nombre' || (valeurs[c.cle] !== '' && Number(valeurs[c.cle]) >= (c.min ?? -Infinity) && Number(valeurs[c.cle]) <= (c.max ?? Infinity)));
+  const envoi = pret && changes.length ? JSON.stringify(corps()) : '';
+  useEnvoiPose(useMemo(() => (envoi ? () => {
+    // Le même envoi ne repart pas : un champ réécrit par le serveur ne boucle pas
+    if (envoi === dernier.current) return;
+    dernier.current = envoi;
+    enregistrer(JSON.parse(envoi), valeurs);
+  } : null), [envoi, valeurs, enregistrer]));
 
   const pieceGeste = async (geste: () => Promise<unknown>, texte: string) => {
     try {
@@ -189,17 +231,18 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
     void pieceGeste(() => appeler(`/pieces-lettre/${encodeURIComponent(nom)}/renommer`, { methode: 'POST', corps: { nom: nouveau.trim() } }), `${nom} renommé en ${nouveau.trim()}.`);
   };
 
-  const controle = (c: Champ) => {
-    const marque = c.admin && <MarqueAdmin />;
+  // Section à l'admin : sa marque, pas celle de ses réglages ; l'aide dessous
+  const controle = (c: Champ, sectionAdmin?: boolean) => {
+    const marque = c.admin && !sectionAdmin && <MarqueAdmin />;
     const poser = (v: unknown) => poserValeur(c.cle, v);
     const v = valeurs[c.cle];
     const id = `rg-${c.cle}`;
     if (c.sorte === 'inter') {
-      return <Interrupteur key={c.cle} libelle={<>{c.libelle}{marque}</>} title={c.aide} checked={!!v} onChange={(e) => poser(e.target.checked)} />;
+      return <Interrupteur key={c.cle} libelle={<>{c.libelle}{marque}</>} aide={c.aide} checked={!!v} onChange={(e) => poser(e.target.checked)} />;
     }
     if (c.sorte === 'nombre') {
       return (
-        <label key={c.cle} className="reglage-n" title={c.aide}><span>{c.libelle}{marque}</span>
+        <label key={c.cle} className="reglage-n"><span>{c.libelle}{marque}{c.aide && <small className="aide-inter">{c.aide}</small>}</span>
           <input className="saisie" type="number" inputMode="numeric" min={c.min} max={c.max} value={String(v ?? '')} onChange={(e) => poser(e.target.value === '' ? '' : Number(e.target.value))} />
         </label>
       );
@@ -214,7 +257,7 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
             const x = mots[t];
             return (
               <Champ key={t} pour={`${id}-${t}`} libelle={NATURES[t]} style={{ '--n': COULEURS_NATURE[t] } as React.CSSProperties}>
-                <input id={`${id}-${t}`} className="saisie" placeholder="mots séparés par des virgules" value={Array.isArray(x) ? x.join(', ') : String(x ?? '')}
+                <input id={`${id}-${t}`} className="saisie" placeholder="mots séparés par des virgules" maxLength={LIMITES.adresse} value={Array.isArray(x) ? x.join(', ') : String(x ?? '')}
                   onChange={(e) => poser({ ...mots, [t]: e.target.value })} />
               </Champ>
             );
@@ -229,7 +272,7 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
       const options = avecAbsent(c.sorte === 'choix' ? c.choix ?? [] : optionsModele(lus?.modeles ?? [], c.vide ?? 'Aucun'), String(v ?? ''));
       saisie = <select id={id} className="saisie" value={String(v ?? '')} onChange={(e) => poser(e.target.value)}>{options.map(([o, l]) => <option key={o} value={o}>{l}</option>)}</select>;
     } else if (c.sorte === 'texte_long') {
-      saisie = <textarea id={id} className="saisie" rows={3} value={String(v ?? '')} onChange={(e) => poser(e.target.value)} />;
+      saisie = <textarea id={id} className="saisie" rows={3} maxLength={LIMITES.consigne} value={String(v ?? '')} onChange={(e) => poser(e.target.value)} />;
     } else if (c.sorte === 'couleurs') {
       // Une couleur se choisit sans se taper ; le bouton disparaît au quatrième.
       const couleurs = (Array.isArray(v) ? v : []).map(String).slice(0, 4);
@@ -245,63 +288,68 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
         </div>
       );
     } else {
-      saisie = <input id={id} className="saisie" type="text" value={c.sorte === 'liste' && Array.isArray(v) ? v.join(', ') : String(v ?? '')} onChange={(e) => poser(e.target.value)} />;
+      saisie = <input id={id} className="saisie" type="text" maxLength={LIMITES.adresse} value={c.sorte === 'liste' && Array.isArray(v) ? v.join(', ') : String(v ?? '')} onChange={(e) => poser(e.target.value)} />;
     }
     return (
-      <Champ key={c.cle} pour={id} groupe={c.sorte === 'couleurs'} titre={c.sorte === 'couleurs' ? undefined : c.aide} libelle={<>{c.libelle}{c.sorte !== 'couleurs' && marque}</>}
-        aide={c.sorte === 'liste' || c.sorte === 'texte_long' || c.sorte === 'couleurs' ? c.aide : undefined}>
+      <Champ key={c.cle} pour={id} groupe={c.sorte === 'couleurs'} libelle={<>{c.libelle}{c.sorte !== 'couleurs' && marque}</>} aide={c.aide}>
         {saisie}
       </Champ>
     );
   };
 
   const piecesLettre = (
-    <Champ groupe libelle="Fichiers de renfort" aide="Fichiers texte joints aux notes de chaque lettre : un carnet de projet, un README, des chiffres. Chacun est titré de son nom pour que le modèle cite sa source." className="pieces">
-      <ul className="liste-f fichiers">
-        {pieces === null && <li className="d">Lecture des pièces…</li>}
-        {pieces?.length === 0 && <li className="d">Aucun fichier.</li>}
-        {pieces?.map((p) => (
-          <li key={p.nom}>
-            {renomme?.nom === p.nom ? (
-              <input className="saisie" autoFocus aria-label={`Nouveau nom de ${p.nom}`} value={renomme.nouveau} onChange={(e) => setRenomme({ nom: p.nom, nouveau: e.target.value })}
-                onBlur={() => setRenomme(null)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') renommer();
-                  if (e.key === 'Escape') {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setRenomme(null);
-                  }
-                }} />
-            ) : <span className="mono" title={p.nom}>{p.nom}</span>}
-            <span className="d">{poids(p.taille)}</span>
-            <button type="button" className="mini" title="Renommer" aria-label={`Renommer ${p.nom}`} onClick={() => setRenomme({ nom: p.nom, nouveau: p.nom })}>✎</button>
-            <button type="button" className="mini" title="Supprimer" aria-label={`Supprimer ${p.nom}`} onClick={() => setConfirmation({ sorte: 'piece', nom: p.nom })}>×</button>
-          </li>
-        ))}
-      </ul>
-      <Action icone={ICONES.televerser} onClick={() => fichiers.current?.click()}>Téléverser…</Action>
-      <input ref={fichiers} type="file" accept=".md,.txt,.json,.csv,text/*" multiple hidden aria-label="Fichiers de renfort à téléverser"
-        onChange={async (e) => {
-          const choisis = [...(e.target.files ?? [])];
-          e.target.value = '';
-          for (const f of choisis) {
-            // Lu en base64 sur le poste, rangé par le serveur dans la base sous ce compte.
-            await pieceGeste(async () => appeler('/pieces-lettre', { methode: 'POST', corps: await televerser(f) }), `${f.name} téléversé.`);
-          }
-        }} />
+    <Champ groupe libelle="Fichiers de renfort" aide="Fichiers texte joints aux notes de chaque lettre : un carnet de projet, un README, des chiffres. Chacun est titré de son nom pour que le modèle cite sa source." className="pieces large">
+      <div>
+        <ul className="liste-f fichiers">
+          {pieces === null && <li className="d">Lecture des pièces…</li>}
+          {pieces?.length === 0 && <li className="d">Aucun fichier.</li>}
+          {pieces?.map((p) => (
+            <li key={p.nom}>
+              {renomme?.nom === p.nom ? (
+                <input className="saisie" autoFocus maxLength={LIMITES.ligne} aria-label={`Nouveau nom de ${p.nom}`} value={renomme.nouveau} onChange={(e) => setRenomme({ nom: p.nom, nouveau: e.target.value })}
+                  onBlur={() => setRenomme(null)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') renommer();
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setRenomme(null);
+                    }
+                  }} />
+              ) : <span className="mono" title={p.nom}>{p.nom}</span>}
+              <span className="d">{poids(p.taille)}</span>
+              <button type="button" className="mini" title="Renommer" aria-label={`Renommer ${p.nom}`} onClick={() => setRenomme({ nom: p.nom, nouveau: p.nom })}>✎</button>
+              <button type="button" className="mini" title="Supprimer" aria-label={`Supprimer ${p.nom}`} onClick={() => setConfirmation({ sorte: 'piece', nom: p.nom })}>×</button>
+            </li>
+          ))}
+        </ul>
+        <Action icone={ICONES.televerser} onClick={() => fichiers.current?.click()}>Téléverser…</Action>
+        <input ref={fichiers} type="file" accept=".md,.txt,.json,.csv,text/*" multiple hidden aria-label="Fichiers de renfort à téléverser"
+          onChange={async (e) => {
+            const choisis = [...(e.target.files ?? [])];
+            e.target.value = '';
+            for (const f of choisis) {
+              // Lu en base64 sur le poste, rangé par le serveur dans la base sous ce compte.
+              await pieceGeste(async () => appeler('/pieces-lettre', { methode: 'POST', corps: await televerser(f) }), `${f.name} téléversé.`);
+            }
+          }} />
+      </div>
     </Champ>
   );
 
   // Apparence et Logiciel, des groupes de la grande fenêtre hors du serveur
   const g = GROUPES.find((x) => x.cle === groupe) ?? (groupe === 'logiciel' ? { cle: 'logiciel', titre: 'Logiciel' } : { cle: 'apparence', titre: 'Apparence' });
   const apparence = useApparenceReglages({ actif: groupe === 'apparence', dire });
+  // L'apparence et le logiciel valent pour tout Ovrane ; puis Illusion
+  const parties: [string, GroupeSommaire[]][] = [
+    ['Ovrane', [{ cle: 'apparence', titre: 'Apparence' }, ...(logiciel ? [{ cle: 'logiciel', titre: 'Logiciel' }] : [])]],
+    ['Illusion', groupes.map((x) => ({ cle: x.cle, titre: x.titre, admin: x.admin }))],
+  ];
+  // Tout s'enregistre seul : seule l'apparence garde son retour par défaut
+  const pied = groupe === 'apparence' && <footer className="pied">{apparence.pied}</footer>;
 
   return (
-    <Fenetre id="reglages" className="reglages-page" titrePrise="Glisser pour détacher les réglages">
-      <div className="outils">
-        <TitreGroupe titre={g.titre} />
-      </div>
+    <Fenetre id="reglages" className="reglages-page" aria-label="Réglages" titrePrise="Glisser pour détacher les réglages">
       {confirmation?.sorte === 'piece' && (
         <Confirmer question={`Supprimer ${confirmation.nom} ?`} detail="Il ne servira plus, et la suppression ne se défait pas." action="Supprimer"
           onAnnuler={() => setConfirmation(null)} onConfirmer={() => {
@@ -310,60 +358,36 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
             void pieceGeste(() => appeler(`/pieces-lettre/${encodeURIComponent(nom)}`, { methode: 'DELETE' }), `${nom} supprimé.`);
           }} />
       )}
-      <CorpsGroupes nav={<>
-          <Rubrique actif={groupe === 'apparence'} onClick={() => setGroupe('apparence')}>Apparence</Rubrique>
-          {logiciel && <Rubrique actif={groupe === 'logiciel'} onClick={() => setGroupe('logiciel')}>Logiciel</Rubrique>}
-          {groupes.map((x) => <BoutonGroupe key={x.cle} g={x} courant={groupe} choisir={setGroupe} />)}
-      </>}>
-        <div className="groupe-contenu">
-          {groupe === 'apparence' ? <div className="defile">{apparence.corps}</div> : groupe === 'logiciel' ? (
-            <div className="defile"><ReglagesLogiciel dire={dire} /></div>
-          ) : groupe === 'entreprises' ? (
-            <div className="defile">
-              <div className="form-colonnes">
-                <div className="colonne-f"><SectionFiche titre={<>Collecte Sirene<MarqueAdmin /></>}><CorpsReglages champs={COLLECTE} r={entreprises} aide={prochainePage(curseur)} /></SectionFiche></div>
-                <div className="colonne-f"><SectionFiche titre={<>Parser<MarqueAdmin /></>}><CorpsReglages champs={PARSER} r={entreprises} /></SectionFiche></div>
-                <div className="colonne-f"><SectionFiche titre={<>Audit<MarqueAdmin /></>}><CorpsReglages champs={AUDIT} r={entreprises} /></SectionFiche></div>
-              </div>
-            </div>
-          ) : groupe === 'radar' ? (
-            <div className="defile">
-              <div className="form-colonnes">
-                <div className="colonne-f"><SectionFiche titre="Recherches">{radar.onglet.corps}</SectionFiche></div>
-                {admin && <div className="colonne-f">{radar.admin.corps}</div>}
-              </div>
-            </div>
-          ) : !lus ? <p className="aide-groupe">Lecture des réglages…</p> : (
-            <div className="defile">
-              {g.aide && <p className="aide-groupe">{g.aide}</p>}
-              <div className="form-colonnes">
-                {groupe === 'mails' && !!lus.adresses_facade && <GenererRegles dire={dire} />}
-                {(g.sections ?? []).filter((s) => admin || !s.admin).map((s) => (
-                  <div key={s.titre} className="colonne-f">
-                    <SectionFiche titre={<>{s.titre}{s.admin && <MarqueAdmin />}</>}>
-                      {s.champs.filter((c) => admin || !c.admin).map(controle)}
-                      {s.pieces && piecesLettre}
-                    </SectionFiche>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          {groupe === 'apparence' ? (
-            <footer className="f-pied">{apparence.pied}</footer>
-          ) : groupe === 'entreprises' ? (
-            <footer className="f-pied"><PiedReglages r={entreprises} /></footer>
-          ) : groupe !== 'radar' && groupe !== 'logiciel' && (
-            <PiedGroupe libelles={libelles} disabled={!libelles.length || occupe} onClick={() => enregistrer()} />
-          )}
-        </div>
-      </CorpsGroupes>
+      <CadreReglages parties={parties} groupe={groupe} choisir={setGroupe} ouvert={!!voulu} titre={g.titre} admin={g.admin} aide={g.aide} pied={pied}>
+        {groupe === 'apparence' ? apparence.corps : groupe === 'logiciel' ? <ReglagesLogiciel dire={dire} /> : groupe === 'entreprises' ? (
+          <>
+            <SectionFiche titre={<>Collecte Sirene<MarqueAdmin /></>}><CorpsReglages champs={COLLECTE} r={entreprises} aide={prochainePage(curseur)} /></SectionFiche>
+            <SectionFiche titre={<>Parser<MarqueAdmin /></>}><CorpsReglages champs={PARSER} r={entreprises} /></SectionFiche>
+            <SectionFiche titre={<>Audit<MarqueAdmin /></>}><CorpsReglages champs={AUDIT} r={entreprises} /></SectionFiche>
+          </>
+        ) : groupe === 'radar' ? (
+          <>
+            <SectionFiche titre="Recherches">{radar.onglet.corps}</SectionFiche>
+            {admin && radar.admin.corps}
+          </>
+        ) : !lus ? <p className="aide-groupe">Lecture des réglages…</p> : (
+          <>
+            {groupe === 'mails' && !!lus.adresses_facade && <GenererRegles dire={dire} />}
+            {(g.sections ?? []).filter((s) => admin || !s.admin).sort(adminEnBas).map((s) => {
+              const vus = s.champs.filter((c) => admin || !c.admin);
+              return (
+                <SectionFiche key={s.titre} titre={<>{s.titre}{s.admin && <MarqueAdmin />}</>}>
+                  {vus.filter((c) => !c.admin).map((c) => controle(c, s.admin))}
+                  {s.pieces && piecesLettre}
+                  {vus.filter((c) => c.admin).map((c) => controle(c, s.admin))}
+                </SectionFiche>
+              );
+            })}
+          </>
+        )}
+      </CadreReglages>
       {vue}
     </Fenetre>
   );
-}
-
-function BoutonGroupe({ g, courant, choisir }: { g: Groupe; courant: string; choisir: (c: string) => void }) {
-  return <Rubrique actif={g.cle === courant} onClick={() => choisir(g.cle)}>{g.titre}</Rubrique>;
 }
 

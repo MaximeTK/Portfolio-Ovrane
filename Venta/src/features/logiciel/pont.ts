@@ -31,7 +31,6 @@ export type Refus = { ok?: boolean; erreur?: string };
 // Les seules fonctions du logiciel ouvertes à la page ; le coffre n'en est pas
 export type Pont = {
   etat(): Promise<EtatLogiciel>;
-  basculer(): Promise<EtatLogiciel>;
   ondes_finies(): Promise<void>;
   regler(cle: string, valeur: unknown): Promise<void>;
   choisir_profil(mode: string): Promise<Refus>;
@@ -45,6 +44,12 @@ export type Pont = {
   terminer_appel(): Promise<{ ok: boolean; erreur?: string }>;
   // Relance un appel en erreur
   reprendre_appel(): Promise<{ ok: boolean; erreur?: string }>;
+  // La fenêtre sans barre de titre, menée par la bande ; agrandir rend l'état atteint
+  reduire(): Promise<void>;
+  agrandir(): Promise<boolean>;
+  agrandie(): Promise<boolean>;
+  cacher(): Promise<void>;
+  deplacer(): Promise<void>;
 };
 
 declare global {

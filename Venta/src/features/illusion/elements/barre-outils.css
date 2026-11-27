@@ -1,0 +1,21 @@
+/* Barre d'outils des fenêtres principales : recherche, ajout, icônes. */
+.ov.trame [data-fen] .barre-outils{container-type:inline-size;flex-wrap:nowrap;gap:8px}
+
+/* Recherche du site : 44 px, pleine et sans bord en plein, voile sombre en verre. */
+.ov [data-fen] .barre-outils .recherche{display:inline-flex;align-items:center;gap:8px;flex:0 1 340px;min-width:0;min-height:44px;margin-right:auto;padding:0 12px;border:1px solid transparent;color:var(--texte-2);cursor:text}
+.ov [data-fen] .barre-outils .recherche svg{flex:none;width:18px;height:18px}
+.ov [data-fen] .barre-outils .recherche input{flex:1;width:auto;min-width:0;min-height:40px;padding:0;border:0;background:none;font:inherit;font-size:.875rem;color:var(--texte)}
+.ov [data-fen] .barre-outils .recherche input::placeholder{color:var(--texte-2);opacity:1}
+.ov [data-fen] .barre-outils .recherche input:focus{outline:none}
+.ov [data-fen] .barre-outils .recherche:focus-within{color:var(--texte)}
+.ov [data-fen] .barre-outils .recherche:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.ov.th-plein [data-fen] .barre-outils .recherche{border-radius:22px;background:var(--recherche)}
+.ov.th-verre [data-fen] .barre-outils .recherche{background:rgb(var(--noir) / .25)}
+
+/* Ajout : le texte puis le +, sans fond, de la teinte des icônes. */
+.ov.trame [data-fen] .barre-outils .bo-ajout{gap:8px;padding:0 12px 0 14px}
+@container (max-width:519px){
+  .ov [data-fen] .barre-outils .recherche{flex:1 1 auto}
+  .ov.trame [data-fen] .barre-outils .bo-ajout{padding:0}
+  .ov [data-fen] .barre-outils .bo-lib{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}

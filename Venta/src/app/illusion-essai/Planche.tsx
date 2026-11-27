@@ -2,7 +2,7 @@
 
 import './planche.css';
 import { useLayoutEffect, useState } from 'react';
-import { Activite } from '@/features/illusion/activite/Activite';
+import { CorpsActivite } from '@/features/illusion/activite/Activite';
 import type { DonneesActivite } from '@/features/illusion/activite/useActivite';
 import { useApparence, type Matiere } from '@/features/illusion/apparence';
 import { Dock, Fenetre, usePanneau } from '@/features/illusion/dock/Dock';
@@ -16,7 +16,7 @@ import { LibelleValeur } from '../../features/illusion/elements/Champ';
 // Matière demandée par l'adresse du banc, posée avant la première peinture
 export function ReglerMatiere({ matiere }: { matiere?: Matiere }) {
   useLayoutEffect(() => {
-    if (matiere) useApparence.getState().choisirMatiere(matiere);
+    if (matiere) useApparence.getState().choisir({ matiere });
   }, [matiere]);
   return null;
 }
@@ -250,7 +250,7 @@ const AJOUT = (
 export function Planche() {
   return (
     <Dock id="essai-candidatures" principal="tableau" panneau="fiche">
-      <Activite donnees={ACTIVITE} cachees={['entretien']} />
+      <Fenetre id="activite" className="echos" aria-label="Activité"><CorpsActivite donnees={ACTIVITE} cachees={['entretien']} /></Fenetre>
       <Tableau />
       <Panneau
         onglets={[

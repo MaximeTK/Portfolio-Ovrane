@@ -1,69 +1,103 @@
-/* Recherche : un profil par carte, sans fond, séparées par le trait des tableaux. */
-.ov [data-fen=recherche] .cartes-r{display:flex;flex-direction:column;padding:0 14px}
-.ov [data-fen=recherche] .carte-r{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px 2px;border-bottom:1px solid rgb(var(--encre) / .1)}
-.ov.trame [data-fen=recherche] .carte-r{border-bottom-color:var(--surface-moyenne)}
-.ov [data-fen=recherche] .carte-r:last-child{border-bottom:0}
+/* Recherches : une rangée par recherche, sa fiche, ses critères en brouillon. */
 
-/* En-tête : le nom, son état, la ligne d'appui ; le bouton ⋯ à droite. */
-.ov [data-fen=recherche] .tete-r{display:flex;align-items:flex-start;gap:12px;min-width:0}
-.ov [data-fen=recherche] .titre-r{flex:1;min-width:0}
-.ov [data-fen=recherche] .nom-r{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:0;font-size:var(--t-titre,15px);font-weight:600;line-height:1.35;color:rgb(var(--encre))}
-.ov [data-fen=recherche] .appui-r{margin:2px 0 0;font-size:var(--t-petit,11.5px);line-height:1.4;color:rgb(var(--encre) / .6)}
-.ov.trame [data-fen=recherche] .nom-r{font-size:1.0625rem;color:var(--texte)}
-.ov.trame [data-fen=recherche] .appui-r{font-size:.875rem;color:var(--texte-2)}
-.ov [data-fen=recherche] .tete-r .menu-hote{flex:none}
-.ov [data-fen=recherche] .menu-option svg{flex:none;width:16px;height:16px}
-.ov [data-fen=recherche] .menu-option.rouge{color:rgb(var(--rouge))}
-.ov.trame [data-fen=recherche] .menu-option.rouge{color:var(--erreur)}
-.ov [data-fen=recherche] .separe-menu{margin:6px 0;border:0;border-top:1px solid rgb(var(--encre) / .12)}
-.ov.trame [data-fen=recherche] .separe-menu{border-top-color:var(--filet)}
+/* Teintes : active, en pause, un CV, un CV qui ne peut pas candidater. */
+.ov .r-on{--t:var(--ok)}.ov .r-pause{--t:var(--attente)}.ov .r-cv{--t:var(--info)}.ov .r-ko{--t:var(--erreur)}
 
-/* CV incomplet : un bandeau, son message et son bouton. */
-.ov [data-fen=recherche] .bandeau-r{display:flex;align-items:center;gap:12px;padding:6px 6px 6px 12px;border:1px solid rgb(var(--rouge) / .4);background:rgb(var(--rouge) / .08);font-size:var(--t-corps,12.5px);color:rgb(var(--rouge))}
-.ov [data-fen=recherche] .bandeau-r p{flex:1;min-width:0;margin:0}
-.ov [data-fen=recherche] .bandeau-r .action{flex:none;color:inherit}
-.ov.trame [data-fen=recherche] .bandeau-r{border-color:transparent;border-radius:8px;background:var(--erreur-douce);font-size:.875rem;color:var(--sur-erreur-douce)}
+/* Fenêtre : onglets d'états, sélection, puis la liste qui défile. */
+.ov [data-fen=recherche] .re-filtres{padding:0 8px}
+.ov [data-fen=recherche] .bande-sel{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:52px;padding:4px 6px 4px 16px;border-bottom:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--primaire);font-size:.875rem;color:var(--texte)}
+.ov [data-fen=recherche] .bande-sel .bs-n{margin-right:12px}
+.ov [data-fen=recherche] .bande-sel>.f-btn{margin-left:auto}
+.ov.trame [data-fen=recherche].tableau .bande-sel .action.rouge{display:inline-flex}
+.ov [data-fen=recherche] .liste-re{flex:1;min-height:0;display:flex;flex-direction:column;container:liste / inline-size}
+.ov.trame [data-fen=recherche] .defile{border-top:0}
+.ov [data-fen=recherche] .vide-liste{padding:32px 16px;text-align:center;font-size:.875rem;color:var(--texte-2)}
+/* Rangée étroite : le nom, ses lieux, ses CV ; l'état en haut à droite */
+.ov [data-fen=recherche] .lignes-tete{display:none}
+.ov [data-fen=recherche] .rch{display:grid;grid-template-columns:32px 52px minmax(0,1fr) auto;grid-template-areas:"h sw id eo" "h sw lx lx" "h sw cv cv";align-items:center;gap:4px 12px;padding:12px 16px;border-bottom:1px solid var(--filet);cursor:pointer}
+.ov [data-fen=recherche] .rch:hover{background:var(--surface-basse)}
+.ov [data-fen=recherche] .rch:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.ov [data-fen=recherche] .rch.coche{background:var(--selection)}
+.ov [data-fen=recherche] .rch.ouverte{background:var(--surface-moyenne);box-shadow:inset 2px 0 0 var(--primaire)}
+.ov:is(.th-verre,.th-sombre) [data-fen=recherche] .rch.ouverte .rch-nom{text-shadow:0 0 6px rgb(var(--encre) / .55)}
+/* L'hexagone coche la rangée : plein de sa teinte, la coche à sa place */
+.ov [data-fen=recherche] .rch>.hexa{grid-area:h;align-self:start}
+.ov [data-fen=recherche] .rch>.inter{grid-area:sw;align-self:start}
+.ov.trame [data-fen=recherche] .rch>.inter.seul{min-height:0}
+.ov [data-fen=recherche] .rch-id{grid-area:id;display:flex;flex-direction:column;min-width:0}
+.ov [data-fen=recherche] :is(.rch-nom,.rch-postes,.rch-txt,.rch-cv){min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-fen=recherche] .rch-nom{font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte)}
+.ov [data-fen=recherche] .rch.eca .rch-nom{color:var(--texte-2)}
+.ov [data-fen=recherche] :is(.rch-postes,.rch-lieux,.rch-cv){font-size:.8125rem;line-height:1.125rem;color:var(--texte-2)}
+.ov [data-fen=recherche] .rch-lieux{grid-area:lx;display:flex;align-items:center;gap:6px;min-width:0}
+.ov [data-fen=recherche] .rch-lieux>svg{flex:none;width:14px;height:14px}
+.ov [data-fen=recherche] .rch-lieux .lg{flex:none;padding:0 4px;border:1px solid var(--filet);font-size:.6875rem;line-height:1rem;color:var(--texte-2)}
+.ov.th-plein [data-fen=recherche] .rch-lieux .lg{border-radius:4px}
+.ov [data-fen=recherche] .rch-cv{grid-area:cv}
+.ov [data-fen=recherche] .rch-cv>span+span::before{content:", ";color:var(--texte-2)}
+.ov [data-fen=recherche] .rch-cv .ko{color:var(--erreur)}
+.ov [data-fen=recherche] .rch>.eo{grid-area:eo;align-self:start}
+/* Liste large : les colonnes et leurs noms, l'état collé à droite */
+@container liste (min-width:640px){
+  .ov [data-fen=recherche] :is(.rch,.lignes-tete){grid-template-columns:32px 52px minmax(180px,1.6fr) minmax(0,1fr) minmax(0,1fr) 104px;gap:4px 12px}
+  .ov [data-fen=recherche] .rch{grid-template-areas:"h sw id lx cv eo";padding:10px 16px}
+  .ov [data-fen=recherche] .rch>:is(.hexa,.inter,.eo){align-self:center}
+  .ov [data-fen=recherche] .lignes-tete{flex:none;display:grid;align-items:center;min-height:34px;padding:0 16px;border-bottom:1px solid var(--filet);font-size:.875rem;font-weight:500;color:var(--texte-2)}
+}
 
-/* Au repos : un libellé, puis la liste sur une ligne, à déplier. */
-.ov [data-fen=recherche] .listes-r{display:grid;grid-template-columns:132px minmax(0,1fr);gap:6px 16px;align-items:baseline;margin:0}
-.ov [data-fen=recherche] .listes-r dt{font-size:var(--t-petit,11px);font-weight:600;color:rgb(var(--encre) / .6)}
-.ov [data-fen=recherche] .listes-r dd{min-width:0;margin:0;font-size:var(--t-corps,12.5px);color:rgb(var(--encre) / .85)}
-.ov [data-fen=recherche] .listes-r dd.banni{color:rgb(var(--rouge))}
-.ov.trame [data-fen=recherche] .listes-r dt{font-size:.8125rem;color:var(--texte-2)}
-.ov.trame [data-fen=recherche] .listes-r dd{font-size:.875rem;color:var(--texte)}
-.ov.trame [data-fen=recherche] .listes-r dd.banni{color:var(--erreur)}
+/* Fiche : son en-tête, Active et les gestes, puis les critères qui défilent. */
+.ov .p-vue>.f-corps:has(>.re){display:flex;flex-direction:column;padding:0}
+.ov .re{flex:1;min-height:0;display:flex;flex-direction:column;container:re / inline-size}
+.ov .re .fe-meta .re-meta{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov .re .re-actions{flex:none;display:flex;align-items:center;gap:6px;padding:0 16px 12px}
+.ov .re .re-active{justify-content:flex-start;gap:10px;margin-right:auto}
+/* Fiche étroite : sans le mot Active, les gestes tiennent */
+@container re (max-width:379px){
+  .ov .re .re-active>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+.ov.trame .re .re-carre{width:44px;padding:0;border:1px solid var(--filet)}
+/* Plus précis que l'action pleine du thème, quel que soit l'ordre des feuilles */
+.ov.trame .re .action.re-enreg{padding:0 16px;border:1px solid var(--primaire);background:var(--primaire);color:var(--sur-primaire)}
+.ov.trame .re .action.re-enreg:hover{background:color-mix(in srgb,var(--primaire) 86%,var(--surface));color:var(--sur-primaire)}
+.ov.trame .re .action.re-enreg:disabled{border-color:var(--filet);background:var(--surface-moyenne);color:var(--texte-2)}
+.ov .re .re-corps{flex:1;min-height:0;display:flex;flex-direction:column;gap:16px;padding:16px;overflow-x:hidden;overflow-y:auto;border-top:1px solid var(--filet)}
+.ov :is(.re-corps,.re-form) .champ{margin:0}
+/* Critères : libellés en capitales espacées, comme la maquette */
+.ov.trame .re .champ>:is(label,.lib-champ){font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
+.ov .re-form{display:flex;flex-direction:column;gap:16px}
+.ov.trame .re-form .champ>.lib-champ{font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte)}
 
-/* En édition : le formulaire du site ; 16 px entre deux champs, partout. */
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r{display:flex;flex-direction:column;gap:16px}
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .section-f{display:flex;flex-direction:column;gap:16px}
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .section-f h3{margin:0}
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .champ{margin-bottom:0}
-/* Des champs à la mesure de leur contenu ; Langue, Départements et CV côte à côte. */
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .court-r{max-width:360px}
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .rangee-r{display:grid;grid-template-columns:minmax(0,200px) minmax(0,320px);gap:16px;align-items:start}
-@container (max-width:479px){.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .rangee-r{grid-template-columns:minmax(0,1fr)}}
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .attacher-r{flex:1 0 110px;min-width:0;height:24px;padding:0 4px;border:0;background:none;font:inherit;color:inherit}
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .attacher-r{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .attacher-r:focus{outline:none}
-.ov.trame :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .attacher-r{height:32px}
-/* Listes du formulaire : le menu du site, toujours sous son champ, à sa largeur. */
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .champ-lieu-r{position:relative}
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .choix-r{display:flex;width:100%}
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .choix-bouton-r{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;cursor:pointer}
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .choix-bouton-r svg{flex:none}
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .lieux{left:0;right:0;top:calc(100% + 2px);min-width:0;max-height:240px}
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .menu-cv-r{left:0;right:auto;top:calc(100% + 2px)}
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r :is(.lieux,.menu-cv-r) .menu-option{height:auto;min-height:32px;padding:6px 14px;white-space:normal;text-align:left}
-.ov.trame :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r :is(.lieux,.menu-cv-r) .menu-option{min-height:44px;font-size:.875rem}
-/* La sorte d'un lieu proposé, discrète au bout de sa ligne. */
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .lieux .sorte-l{margin-left:auto;padding-left:12px;font-size:var(--t-petit,11px);color:rgb(var(--encre) / .55)}
-.ov.trame :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .lieux .sorte-l{font-size:.75rem;color:var(--texte-2)}
-/* Verre : des champs creusés, un noir bleuté sans bordure. */
-.ov.th-verre :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .saisie{background:rgba(0,10,30,.32);border-color:transparent;box-shadow:none}
-/* Au focus : une bordure blanche de 1,5 px, sans lueur. */
-.ov.th-verre :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r :is(.saisie:focus,.saisie:focus-within){outline:1.5px solid rgb(var(--encre));outline-offset:-1.5px;background:rgba(0,10,30,.42);box-shadow:none}
-/* Puces : gris-blanc pleines, comme les rouges des termes à éviter. */
-.ov.trame :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .puce:not(.banni,.incomplet,.ajout){background:var(--surface-moyenne);border-color:var(--surface-moyenne);color:var(--texte)}
-.ov.th-verre :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .form-r .puce:not(.banni,.incomplet,.ajout){background:rgb(var(--encre) / .14);border-color:transparent}
-.ov :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .puce.banni{border-color:rgb(var(--rouge) / .45);color:rgb(var(--rouge))}
-.ov.trame :is([data-fen=recherche],[data-fen=recherche]~[data-fen^=panneau]) .puce.banni{background:var(--erreur-douce);border-color:var(--erreur-douce);color:var(--erreur)}
+/* Puces : gris-blanc pleines, rouges pour les termes à éviter. */
+.ov :is(.re,.re-form) .puce.banni{border-color:rgb(var(--rouge) / .45);color:rgb(var(--rouge))}
+.ov.trame :is(.re,.re-form) .puce.banni{background:var(--erreur-douce);border-color:var(--erreur-douce);color:var(--erreur)}
+.ov.trame :is(.re,.re-form) .puce:not(.banni,.incomplet,.ajout){background:var(--surface-moyenne);border-color:var(--surface-moyenne);color:var(--texte)}
+.ov.th-verre :is(.re,.re-form) .puce:not(.banni,.incomplet,.ajout){background:rgb(var(--encre) / .14);border-color:transparent}
+/* Lieux proposés : le menu du site, sous son champ, à sa largeur. */
+.ov .re .champ-lieu-r{position:relative}
+.ov .re .champ-lieu-r .lieux{left:0;right:0;top:calc(100% + 2px);min-width:0;max-height:240px}
+.ov .re .champ-lieu-r .lieux .menu-option{height:auto;min-height:32px;padding:6px 14px;white-space:normal;text-align:left}
+.ov.trame .re .champ-lieu-r .lieux .menu-option{min-height:44px;font-size:.875rem}
+.ov .re .champ-lieu-r .sorte-l{margin-left:auto;padding-left:12px;font-size:var(--t-petit,11px);color:var(--texte-2)}
+
+/* Langue des offres : un choix par langue, le retenu teinté. */
+.ov .re-choix{display:flex;flex-wrap:wrap;gap:6px}
+.ov .re-choix .choix{display:inline-flex;align-items:center;height:36px;padding:0 12px;font-size:.875rem;font-weight:500;color:var(--texte-2);cursor:pointer}
+.ov .re-choix .choix.actif{color:var(--sur-primaire-doux)}
+
+/* Profils de CV : une rangée par CV, cochée s'il postule ; son lien à côté. */
+.ov .re-cvs{display:flex;flex-direction:column;gap:4px}
+.ov .re-cv{display:flex;align-items:center;gap:4px;min-width:0}
+.ov .re-cv .cv-b{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:44px;padding:0 10px 0 6px;border:1px solid var(--filet);background:none;color:var(--texte-2);text-align:left}
+.ov.th-plein .re-cv .cv-b{border-radius:8px}
+.ov .re-cv .cv-b:hover{border-color:var(--contour)}
+.ov .re-cv .cv-b .hexa{width:28px;height:24px;font-size:.625rem}
+.ov .re-cv .cv-slug{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.75rem}
+.ov .re-cv .cv-ko{flex:none;font-size:.75rem;color:var(--erreur);white-space:nowrap}
+.ov .re-cv .cv-coche{flex:none;display:grid;place-items:center;width:20px;height:20px;border:1.5px solid var(--contour);color:transparent}
+.ov.th-plein .re-cv .cv-coche{border-radius:4px}
+.ov .re-cv .cv-coche svg{width:13px;height:13px}
+.ov .re-cv .cv-b[aria-pressed=true]{border-color:var(--primaire);background:var(--selection);color:var(--texte)}
+.ov .re-cv .cv-b[aria-pressed=true] .cv-coche{border-color:var(--primaire);background:var(--primaire);color:var(--sur-primaire)}
+.ov.trame .re-cv .re-cv-lien{flex:none;width:44px;padding:0;color:var(--texte-2)}
+.ov .re-cv .re-cv-lien svg{width:16px;height:16px}
+.ov .re-cvs>.puce.ajout{align-self:flex-start}

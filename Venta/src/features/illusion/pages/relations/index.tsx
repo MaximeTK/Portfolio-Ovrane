@@ -10,7 +10,7 @@ import type { ProprietesPage } from '../liste';
 import { useEchap, useGeste } from '../commun';
 import { Action } from '../../elements/Action';
 import { useOuvreur } from '../../elements/Groupes';
-import { Champ, Interrupteur, SectionFiche } from '../../elements/Champ';
+import { Champ, Interrupteur, SectionFiche, LIMITES } from '../../elements/Champ';
 import { ICONES } from '../../elements/icones';
 import { ChampRecherche } from '../../elements/ChampRecherche';
 import { useAvis, type Dire } from '../../elements/Avis';
@@ -393,6 +393,8 @@ function FicheRelation({ numero, donnees, dire, relire }: ProprietesFicheRelatio
   useGarder('relations', { [`fiche-${numero}`]: fiche, appels });
   const [occupe, setOccupe] = useState(false);
   const [confirmer, setConfirmer] = useState(false);
+  // La saisie du formulaire diffère de la fiche lue
+  const [change, setChange] = useState(false);
   const formulaire = useId();
   useEffect(() => {
     let vivant = true;
@@ -446,27 +448,32 @@ function FicheRelation({ numero, donnees, dire, relire }: ProprietesFicheRelatio
         <Confirmer question={`Supprimer la fiche de ${fiche.nom} ?`} detail="Ses liens et ses échanges propres sont effacés." action="Supprimer"
           occupe={occupe} onAnnuler={() => setConfirmer(false)} onConfirmer={() => void supprimer()} />
       )}
-      <CorpsFiche fiche={fiche} donnees={donnees} appels={appels} occupe={occupe} dire={dire} geste={geste} formulaire={formulaire}
+      <CorpsFiche fiche={fiche} donnees={donnees} appels={appels} occupe={occupe} dire={dire} geste={geste} formulaire={formulaire} changer={setChange}
         ouvrirFiche={(n) => ouvrir('fiche', String(n))} />
       <AuPied>
         <Action className="gauche" rouge icone={ICONES.supprimer} aria-haspopup="dialog" onClick={() => setConfirmer(true)}>Supprimer la fiche
         </Action>
-        <Action plein iconeApres={ICONES.coche} type="submit" form={formulaire} disabled={occupe}>Enregistrer la fiche</Action>
+        <Action plein className="enregistrer" type="submit" form={formulaire} disabled={occupe || !change}>Enregistrer la fiche</Action>
       </AuPied>
     </>
   );
 }
 
 // Les champs d'une fiche, vierges pour une personne neuve ; Entrée enregistre
-function Formulaire({ id, fiche, envoyer }: { id: string; fiche: Fiche | null; envoyer: (champs: Record<string, unknown>) => void }) {
+function Formulaire({ id, fiche, envoyer, changer }: {
+  id: string; fiche: Fiche | null; envoyer: (champs: Record<string, unknown>) => void; changer?: (change: boolean) => void;
+}) {
   const depart = () => Object.fromEntries(CHAMPS.map(([cle, , genre]) => {
     const v = fiche?.[cle];
     return [cle, genre === 'liste' ? ((v as string[] | undefined) ?? []).join(', ') : ((v as string | undefined) ?? '')];
   })) as Record<Cle, string>;
   const [valeurs, setValeurs] = useState(depart);
+  // Le pied de la fenêtre sait si la saisie diffère de la fiche lue
+  const change = JSON.stringify(valeurs) !== JSON.stringify(depart());
+  useEffect(() => changer?.(change), [change, changer]);
   const champ = (cle: Cle) => {
     const [, libelle, genre] = CHAMPS.find((c) => c[0] === cle)!;
-    const attributs = { id: `${id}-${cle}`, className: 'saisie', value: valeurs[cle],
+    const attributs = { id: `${id}-${cle}`, className: 'saisie', value: valeurs[cle], maxLength: genre === 'long' ? LIMITES.note : LIMITES.adresse,
       onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setValeurs((v) => ({ ...v, [cle]: e.target.value })) };
     return (
       <Champ pour={`${id}-${cle}`} libelle={libelle}>
@@ -491,11 +498,11 @@ function Formulaire({ id, fiche, envoyer }: { id: string; fiche: Fiche | null; e
 
 type ProprietesFiche = {
   fiche: Fiche; donnees: Donnees | null; appels: AppelCourt[]; occupe: boolean; dire: Dire;
-  geste: (faire: () => Promise<Fiche>, texte?: string) => Promise<boolean>; formulaire: string; ouvrirFiche: (n: number) => void;
+  geste: (faire: () => Promise<Fiche>, texte?: string) => Promise<boolean>; formulaire: string; changer: (change: boolean) => void; ouvrirFiche: (n: number) => void;
 };
 
 // `formulaire` : l'id propre à la fenêtre, que son pied vise
-function CorpsFiche({ fiche, donnees, appels, occupe, dire, geste, formulaire, ouvrirFiche }: ProprietesFiche) {
+function CorpsFiche({ fiche, donnees, appels, occupe, dire, geste, formulaire, changer, ouvrirFiche }: ProprietesFiche) {
   const [vers, setVers] = useState('');
   const [nature, setNature] = useState('');
   const [note, setNote] = useState('');
@@ -538,7 +545,7 @@ function CorpsFiche({ fiche, donnees, appels, occupe, dire, geste, formulaire, o
           )}
         </SectionFiche>
       ) : null}
-      <Formulaire key={`${fiche.numero}-${JSON.stringify(CHAMPS.map(([c]) => fiche[c]))}`} id={formulaire} fiche={fiche}
+      <Formulaire key={`${fiche.numero}-${JSON.stringify(CHAMPS.map(([c]) => fiche[c]))}`} id={formulaire} fiche={fiche} changer={changer}
         envoyer={(c) => void geste(() => appeler<Fiche>(chemin, { methode: 'PUT', corps: c }), 'Fiche enregistrée.')} />
       <SectionFiche titre="Liens">
         {fiche.liens.length ? (
@@ -554,15 +561,15 @@ function CorpsFiche({ fiche, donnees, appels, occupe, dire, geste, formulaire, o
           </ul>
         ) : <p className="texte-f">Aucun lien.</p>}
         <form className="rangee-r" aria-label="Relier à une personne" onSubmit={(e) => { e.preventDefault(); void relier(); }}>
-          <input className="saisie" list={`${formulaire}-noms`} placeholder="Relier à…" aria-label="Relier à" value={vers} onChange={(e) => setVers(e.target.value)} />
+          <input className="saisie" list={`${formulaire}-noms`} placeholder="Relier à…" maxLength={LIMITES.ligne} aria-label="Relier à" value={vers} onChange={(e) => setVers(e.target.value)} />
           <datalist id={`${formulaire}-noms`}>{autres.map((p) => <option key={p.numero} value={p.nom} />)}</datalist>
-          <input className="saisie" placeholder="ami, collègue, frère…" aria-label="Nature du lien" value={nature} onChange={(e) => setNature(e.target.value)} />
+          <input className="saisie" placeholder="ami, collègue, frère…" maxLength={LIMITES.mot} aria-label="Nature du lien" value={nature} onChange={(e) => setNature(e.target.value)} />
           <Action type="submit" disabled={occupe}>Relier</Action>
         </form>
       </SectionFiche>
       <SectionFiche titre="Échanges">
         <div className="rangee-r deux">
-          <textarea className="saisie" rows={2} placeholder="Une note : ce qu'elle vous a dit, ce qu'elle devient…" aria-label="Note" value={note} onChange={(e) => setNote(e.target.value)} />
+          <textarea className="saisie" rows={2} placeholder="Une note : ce qu'elle vous a dit, ce qu'elle devient…" aria-label="Note" maxLength={LIMITES.note} value={note} onChange={(e) => setNote(e.target.value)} />
           <Action disabled={occupe} onClick={() => void noter()}>{noteEnCours ? 'La fiche se met à jour…' : 'Ajouter la note'}</Action>
         </div>
         {appels.length > 0 && (

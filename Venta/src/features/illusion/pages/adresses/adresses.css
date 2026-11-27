@@ -7,7 +7,7 @@
 .ov [data-fen=adresses] thead th:nth-child(4){width:70px}
 .ov [data-fen=adresses] thead th:nth-child(5){width:104px}
 .ov [data-fen=adresses] td .action{height:26px;font-size:var(--t-corps,12px)}
-.ov [data-fen=adresses] tr.vide-f td{height:auto;padding:16px 20px;white-space:normal;color:rgb(var(--encre) / .6)}
+.ov [data-fen=adresses] tr.vide-f td{height:auto;padding:16px 20px;white-space:normal;color:rgb(var(--encre) / var(--opaque, .6))}
 .ov [data-fen=adresses] tr.vide-f:hover td{background:none}
 /* L'avis du dernier geste, posé au bas de la fenêtre ; un clic le ferme. */
 .ov [data-fen=adresses] .avis{position:absolute;left:14px;right:14px;bottom:14px;z-index:6;margin:0;padding:9px 12px;border-left:2px solid rgb(var(--encre));background:rgb(var(--sombre-14) / .92);font-size:var(--t-corps,12.5px);line-height:1.4;color:rgb(var(--encre));cursor:pointer;overflow-wrap:anywhere}

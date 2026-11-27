@@ -10,11 +10,12 @@ import { Fenetre, usePanneau } from '../../dock/Dock';
 import { AuPied, Panneau, type Onglet } from '../../dock/Panneau';
 import type { ProprietesPage } from '../liste';
 import { surEntree, useEtatVeille, useGestesStock, useParametresVeille, useProfilsVeille, type Cycle, type Jobboard, type Parametres } from '../offres/commun';
-import { useEchap } from '../commun';
+import { useEchap, useLecture } from '../commun';
+import { useSondage } from '../../activite/sondage';
 import { Action } from '../../elements/Action';
 import { useAvis } from '../../elements/Avis';
 import { ouvrable } from '../../elements/Case';
-import { Champ, Interrupteur, ChampSaisie, ChampListe, OptionsModele, SectionFiche } from '../../elements/Champ';
+import { Champ, Interrupteur, ChampSaisie, ChampListe, OptionsModele, SectionFiche, LIMITES } from '../../elements/Champ';
 import { ActionOnglet } from '../../elements/Groupes';
 import { ICONES } from '../../elements/icones';
 import { PLATEFORMES, dateUtc, heure, jourMoisIso, libelleSource, message } from '../../elements/format';
@@ -62,6 +63,9 @@ function etatCles(nom: string, p: Parametres | null) {
   return `${posees.map((c) => c.libelle).join(', ')} seule`;
 }
 
+// Demande d'un compte : la page d'offres d'une fiche, pour la veille globale
+type Demande = { siren: string; nom: string; url: string; statut: 'en_attente' | 'acceptee' | 'refusee'; demandeurs?: number };
+
 export default function PageVeille(_: ProprietesPage) {
   return (
     <PageDock id="veille" principal="veille" panneau="plateforme">
@@ -83,7 +87,7 @@ function Veille() {
     if (onglet === 'plateforme' && objet === null) ouvrir('plateforme', 'france_travail');
   }, [onglet, objet, ouvrir]);
 
-  const { parametres, enregistrer } = useParametresVeille('veille', dire);
+  const { parametres, enregistrer, relire: relireParametres } = useParametresVeille('veille', dire);
   const veilles = useProfilsVeille(parametres, enregistrer);
   const reglages = useReglages(parametres, enregistrer);
 
@@ -114,6 +118,22 @@ function Veille() {
     }
   };
   const basculerJobboard = (rang: number, actif: boolean) => enregistrer({ jobboards: (parametres?.jobboards ?? []).map((j, i) => (i === rang ? { ...j, actif } : j)) });
+  // Demandes des comptes : en attente d'abord, puis les dernières tranchées
+  const demandes = useLecture<{ demandes: Demande[] }>('veille', 'demandes', '/veille/demandes');
+  useSondage(demandes.relire, 10000);
+  const trancher = async (d: Demande, choix: 'accepter' | 'refuser') => {
+    try {
+      await appeler(`/veille/demandes/${d.siren}/${choix}`, { methode: 'POST' });
+      dire(choix === 'accepter' ? `${d.nom} rejoint la veille globale.` : `Demande de ${d.nom} refusée.`);
+      // Acceptée, sa page d'offres rejoint les jobboards : la liste se relit
+      if (choix === 'accepter') relireParametres();
+    } catch (e) {
+      dire(message(e), true);
+    }
+    demandes.relire();
+  };
+  const listeDemandes = demandes.lu?.demandes ?? [];
+  const enAttente = listeDemandes.filter((d) => d.statut === 'en_attente').length;
 
   const cycle = etat?.cycle ?? {};
   const date = cycle.date ? dateUtc(cycle.date) : null;
@@ -221,6 +241,28 @@ function Veille() {
               })}
             </div>
           </section>
+          <section className="bloc-v" aria-label="Demandes">
+            <div className="bloc-tete">
+              <h3 className="etiquette">Demandes</h3>
+              <span className="compteur">{enAttente} en attente</span>
+            </div>
+            <ul className="demandes-l">
+              {listeDemandes.map((d) => (
+                <li key={d.siren} className={d.statut === 'en_attente' ? undefined : 'tranchee'}>
+                  <b title={d.nom}>{d.nom || d.siren}</b>
+                  <span className="d" title={d.url}>{d.url.replace(/^https?:\/\/(www\.)?/i, '')}</span>
+                  <span>{d.statut === 'en_attente' ? `${d.demandeurs ?? 1} compte${(d.demandeurs ?? 1) > 1 ? 's' : ''}` : d.statut === 'acceptee' ? 'acceptée' : 'refusée'}</span>
+                  {d.statut === 'en_attente' ? (
+                    <span className="actions">
+                      <Action icone={ICONES.valider} onClick={() => trancher(d, 'accepter')}>Accepter</Action>
+                      <Action icone={ICONES.croix} onClick={() => trancher(d, 'refuser')}>Refuser</Action>
+                    </span>
+                  ) : <span />}
+                </li>
+              ))}
+              {!listeDemandes.length && <li className="vide">{demandes.erreur || 'Aucune demande.'}</li>}
+            </ul>
+          </section>
           <section className="bloc-v" aria-label="Jobboards fouillés">
             <div className="bloc-tete">
               <h3 className="etiquette">Jobboards fouillés</h3>
@@ -311,7 +353,7 @@ function Plateforme({ nom, parametres, cycle, enregistrer }: { nom: string; para
       ) : (
         <p className="texte-f">{libelleSource(nom)} se lit sans clé : chaque profil de veille dit s&apos;il l&apos;interroge.</p>
       )}
-      <AuPied><Action plein iconeApres={ICONES.fleche_pages} disabled={!change} onClick={sauver}>Enregistrer</Action></AuPied>
+      <AuPied><Action plein className="enregistrer" disabled={!change} onClick={sauver}>Enregistrer</Action></AuPied>
     </div>
   );
 }
@@ -366,7 +408,7 @@ function useReglages(parametres: Parametres | null, enregistrer: (m: Partial<Par
   const pied = (
     <>
       <Action className="gauche" disabled={!change} onClick={reprendre}>Annuler</Action>
-      <Action plein iconeApres={ICONES.fleche_pages} disabled={!change} onClick={sauver}>Enregistrer</Action>
+      <Action plein className="enregistrer" disabled={!change} onClick={sauver}>Enregistrer</Action>
     </>
   );
   const admin = {
@@ -380,7 +422,7 @@ function useReglages(parametres: Parametres | null, enregistrer: (m: Partial<Par
     pied: (
       <>
         <Action className="gauche" disabled={!changeModele} onClick={() => setForm((f) => ({ ...f, veille_tri_modele: modeleLu ?? '' }))}>Annuler</Action>
-        <Action plein iconeApres={ICONES.fleche_pages} disabled={!changeModele} onClick={() => void enregistrer({ veille_tri_modele: modele })}>Enregistrer</Action>
+        <Action plein className="enregistrer" disabled={!changeModele} onClick={() => void enregistrer({ veille_tri_modele: modele })}>Enregistrer</Action>
       </>
     ),
   };
@@ -423,7 +465,7 @@ function Catalogue({ id, codes, changer }: { id: string; codes: string[]; change
           <span key={c} className="puce"><b>{c}</b>{libelles[c]}<button type="button" aria-label={`Retirer ${libelles[c] || c}`} onClick={() => changer(codes.filter((x) => x !== c))}>{ICONES.croix}</button></span>
         ))}
         <input
-          id={id} type="search" role="combobox" placeholder="Ajouter…" autoComplete="off" value={q} aria-autocomplete="list" aria-expanded={trouves.length > 0} aria-controls={`${id}-liste`}
+          id={id} type="search" role="combobox" placeholder="Ajouter…" autoComplete="off" maxLength={LIMITES.ligne} value={q} aria-autocomplete="list" aria-expanded={trouves.length > 0} aria-controls={`${id}-liste`}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && trouves[0]) {
@@ -480,7 +522,7 @@ function EditionJobboard({ origine, liste, enregistrer, ajoute }: { origine: Job
       <p className="aide-champ">Chaque recherche des profils actifs y est menée, navigateur piloté ; la première récolte apprend la recette du site avec le modèle, les suivantes la rejouent sans lui.</p>
       <AuPied>
           {origine && <Action className="gauche" rouge icone={ICONES.vider} onClick={retirer}>Retirer</Action>}
-          <Action plein iconeApres={ICONES.fleche_pages} disabled={!change || !form.url.trim()} onClick={sauver}>Enregistrer</Action>
+          <Action plein className="enregistrer" disabled={!change || !form.url.trim()} onClick={sauver}>Enregistrer</Action>
       </AuPied>
     </div>
   );

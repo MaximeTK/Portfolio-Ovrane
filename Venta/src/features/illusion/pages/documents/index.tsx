@@ -1,25 +1,23 @@
 'use client';
 
 import './documents.css';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { appeler, telecharger } from '../../api';
 import { aOublier, ecrireBrouillon, lireBrouillon, repris, useGarder } from '../../stockage';
 
 import { useSondage } from '../../activite/sondage';
-import { Fenetre, usePanneau } from '../../dock/Dock';
-import { Confirmer } from '../../dock/Panneau';
+import { Fenetre, usePanneau, type ArbreDepart } from '../../dock/Dock';
+import { BoutonFermer, Confirmer } from '../../dock/Panneau';
 import type { ProprietesPage } from '../liste';
 import { ApercuPage, RELAIS, useAvis } from './commun';
 import { PanneauDocuments } from './panneaux';
 
 import { Action } from '../../elements/Action';
-import { Case } from '../../elements/Case';
+import { BarreOutils } from '../../elements/BarreOutils';
 import { ICONES } from '../../elements/icones';
-import { ActionSupprimer } from '../../elements/Action';
-import { message, quand, sansJson } from '../../elements/format';
+import { jourMois, message, quand, sansJson } from '../../elements/format';
 import { ActionOnglet, useOuvreur } from '../../elements/Groupes';
-import { MenuFiltre } from '../../elements/Menu';
-import { ChampRecherche } from '../../elements/ChampRecherche';
+import { Menu, MenuFiltre, useMenu } from '../../elements/Menu';
 import { PageDock } from '../../activite/PageDock';
 
 // Une pièce de la galerie telle que /productions la rend
@@ -37,6 +35,10 @@ export type Genre = 'cv' | 'lettre' | 'spontanes';
 // Ce que montre la galerie : un genre, ou tous à la fois
 export type TypeGalerie = 'tous' | Genre;
 const TYPES: { cle: TypeGalerie; libelle: string }[] = [{ cle: 'tous', libelle: 'Tous' }, { cle: 'cv', libelle: 'CV' }, { cle: 'lettre', libelle: 'Lettres' }, { cle: 'spontanes', libelle: 'CV spontanés' }];
+// Séparer par : la clé des parties ; « Aucun » rend une seule grille
+export type Separation = 'date' | 'entreprise' | 'poste' | 'statut' | 'type' | 'aucun';
+const SEPARATIONS: { cle: Separation; libelle: string }[] = [{ cle: 'date', libelle: 'Date' }, { cle: 'entreprise', libelle: 'Entreprise' },
+  { cle: 'poste', libelle: 'Poste' }, { cle: 'statut', libelle: 'Statut' }, { cle: 'type', libelle: 'Type' }, { cle: 'aucun', libelle: 'Aucun' }];
 export type Modele = { nom: string; destination: string; profil: string; poste: string; competences: string[]; constructeur: boolean; fond: string; palette: string[]; cv: string };
 export type Parametres = {
   constructeur_fond: string; constructeur_palette: string[]; constructeur_modele: string; constructeur_prompt_lettre: string;
@@ -53,7 +55,14 @@ const FORMULAIRE_VIDE: Formulaire = { offre: '', entreprise: '', poste: '', prof
 // Le CV et la lettre partagent tous leurs champs, sauf la palette et la langue
 const communs = (f: Partial<Formulaire>) => Object.fromEntries(Object.entries(f).filter(([c]) => c !== 'palette' && c !== 'langue')) as Partial<Formulaire>;
 export const MODELE_VIDE = { nom: '', destination: '', profil: '', poste: '', competences: [], constructeur: true, fond: '', palette: [], cv: '', original: '' };
-const clePiece = (p: Production) => `${p.candidature}:${p.nature}`;
+export const clePiece = (p: Production) => `${p.candidature}:${p.nature}`;
+// Ce qu'une pièce a donné, en néon : la réponse d'abord, sinon l'envoi
+const ENVOIS: Record<string, [string, string]> = {
+  POSTULEE: ['Envoyée', 'ep-envoi'], PRETE: ['Prête', 'ep-afaire'], A_LA_MAIN: ['À la main', 'ep-afaire'], ECHEC: ['Échec', 'ep-echec'],
+  INADAPTEE: ['Inadaptée', 'ep-neutre'], IGNOREE: ['Écartée', 'ep-neutre'], EN_COURS: ['En cours', 'ep-essai'],
+};
+const REPONSES: Record<string, [string, string]> = { reponse: ['Réponse reçue', 'ep-reponse'], positive: ['Réponse positive', 'ep-entretien'], refus: ['Refus', 'ep-refus'] };
+export const etatPiece = (p: Production): [string, string] => (p.essai ? ['Essai', 'ep-essai'] : REPONSES[p.reponse] ?? ENVOIS[p.statut] ?? [p.statut || '—', 'ep-neutre']);
 
 // Pièces lues par clé, pour qu'une fenêtre retrouve la sienne
 const PIECES = new Map<string, Production>();
@@ -76,7 +85,11 @@ function useDocuments(admin: boolean) {
   const [parametres, setParametres] = useState(() => repris<Parametres | null>('documents:parametres', null));
   const [profils, setProfils] = useState(() => repris<string[]>('documents:profils', []));
   const [etats, setEtats] = useState(() => repris<Record<NomAtelier, EtatAtelier | null>>('documents:etats', { constructeur: null, lettre: null }));
-  useGarder('documents', { genre, filtres, lot, total, options, parametres, profils, etats });
+  // Séparer par et l'ordre ; par date, le serveur lit les plus anciennes
+  const [separer, setSeparer] = useState(() => repris<Separation>('documents:separer', 'date'));
+  const [inverse, setInverse] = useState(() => repris<boolean>('documents:inverse', false));
+  const ordre = (separer === 'date' || separer === 'aucun') && inverse ? 'asc' : 'desc';
+  useGarder('documents', { genre, filtres, lot, total, options, parametres, profils, etats, separer, inverse });
   // Sélection : `tout` coché, `ids` en sont les exceptions ; sinon les pièces cochées
   const [selection, setSelection] = useState<{ tout: boolean; ids: Set<string> }>(() => ({ tout: false, ids: new Set() }));
   const [formulaires, setFormulaires] = useState<Record<NomAtelier, Formulaire>>({ constructeur: FORMULAIRE_VIDE, lettre: FORMULAIRE_VIDE });
@@ -99,6 +112,7 @@ function useDocuments(admin: boolean) {
       params.set('genre', g === 'tous' ? '' : g);
       params.set('depart', String(depuis?.suivant ?? 0));
       params.set('taille', String(lignes));
+      params.set('ordre', ordre);
       const lu = await appeler<Lot>(`/productions?${params}`);
       if (n !== generation.current) return null;
       lu.lignes.forEach((p) => PIECES.set(clePiece(p), p));
@@ -111,7 +125,7 @@ function useDocuments(admin: boolean) {
     } finally {
       if (n === generation.current) chargement.current = false;
     }
-  }, [requete, dire]);
+  }, [requete, dire, ordre]);
 
   // `lignes` à 0 vide la galerie ; sinon elle se relit, 200 lignes au plus
   const relireTout = useCallback(async (g: TypeGalerie, f: Filtres, lignes = 0) => {
@@ -255,39 +269,58 @@ function useDocuments(admin: boolean) {
 
   return {
     admin, dire, avis, genre, setGenre, creation, setCreation, filtres, setFiltres, nFiltres, lot, total, options, selection, setSelection, piece: (cle: string) => PIECES.get(cle),
+    separer, setSeparer, inverse, setInverse,
     marquerAjoutee, parametres, setParametres, profils, etats, formulaires, changerFormulaire, executer, vierge, viderModele: () => setVierge((n) => n + 1),
     charger, supprimer, enregistrer,
   };
 }
 export type Documents = ReturnType<typeof useDocuments>;
 
+const TEL = '(max-width: 599px)';
+const suivreTel = (f: () => void) => {
+  const m = window.matchMedia(TEL);
+  m.addEventListener('change', f);
+  return () => m.removeEventListener('change', f);
+};
+// Téléphone : la fiche prend toute la largeur, la galerie revient à sa fermeture
+const ARBRE: ArbreDepart = (zone, style, { ecart }) => {
+  const lp = parseFloat(style.getPropertyValue('--panneau')) || 440;
+  return { dir: 'row', enfants: [{ id: 'galerie' }, { id: 'panneau' }], parts: window.matchMedia(TEL).matches ? [0, zone.w] : [Math.max(zone.w - lp - ecart, 470), lp] };
+};
+
 export default function PageDocuments({ compte }: ProprietesPage) {
   const d = useDocuments(compte.admin);
+  // Sans minimum sur téléphone : la galerie s'efface derrière la fiche ouverte
+  const tel = useSyncExternalStore(suivreTel, () => window.matchMedia(TEL).matches, () => false);
   return (
-    <PageDock id="documents" principal="galerie" fenetres={{ galerie: { mini: [470, 300] } }} panneau={null}>
+    <PageDock id="documents" principal="galerie" arbre={ARBRE} fenetres={{ galerie: { mini: [tel ? 0 : 470, 300] } }} panneau={null}>
       <Galerie d={d} />
       <PanneauDocuments d={d} />
     </PageDock>
   );
 }
 
-// Colonnes selon la largeur ; la hauteur suit la page A4, la suite défile
-// 170 px : plus de pièces à l'écran ; la bande fait 42 px sous la page
-const LARGEUR_MIN = 170, ECART = 14, BANDE = 42;
+// Cartes façon Drive : 236 px au moins, en-tête et pied fixes, aperçu en 4 : 3
+const CARTE_MIN = 236;
+const CARTES = { large: { ecart: 14, tete: 48, pied: 40, marge: 10 }, compact: { ecart: 10, tete: 42, pied: 34, marge: 8 } };
+// Parties : leur en-tête, l'air sous lui, l'écart entre deux parties
+const TETE_PARTIE = 44, SOUS_TETE = 10, ENTRE_PARTIES = 16;
 function useGrille(galerie: React.RefObject<HTMLDivElement | null>) {
-  const [grille, setGrille] = useState({ cols: 6, haut: 300 });
+  const [grille, setGrille] = useState({ cols: 4, carte: 320, ecart: 14 });
   useLayoutEffect(() => {
     const el = galerie.current;
     if (!el) return;
     const poser = () => {
       const s = getComputedStyle(el);
       const l = el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
-      const cols = Math.max(1, Math.floor((l + ECART) / (LARGEUR_MIN + ECART)));
+      const compact = l < 520, c = CARTES[compact ? 'compact' : 'large'];
+      const cols = compact ? 2 : Math.max(1, Math.floor((l + c.ecart) / (CARTE_MIN + c.ecart)));
+      // La carte : en-tête, aperçu en 4 : 3 dans ses marges, pied et bords
+      const carte = Math.round(c.tete + c.pied + 2 + ((l - c.ecart * (cols - 1)) / cols - 2 * c.marge) * 0.75);
+      el.toggleAttribute('data-compact', compact);
       el.style.setProperty('--cols', String(cols));
-      // Une rangée : la page A4 entière à la largeur d'une colonne, puis sa bande
-      const haut = ((l - ECART * (cols - 1)) / cols) * 297 / 210 + BANDE;
-      el.style.setProperty('--haut', `${haut}px`);
-      setGrille((g) => (g.cols === cols && g.haut === haut ? g : { cols, haut }));
+      el.style.setProperty('--carte', `${carte}px`);
+      setGrille((g) => (g.cols === cols && g.carte === carte && g.ecart === c.ecart ? g : { cols, carte, ecart: c.ecart }));
     };
     poser();
     const obs = new ResizeObserver(poser);
@@ -297,34 +330,40 @@ function useGrille(galerie: React.RefObject<HTMLDivElement | null>) {
   return grille;
 }
 
-// La rangée d'outils se replie par paliers tant qu'elle déborde
-function useRepli(outils: React.RefObject<HTMLDivElement | null>) {
-  const ajuster = useCallback(() => {
-    const el = outils.current;
-    if (!el) return;
-    let n = 0;
-    el.dataset.repli = '0';
-    while (n < 3 && el.scrollWidth > el.clientWidth + 1) el.dataset.repli = String(++n);
-  }, [outils]);
-  useLayoutEffect(ajuster);
-  useLayoutEffect(() => {
-    const el = outils.current;
-    if (!el) return;
-    const obs = new ResizeObserver(ajuster);
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [outils, ajuster]);
-}
+const nombre = (n: number) => n.toLocaleString('fr-FR');
+// Le jour d'une pièce : « Aujourd'hui », « Hier », sinon en toutes lettres
+const jourDe = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const nomDuJour = (cle: string): [string, string] => {
+  if (!cle) return ['Sans date', ''];
+  const [a, m, j] = cle.split('-').map(Number), d = new Date(a, m - 1, j), auj = new Date();
+  const ecart = Math.round((new Date(auj.getFullYear(), auj.getMonth(), auj.getDate()).getTime() - d.getTime()) / 86_400_000);
+  const long = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', ...(a === auj.getFullYear() ? {} : { year: 'numeric' }) });
+  if (ecart === 0) return ["Aujourd'hui", long];
+  if (ecart === 1) return ['Hier', long];
+  return [long[0].toUpperCase() + long.slice(1), ''];
+};
+const CLES_PARTIE: Record<Exclude<Separation, 'aucun'>, (p: Production) => string> = {
+  date: (p) => jourDe(p.date), entreprise: (p) => p.entreprise || '—', poste: (p) => p.poste || '(sans intitulé)',
+  statut: (p) => etatPiece(p)[0], type: (p) => (p.nature === 'cv' ? 'CV' : 'Lettres'),
+};
+type Tuile = { modele: Modele } | { piece: Production };
+type Partie = { cle: string; lib: string; sous: string; classe: string; titre: boolean; elements: Tuile[] };
+// Plus récents ou plus anciens d'abord : deux flèches opposées
+const ICONE_ORDRE = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" /></svg>;
 
 function Galerie({ d }: { d: Documents }) {
   const { onglet, objet, ouvrir, estOuvert } = usePanneau();
   const ouvreur = useOuvreur();
   const [confirmer, setConfirmer] = useState(false);
+  // Une pièce à supprimer depuis ses trois points
+  const [aEffacer, setAEffacer] = useState<Production | null>(null);
+  const [replies, setReplies] = useState<Set<string>>(() => new Set());
   const galerie = useRef<HTMLDivElement>(null);
-  const outils = useRef<HTMLDivElement>(null);
   const grille = useGrille(galerie);
-  useRepli(outils);
-  const { genre, filtres, lot, selection, charger } = d;
+  const { genre, filtres, lot, selection, charger, separer, inverse } = d;
   const pieces = lot?.lignes ?? [];
   // La recherche part 300 ms après la dernière frappe, sur toutes les pièces
   const { setFiltres } = d;
@@ -343,11 +382,17 @@ function Galerie({ d }: { d: Documents }) {
   const modelesMontres = genre === 'spontanes' || (genre === 'tous' && !filtresPieces) ? modelesVus : [];
   const totaux = d.total ? (genre === 'tous' ? d.total.cv + d.total.lettre : d.total[genre === 'lettre' ? 'lettre' : 'cv']) : 0;
   const total = Math.max(totaux, pieces.length);
+  // Chaque type compte ce qu'il montrerait : sans filtre, « Tous » a les modèles
+  const comptes: Record<TypeGalerie, number | undefined> = {
+    tous: d.total ? d.total.cv + d.total.lettre + (filtresPieces ? 0 : modelesVus.length) : undefined,
+    cv: d.total?.cv, lettre: d.total?.lettre, spontanes: d.parametres ? modelesVus.length : undefined,
+  };
 
   // « Tout » ne charge rien : on retient les décochées, le compte en découle
   const { tout, ids } = selection;
   const cochee = (k: string) => tout !== ids.has(k);
   const nChoisies = tout ? Math.max(0, total - ids.size) : ids.size;
+  const toutes = tout && !ids.size;
   const cocher = (k: string, oui: boolean) => {
     const suite = new Set(ids);
     if (oui !== tout) suite.add(k);
@@ -361,16 +406,49 @@ function Galerie({ d }: { d: Documents }) {
     if (fait) setConfirmer(false);
   };
 
-  // Défilement virtuel : seules les rangées proches de l'écran existent
-  const pas = grille.haut + ECART;
-  const [vue, setVue] = useState({ haut: 0, rangee: 0 });
+  // Les parties : les modèles d'abord, puis les pièces par la clé choisie
+  const chrono = separer === 'date' || separer === 'aucun';
+  const titres = separer !== 'aucun' && genre !== 'spontanes';
+  const parties: Partie[] = [];
+  if (modelesMontres.length) parties.push({ cle: '§modeles', lib: 'CV spontanés', sous: '', classe: '', titre: titres, elements: modelesMontres.map((m) => ({ modele: m })) });
+  if (genre !== 'spontanes' && separer === 'aucun') {
+    if (!parties.length) parties.push({ cle: '§tout', lib: '', sous: '', classe: '', titre: false, elements: [] });
+    parties[0].elements.push(...pieces.map((p) => ({ piece: p })));
+  } else if (genre !== 'spontanes' && separer !== 'aucun') {
+    const cle = CLES_PARTIE[separer], groupes = new Map<string, Partie>();
+    for (const p of pieces) {
+      const k = cle(p);
+      let g = groupes.get(k);
+      if (!g) {
+        const [lib, sous] = separer === 'date' ? nomDuJour(k) : [k, ''];
+        g = { cle: k, lib, sous, classe: separer === 'statut' ? etatPiece(p)[1] : '', titre: true, elements: [] };
+        groupes.set(k, g);
+      }
+      g.elements.push({ piece: p });
+    }
+    // Par date, l'ordre du serveur ; sinon les parties de A à Z, ou de Z à A
+    const suite = [...groupes.values()];
+    if (!chrono) suite.sort((a, b) => a.lib.localeCompare(b.lib, 'fr') * (inverse ? -1 : 1));
+    parties.push(...suite);
+  }
+  const ordreLib = chrono ? (inverse ? 'Plus anciens' : 'Plus récents') : (inverse ? 'Z → A' : 'A → Z');
+  const basculerPartie = (cle: string) => setReplies((r) => {
+    const n = new Set(r);
+    if (n.has(cle)) n.delete(cle);
+    else n.add(cle);
+    return n;
+  });
+
+  // Défilement virtuel : seules les parties et rangées proches de l'écran existent
+  const pas = grille.carte + grille.ecart;
+  const [vue, setVue] = useState({ haut: 0, top: 0 });
   const mesurer = useCallback(() => {
     const el = galerie.current;
     if (!el) return;
-    // Un rendu par rangée franchie, pas un par pixel défilé
-    const rangee = Math.floor(el.scrollTop / pas), haut = el.clientHeight;
-    setVue((v) => (v.rangee === rangee && v.haut === haut ? v : { haut, rangee }));
-  }, [pas]);
+    // Un rendu par 120 px défilés, pas un par pixel
+    const top = Math.floor(el.scrollTop / 120) * 120, haut = el.clientHeight;
+    setVue((v) => (v.top === top && v.haut === haut ? v : { haut, top }));
+  }, []);
   useLayoutEffect(() => {
     const el = galerie.current;
     if (!el) return;
@@ -379,124 +457,196 @@ function Galerie({ d }: { d: Documents }) {
     obs.observe(el);
     return () => obs.disconnect();
   }, [mesurer]);
+  let y = 0;
+  const places = parties.map((p, i) => {
+    const ouvert = !p.titre || !replies.has(p.cle), rangees = Math.ceil(p.elements.length / grille.cols);
+    const ecart = i ? ENTRE_PARTIES : 0, tete = p.titre ? TETE_PARTIE + (ouvert ? SOUS_TETE : 0) : 0, debut = y;
+    y += ecart + tete + (ouvert && rangees ? rangees * pas - grille.ecart : 0);
+    return { ...p, ouvert, rangees, ecart, tete, debut, fin: y };
+  });
+  // Ce qui existe : un écran au-dessus de la vue et un au-dessous
+  const haut0 = vue.top - vue.haut, bas0 = vue.top + 2 * vue.haut;
+  const montrees = places.filter((p) => p.fin >= haut0 && p.debut <= bas0);
+  const avant = montrees.length ? montrees[0].debut : 0, apres = montrees.length ? y - montrees[montrees.length - 1].fin : 0;
+  // Par date, la suite se lit près de la fin ; sinon tout se lit, pour trier
+  const finProche = bas0 >= y - 2 * pas;
+  useEffect(() => {
+    if (lot && !lot.fini && (!chrono || finProche)) void charger(genre, filtres, lot, chrono ? undefined : 200);
+  }, [lot, chrono, finProche, genre, filtres, charger]);
   // Suggestions : entreprises, postes et profils lus, puis les modèles
   const suggestions = [...new Set([...pieces.flatMap((p) => [p.entreprise, p.poste, sansJson(p.profil)]), ...modeles.map((m) => m.nom)].filter(Boolean))];
-  const elements: ({ modele: Modele } | { piece: Production })[] = [
-    ...modelesMontres.map((m) => ({ modele: m })), ...(genre === 'spontanes' ? [] : pieces.map((p) => ({ piece: p }))),
-  ];
-  const rangees = Math.ceil(elements.length / grille.cols);
-  const premiere = Math.max(0, vue.rangee - 2);
-  const derniere = Math.min(rangees, vue.rangee + Math.ceil(vue.haut / pas) + 3);
-  // Près de la fin de ce qui est lu, la tranche suivante part seule
-  useEffect(() => {
-    if (lot && !lot.fini && derniere >= rangees - 2) void charger(genre, filtres, lot);
-  }, [derniere, rangees, lot, genre, filtres, charger]);
 
   return (
     <Fenetre id="galerie" as="div" className="docs-galerie" aria-label="Galerie des documents" titrePrise="Glisser pour détacher la galerie">
-      <div ref={outils} className="outils" data-repli="0">
-        {genre !== 'spontanes' && (
-          <label className="action tout" title="Tout sélectionner">
-            <Case aria-label="Tout sélectionner" checked={tout && !ids.size} onChange={(e) => d.setSelection({ tout: e.target.checked, ids: new Set() })} />
-          </label>
-        )}
-        <MenuFiltre lib="Type" titre="Type de document" valeur={TYPES.find((t) => t.cle === genre)?.libelle ?? 'Tous'} actif={genre !== 'tous'}
-          courant={genre} choisir={(v) => d.setGenre(v as TypeGalerie)} choix={TYPES.map((t) => ({ cle: t.cle, libelle: t.libelle }))} />
-        <label className="recherche" title="Rechercher dans les documents">
-          {ICONES.loupe}
-          <ChampRecherche section="documents" suggestions={suggestions} valeur={saisie} changer={setSaisie} placeholder="Offre, entreprise, profil…" aria-label="Rechercher dans les documents" />
-        </label>
-        <span className="espace" />
-        <div className="actions" role="group" aria-label="Actions">
-          {nChoisies > 0 && (
-            <ActionSupprimer n={nChoisies} onClick={() => setConfirmer(true)} />
-          )}
-          <ActionOnglet cle="filtres" icone={ICONES.filtres} title="Filtrer les documents : profil, fond, date, essais">
-            {d.nFiltres ? `Filtres · ${d.nFiltres}` : 'Filtres'}
-          </ActionOnglet>
-          <Action allume={estOuvert('creer-document')} plein iconeApres={ICONES.plus_pages} txt aria-haspopup="dialog" {...ouvreur('creer-document', () => {
-            // Ouvert d'ici, l'onglet propose le genre que montre la galerie
-            d.setCreation(genre === 'tous' ? 'cv' : genre);
-            if (genre === 'spontanes') d.viderModele();
-          })}>
-            Créer document
-          </Action>
-          <ActionOnglet cle="reglages" txt={false} icone={ICONES.reglages} title="Réglages" aria-label="Réglages" />
+      <BarreOutils recherche={{ section: 'documents', suggestions, valeur: saisie, changer: setSaisie, placeholder: 'Offre, entreprise, profil…', 'aria-label': 'Rechercher dans les documents' }}
+        ajout={{ libelle: 'Créer document', title: 'Créer document', 'aria-haspopup': 'dialog', 'aria-expanded': estOuvert('creer-document'), ...ouvreur('creer-document', () => {
+          // Ouvert d'ici, l'onglet propose le genre que montre la galerie
+          d.setCreation(genre === 'tous' ? 'cv' : genre);
+          if (genre === 'spontanes') d.viderModele();
+        }) }}>
+        <ActionOnglet cle="filtres" txt={false} icone={ICONES.filtres} allume={estOuvert('filtres') || d.nFiltres > 0} title="Filtres" aria-label="Filtres" />
+        <ActionOnglet cle="reglages" txt={false} icone={ICONES.reglages} title="Réglages" aria-label="Réglages" />
+      </BarreOutils>
+      <div className="types-d">
+        <div className="types-g" role="group" aria-label="Type de document">
+          {TYPES.map((t) => (
+            <button key={t.cle} type="button" className={`choix${genre === t.cle ? ' actif' : ''}`} aria-pressed={genre === t.cle} onClick={() => d.setGenre(t.cle)}>
+              {t.libelle}{comptes[t.cle] !== undefined && <b>{nombre(comptes[t.cle] ?? 0)}</b>}
+            </button>
+          ))}
         </div>
+        {genre !== 'spontanes' && (
+          <>
+            <MenuFiltre lib="Séparer par" valeur={SEPARATIONS.find((s) => s.cle === separer)?.libelle} classeHote="separer-d" arreter
+              choix={SEPARATIONS.map((s) => ({ cle: s.cle, libelle: s.libelle }))} courant={separer}
+              choisir={(c) => {
+                d.setSeparer(c as Separation);
+                setReplies(new Set());
+              }} />
+            <button type="button" className="filtre ordre-d" title={ordreLib} aria-label={`Ordre : ${ordreLib}`} onClick={() => d.setInverse(!inverse)}>
+              <span>{ordreLib}</span>{ICONE_ORDRE}
+            </button>
+            <Action className="tout-d" icone={ICONES.coche} txt allume={toutes} aria-pressed={toutes} title="Tout sélectionner"
+              onClick={() => d.setSelection({ tout: !toutes, ids: new Set() })}>Tout sélectionner</Action>
+          </>
+        )}
       </div>
+      {nChoisies > 0 && (
+        <div className="bande-sel" role="group" aria-label="Sélection">
+          <span className="bs-n">{nombre(nChoisies)} sélectionnée{nChoisies > 1 ? 's' : ''}</span>
+          <Action rouge icone={ICONES.supprimer} aria-haspopup="dialog" onClick={() => setConfirmer(true)}>Supprimer</Action>
+          <BoutonFermer titre="Tout désélectionner" onClick={() => d.setSelection({ tout: false, ids: new Set() })} />
+        </div>
+      )}
       {confirmer && nChoisies > 0 && (
         <Confirmer question={`Supprimer ${nChoisies} pièce${nChoisies > 1 ? 's' : ''} ?`} action="Supprimer"
           detail={tout ? 'Les fichiers partent ; une candidature déjà envoyée reste.'
             : liees ? `${liees} liée${liees > 1 ? 's' : ''} à une offre : le fichier part, la candidature envoyée reste.` : "Bâties sans annonce : rien d'autre n'en dépend."}
           onAnnuler={() => setConfirmer(false)} onConfirmer={supprimer} />
       )}
+      {aEffacer && (
+        <Confirmer question={`Supprimer ${aEffacer.nom || 'cette pièce'} ?`} action="Supprimer"
+          detail={aEffacer.offre_reelle ? 'Le fichier part, la candidature envoyée reste.' : "Bâtie sans annonce : rien d'autre n'en dépend."}
+          onAnnuler={() => setAEffacer(null)} onConfirmer={async () => { if (await d.supprimer([aEffacer])) setAEffacer(null); }} />
+      )}
       <div ref={galerie} className="galerie" onScroll={mesurer}>
-        <div className="grille-g" style={{ paddingTop: premiere * pas, paddingBottom: (rangees - derniere) * pas }}>
-          {elements.slice(premiere * grille.cols, derniere * grille.cols).map((e) => ('modele' in e ? (
-            <VignetteModele key={`m ${e.modele.nom}`} m={e.modele} ouverte={onglet === 'spontane' && objet === e.modele.nom} ouvrir={() => ouvrir('spontane', e.modele.nom)} />
-          ) : (
-            <Vignette key={clePiece(e.piece)} p={e.piece} cochee={cochee(clePiece(e.piece))} ouverte={onglet === 'fiche' && objet === clePiece(e.piece)}
-              cocher={(c) => cocher(clePiece(e.piece), c)}
-              ouvrir={() => ouvrir('fiche', clePiece(e.piece))} />
-          )))}
-          {/* Fin de ce qui est lu, la suite pas encore là : une mini icône le dit */}
-          {genre !== 'spontanes' && lot && !lot.fini && derniere >= rangees && (
-            <span className="suite-g barres vivant charge-apercu" role="status" aria-label="D'autres documents restent à charger"><i /><i /><i /><i /></span>
-          )}
-          {genre === 'spontanes' && !modelesMontres.length && (
-            <p className="vide-g">{!d.parametres ? 'Chargement…' : modeles.length ? 'Aucun modèle à cette recherche.' : 'Aucun modèle encore : « Créer document », puis « Bâtir le CV ».'}</p>
-          )}
-          {genre !== 'spontanes' && !pieces.length && !modelesMontres.length && (
-            <p className="vide-g">{lot ? `${genre === 'lettre' ? 'Aucune lettre' : genre === 'tous' ? 'Aucun document' : 'Aucun CV'} à ces filtres.` : 'Chargement…'}</p>
-          )}
+        <div className="parties-g" style={{ paddingTop: avant, paddingBottom: apres }}>
+          {montrees.map((p) => {
+            const corps = p.debut + p.ecart + p.tete;
+            const r0 = Math.max(0, Math.min(p.rangees - 1, Math.floor((haut0 - corps) / pas)));
+            const r1 = Math.max(r0 + 1, Math.min(p.rangees, Math.ceil((bas0 - corps) / pas)));
+            return (
+              <section key={p.cle} className={`partie-g${p.ouvert ? '' : ' replie'}`} style={{ paddingTop: p.ecart }} aria-label={p.titre ? p.lib : undefined}>
+                {p.titre && (
+                  <button type="button" className="partie-tete" aria-expanded={p.ouvert} onClick={() => basculerPartie(p.cle)}>
+                    {ICONES.chevron}{p.classe && <i className={`partie-pt ${p.classe}`} aria-hidden="true" />}
+                    <b>{p.lib}</b>{p.sous && <span className="partie-sous">{p.sous}</span>}<span className="partie-n">{nombre(p.elements.length)}</span>
+                  </button>
+                )}
+                {p.ouvert && p.rangees > 0 && (
+                  <div className="grille-g" style={{ paddingTop: r0 * pas, paddingBottom: (p.rangees - r1) * pas }}>
+                    {p.elements.slice(r0 * grille.cols, r1 * grille.cols).map((e) => ('modele' in e ? (
+                      <VignetteModele key={`m ${e.modele.nom}`} m={e.modele} ouverte={onglet === 'spontane' && objet === e.modele.nom} ouvrir={() => ouvrir('spontane', e.modele.nom)} dire={d.dire} />
+                    ) : (
+                      <Vignette key={clePiece(e.piece)} p={e.piece} cochee={cochee(clePiece(e.piece))} ouverte={onglet === 'fiche' && objet === clePiece(e.piece)}
+                        cocher={(c) => cocher(clePiece(e.piece), c)} ouvrir={() => ouvrir('fiche', clePiece(e.piece))} supprimer={() => setAEffacer(e.piece)} dire={d.dire} />
+                    )))}
+                  </div>
+                )}
+              </section>
+            );
+          })}
         </div>
+        {/* Fin de ce qui est lu, la suite pas encore là : une mini icône le dit */}
+        {genre !== 'spontanes' && lot && !lot.fini && (!chrono || finProche) && (
+          <span className="suite-g barres vivant charge-apercu" role="status" aria-label="D'autres documents restent à charger"><i /><i /><i /><i /></span>
+        )}
+        {genre === 'spontanes' && !modelesMontres.length && (
+          <p className="vide-g">{!d.parametres ? 'Chargement…' : modeles.length ? 'Aucun modèle à cette recherche.' : 'Aucun modèle encore : « Créer document », puis « Bâtir le CV ».'}</p>
+        )}
+        {genre !== 'spontanes' && !pieces.length && !modelesMontres.length && (
+          <p className="vide-g">{lot ? `${genre === 'lettre' ? 'Aucune lettre' : genre === 'tous' ? 'Aucun document' : 'Aucun CV'} à ces filtres.` : 'Chargement…'}</p>
+        )}
       </div>
       {d.avis}
     </Fenetre>
   );
 }
 
-// Vignette d'une pièce ; la carte ouvre sa fiche
-function Vignette({ p, cochee, ouverte, cocher, ouvrir }: { p: Production; cochee: boolean; ouverte: boolean; cocher: (c: boolean) => void; ouvrir: () => void }) {
+// Les trois points : ouvrir, télécharger, supprimer, dans un menu en verre
+function MenuPiece({ titre, ouvrir, telecharger: tirer, supprimer }: { titre: string; ouvrir: () => void; telecharger?: () => void; supprimer?: () => void }) {
+  const { ouvert, setOuvert, fermer, hote } = useMenu(true);
+  const choisir = (f: () => void) => () => {
+    fermer();
+    f();
+  };
+  return (
+    <div ref={hote} className={`menu-hote cd-menu${ouvert ? ' ouvert' : ''}`}>
+      <button type="button" className="cd-plus" title="Plus" aria-label={`Plus : ${titre}`} aria-haspopup="menu" aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)}>{ICONES.points}</button>
+      {ouvert && (
+        <Menu role="menu" aria-label={titre}>
+          <div className="menu-liste">
+            <button type="button" role="menuitem" className="menu-option" onClick={choisir(ouvrir)}>{ICONES.oeil}<span>Ouvrir</span></button>
+            {tirer && <button type="button" role="menuitem" className="menu-option" onClick={choisir(tirer)}>{ICONES.telecharger}<span>Télécharger</span></button>}
+            {supprimer && <button type="button" role="menuitem" className="menu-option rouge" onClick={choisir(supprimer)}>{ICONES.supprimer}<span>Supprimer</span></button>}
+          </div>
+        </Menu>
+      )}
+    </div>
+  );
+}
+
+// Carte d'une pièce : son badge la coche, un clic ailleurs ouvre sa fiche
+function Vignette({ p, cochee, ouverte, cocher, ouvrir, supprimer, dire }: {
+  p: Production; cochee: boolean; ouverte: boolean; cocher: (c: boolean) => void; ouvrir: () => void; supprimer: () => void; dire: Documents['dire'];
+}) {
   const lien = `${RELAIS}/productions/${p.candidature}/${p.nature}`;
   const titre = `${p.poste || '(sans intitulé)'} · ${p.entreprise || '—'}`;
+  const [etat, classe] = etatPiece(p);
   const sansApercu = <div className={`page${p.nature === 'lettre' ? ' lettre' : ''}`} style={{ ['--t' as string]: p.fond_accent || '#6E8FFE' }}><span className="format">{p.format || '?'}</span></div>;
   return (
-    <article className={`choix vignette${ouverte ? ' ouverte' : ''}`} aria-label={titre}>
+    <article className={`carte-d${cochee ? ' coche' : ''}${ouverte ? ' ouverte' : ''}`} aria-label={titre}>
       <button type="button" className="v-ouvrir" aria-label={`Ouvrir la fiche de fabrication : ${titre}`} data-ouvre="fiche" data-objet={clePiece(p)} onClick={ouvrir} />
-      <div className="v-apercu">
+      <div className="cd-tete">
+        <button type="button" role="checkbox" aria-checked={cochee} className={`cd-type ${p.nature}`} title="Sélectionner" aria-label={`Sélectionner ${titre}`} onClick={() => cocher(!cochee)}>
+          <span>{p.nature === 'cv' ? 'CV' : 'LM'}</span>{ICONES.coche}
+        </button>
+        <strong className="cd-nom" title={titre}>{p.poste || '(sans intitulé)'}</strong>
+        <MenuPiece titre={titre} ouvrir={ouvrir} supprimer={supprimer}
+          telecharger={() => { telecharger(`/productions/${p.candidature}/${p.nature}`).catch((e) => dire(message(e), true)); }} />
+      </div>
+      <div className="cd-apercu">
         {p.apercu ? <ApercuPage src={`${lien}/apercu?v=${encodeURIComponent(p.nom || p.date)}`} repli={sansApercu} /> : sansApercu}
       </div>
-      {/* Pleine page : la case, le poste et l'entreprise, l'œil, dans une bande en bas */}
-      <div className="v-bande">
-        <Case checked={cochee} aria-label={`Choisir ${titre}`} onChange={(e) => cocher(e.target.checked)} />
-        <div className="v-texte" title={`${p.poste || '(sans intitulé)'} · ${p.entreprise || '—'} · ${quand(p.date)} · profil ${sansJson(p.profil) || '—'}`}>
-          <strong>{p.poste || '(sans intitulé)'}</strong>
-          <span>{p.entreprise || '—'}
-            {p.essai && <span className="essai" title="Essai de mise en page : aucune fiche d'employeur n'a été créée, rien n'est entré dans la file à postuler, et les comptes de compétences l'ignorent.">essai</span>}</span>
-        </div>
-        <a href={lien} target="_blank" rel="noopener noreferrer" className="v-oeil" title="Ouvrir le fichier" aria-label={`Ouvrir le fichier ${p.nom}`}>{ICONES.oeil}</a>
+      <div className="cd-pied" title={`${titre} · ${quand(p.date)} · profil ${sansJson(p.profil) || '—'}`}>
+        <i className={`cd-pt ${classe}`} role="img" aria-label={etat}
+          title={p.essai ? "Essai de mise en page : aucune fiche d'employeur n'a été créée, rien n'est entré dans la file à postuler, et les comptes de compétences l'ignorent." : etat} />
+        <span className="cd-ent">{p.entreprise || '—'}</span>
+        <time dateTime={p.date}>{jourMois(p.date)}</time>
       </div>
     </article>
   );
 }
 
-// Vignette d'un modèle spontané, « à bâtir » tant que sa page manque
-function VignetteModele({ m, ouverte, ouvrir }: { m: Modele; ouverte: boolean; ouvrir: () => void }) {
+// Carte d'un modèle spontané, « à bâtir » tant que sa page manque
+function VignetteModele({ m, ouverte, ouvrir, dire }: { m: Modele; ouverte: boolean; ouvrir: () => void; dire: Documents['dire'] }) {
   const lien = `${RELAIS}/cv-spontanes/${encodeURIComponent(m.nom)}`;
+  const classe = m.cv ? 'ep-envoi' : 'ep-neutre';
   return (
-    <article className={`choix vignette modele${ouverte ? ' ouverte' : ''}`} aria-label={`Modèle ${m.nom}`}>
+    <article className={`carte-d modele${ouverte ? ' ouverte' : ''}`} aria-label={`Modèle ${m.nom}`}>
       <button type="button" className="v-ouvrir" aria-label={`Ouvrir le modèle ${m.nom}`} data-ouvre="spontane" data-objet={m.nom} onClick={ouvrir} />
-      <div className="v-apercu">
+      <div className="cd-tete">
+        <span className="cd-type cv" aria-hidden="true"><span>CV</span></span>
+        <strong className="cd-nom" title={m.nom}>{m.nom}</strong>
+        <MenuPiece titre={`Modèle ${m.nom}`} ouvrir={ouvrir}
+          telecharger={m.cv ? () => { telecharger(`/cv-spontanes/${encodeURIComponent(m.nom)}/fichier`).catch((e) => dire(message(e), true)); } : undefined} />
+      </div>
+      <div className="cd-apercu">
         {m.cv ? <ApercuPage src={`${lien}/apercu?v=${encodeURIComponent(m.cv)}`} /> : <div className="page a-batir"><span className="format">à bâtir</span></div>}
       </div>
-      <div className="v-bande">
-        <div className="v-texte">
-          <strong title={m.nom}>{m.nom}</strong>
-          <span title={`${m.destination || '—'} · ${m.poste || 'poste du profil'} · ${sansJson(m.profil) || '—'}`}>{m.destination || '—'}
-            <span className="etat-m">{m.cv ? 'bâti' : 'à bâtir'}</span></span>
-        </div>
-        {m.cv && <a href={`${lien}/fichier`} target="_blank" rel="noopener noreferrer" className="v-oeil" title="Ouvrir le PDF" aria-label={`Ouvrir le PDF de ${m.nom}`}>{ICONES.oeil}</a>}
+      <div className="cd-pied" title={`${m.nom} · ${m.destination || '—'} · ${m.poste || 'poste du profil'} · ${sansJson(m.profil) || '—'}`}>
+        <i className={`cd-pt ${classe}`} role="img" aria-label={m.cv ? 'Bâti' : 'À bâtir'} title={m.cv ? 'Bâti' : 'À bâtir'} />
+        <span className="cd-ent">{m.destination || '—'}</span>
       </div>
     </article>
   );

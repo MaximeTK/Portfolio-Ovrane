@@ -13,10 +13,13 @@ import Lapis from './lapis';
 import Statistiques from './statistiques';
 import Profil from './profil';
 import Reglages from './reglages';
+import PageCompte from './compte';
+import { PageActivite } from '../activite/Activite';
 
 // Slug de l'adresse → export par défaut du dossier de la page
 export const REGISTRE: Record<string, ComponentType<ProprietesPage>> = {
   accueil: Accueil,
+  activite: PageActivite,
   offres: Offres,
   recherche: Recherche,
   jobboards: Jobboards,
@@ -29,4 +32,5 @@ export const REGISTRE: Record<string, ComponentType<ProprietesPage>> = {
   statistiques: Statistiques,
   profil: Profil,
   reglages: Reglages,
+  compte: PageCompte,
 };

@@ -55,17 +55,19 @@ function seuilMini(m: Zone, voisines: { sans: Zone; avec: Zone }[]) {
   }
   return Math.min(s, 0.95);
 }
-// L'écran se partage en quatre colonnes et deux lignes, jamais plus
-const MAX_COLONNES = 4, MAX_LIGNES = 2;
+// L'écran se partage en trois colonnes et deux lignes, jamais plus
+const MAX_COLONNES = 3, MAX_LIGNES = 2;
 // Part d'une flottante qui reste à l'écran quand elle dépasse un bord
 const RESTE = 56;
 const MINI_DEFAUT: Taille = [200, 160];
 const PREF_DEFAUT: Taille = [400, 300];
+// Principale invitée d'une autre page : sans borne, elle prend la moitié de la rangée
+const PREF_INVITEE: Taille = [Infinity, Infinity];
 // Têtes qui servent de prise, en plus de la rangée de points
 export const PRISES = '.tete, .echos-tete, .p-tete, .outils';
 const INTERACTIF = 'a,button,input,select,textarea,label,summary,[role=button]';
 // Ce qui n'est pas le décor d'une fenêtre : son contenu
-export const CONTENU = ':scope>:not(.verre-halos,.prise,.taille,.ouv-ligne)';
+export const CONTENU = ':scope>:not(.verre-halos,.prise,.taille,.ouv-ligne,.f-ctrl)';
 // La fin d'un glissement qui commence
 const finDeGlissement = () => performance.now() + DUREE_RANGEMENT + MARGE_GLISSE;
 // L'étendue d'un groupe de fenêtres sur un axe ; rien pour un groupe vide
@@ -90,7 +92,8 @@ type Cote = 'gauche' | 'droite' | 'haut' | 'bas';
 type Cible = { remplir?: boolean; bord?: boolean; id?: string; cote?: Cote };
 type Fente = { n: Partage; a: number; b: number; ta: number; tb: number; ma: number; mb: number; somme: number; total: number; ligne: boolean; ajoutA: number; ajoutB: number; libreA: number; libreB: number } & Zone;
 type Calcul = { res: Record<string, Zone>; fentes: Fente[] };
-type EtatFenetre = { flot: Zone | null; tailleFlot: Taille | null; z: string };
+// `deplacee` : bougée ou tirée, elle garde sa place ; `tiree` : sa taille
+type EtatFenetre = { flot: Zone | null; tailleFlot: Taille | null; z: string; deplacee?: boolean; tiree?: boolean };
 // Disposition d'une page gardée pendant la session, jusqu'à la remise
 // Une flottante reprend sa place dans le rangement
 const rentrer = (f: EtatFenetre, el: HTMLElement) => {
@@ -99,7 +102,9 @@ const rentrer = (f: EtatFenetre, el: HTMLElement) => {
   delete el.dataset.flot;
   el.style.zIndex = '';
 };
-type Memoire = { racine: Arbre | null; fen: Record<string, EtatFenetre>; zMax: number; change: boolean; lien?: Lien | null };
+// L'arbre est propre à chaque mode ; les flottantes d'une page, communes aux deux
+type Flottantes = { fen: Record<string, EtatFenetre>; zMax: number };
+type Memoire = { racine: Arbre | null; change: boolean; lien?: Lien | null };
 type Action =
   | { type: 'fente'; f: Fente; x0: number; y0: number; el: HTMLElement }
   | { type: 'taille'; id: string; sens: string; x0: number; y0: number; w0: number; h0: number }
@@ -110,7 +115,11 @@ type Action =
     };
 
 const MEMOIRES = new Map<string, Memoire>();
-aOublier(() => MEMOIRES.clear());
+const FLOTTANTES = new Map<string, Flottantes>();
+aOublier(() => {
+  MEMOIRES.clear();
+  FLOTTANTES.clear();
+});
 
 type OptionsDock = {
   id: string;
@@ -123,27 +132,37 @@ type OptionsDock = {
   remise: HTMLElement;
   // Fenêtres d'éléments : hors de l'arbre, à la place logique (`placerElement`)
   elements?: (id: string) => boolean;
+  // Écart entre les fenêtres, et gestes de fenêtre permis (mode écart)
+  ecart: () => number;
+  libre: () => boolean;
+  // Fenêtre qui entre et sort en glissant par la droite, sans se déplier
+  glisse: (id: string) => boolean;
 };
 // Copie de la page quittée qui se replie : sa place et son décalage de calque
-export type Repli = { el: HTMLElement; de: Zone; dx: number; dy: number };
+export type Repli = { el: HTMLElement; de: Zone; dx: number; dy: number; glisse?: boolean };
 // Fenêtres qui se déplient ou se replient depuis leur centre (`depuis`)
 export type OptionsRangement = { entrees?: string[]; sortie?: string; depuis?: Record<string, Zone>; replis?: Repli[] };
-export type Moteur = { ranger: (anime: boolean, options?: OptionsRangement) => void; figer: (ids: string[]) => void; degeler: () => void; detruire: () => void };
+export type Moteur = { ranger: (anime: boolean, options?: OptionsRangement) => void; figer: (ids: string[]) => void; degeler: () => void; devant: (cle: string) => void;
+  changerMemoire: (id: string) => void; basculer: (id: string) => void; detruire: () => void };
 // Une place pendant le rangement ; la mini n'occupe qu'une part du chemin
 type Trajet = { el: HTMLElement; de: Zone; a: Zone; z: Zone; mini?: 'sort' | 'entre'; debut: number; fin: number; dx: number; dy: number };
 type Lien = { trajets: Trajet[]; courbe: Courbe; depart: number | null; images: number };
 
 const feuille = (n: Arbre): n is Feuille => (n as Feuille).id !== undefined;
+// Clé d'une fenêtre pour le moteur : une invitée d'une autre page a la sienne
+export const cleDe = (el: HTMLElement) => el.dataset.cle ?? el.dataset.fen!;
+// Taille d'un dialogue sans taille flottante déclarée
+const TAILLE_DIALOGUE: Taille = [460, 560];
 const copie = <T,>(n: T): T => JSON.parse(JSON.stringify(n));
 const ids = (n: Arbre | null): string[] => (!n ? [] : feuille(n) ? [n.id] : n.enfants.flatMap(ids));
-// Colonnes et lignes d'un arbre : flottante ou fermée, chaque feuille reviendra
-const dimensions = (n: Arbre): [number, number] => {
+// Colonnes et lignes des fenêtres vues ; une revenue de trop reprend une case
+const dimensions = (n: Arbre, vu: (n: Arbre) => boolean): [number, number] => {
   if (feuille(n)) return [1, 1];
-  const d = n.enfants.map(dimensions), c = d.map((x) => x[0]), l = d.map((x) => x[1]);
-  return n.dir === 'row' ? [c.reduce((a, b) => a + b, 0), Math.max(...l)] : [Math.max(...c), l.reduce((a, b) => a + b, 0)];
+  const d = n.enfants.filter(vu).map((e) => dimensions(e, vu)), c = d.map((x) => x[0]), l = d.map((x) => x[1]);
+  return n.dir === 'row' ? [c.reduce((a, b) => a + b, 0), Math.max(0, ...l)] : [Math.max(0, ...c), l.reduce((a, b) => a + b, 0)];
 };
-const tient = (n: Arbre) => {
-  const [c, l] = dimensions(n);
+const tient = (n: Arbre, vu: (n: Arbre) => boolean) => {
+  const [c, l] = dimensions(n, vu);
   return c <= MAX_COLONNES && l <= MAX_LIGNES;
 };
 
@@ -151,7 +170,7 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
   const ov = (coq.closest('.ov') as HTMLElement | null) ?? coq;
   const { entiere, remise } = o;
   const mini = (id: string) => o.tailles()[id]?.mini ?? MINI_DEFAUT;
-  const pref = (id: string) => o.tailles()[id]?.pref ?? PREF_DEFAUT;
+  const pref = (id: string) => o.tailles()[id]?.pref ?? (els[id]?.dataset.cle?.split('/')[1].startsWith('panneau') === false ? PREF_INVITEE : PREF_DEFAUT);
   const els: Record<string, HTMLElement | null> = {};
   let seps: Fente[] = [], action: Action | null = null;
   const sepEls: HTMLElement[] = [];
@@ -174,11 +193,20 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     const d = o.depart();
     return copie(typeof d === 'function' ? d(zoneUtile(cadre()), getComputedStyle(coq)) : d);
   };
-  const racineDepart = depart();
-  const memoire = MEMOIRES.get(o.id) ?? { racine: null, fen: {}, zMax: 20, change: false };
-  MEMOIRES.set(o.id, memoire);
-  if (!memoire.change) memoire.racine = copie(racineDepart);
-  const fen = memoire.fen;
+  // Mémoire d'une disposition (« mode:page ») : son arbre ; les flottantes de la page
+  const page = o.id.slice(o.id.indexOf(':') + 1);
+  const flots = FLOTTANTES.get(page) ?? { fen: {}, zMax: 20 };
+  FLOTTANTES.set(page, flots);
+  const fen = flots.fen;
+  let idMemoire = '', racineDepart!: Arbre, memoire!: Memoire;
+  const charger = (id: string) => {
+    idMemoire = id;
+    racineDepart = depart();
+    memoire = MEMOIRES.get(id) ?? { racine: null, change: false };
+    MEMOIRES.set(id, memoire);
+    if (!memoire.change) memoire.racine = copie(racineDepart);
+  };
+  charger(o.id);
   const etat = (id: string) => (fen[id] ??= { flot: null, tailleFlot: null, z: '' });
 
   let inclus: string | null = null;
@@ -189,13 +217,17 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
   const affichee = (id: string) => {
     const el = els[id];
     if (!el || getComputedStyle(el).display === 'none') { sorties.delete(id); return false; }
+    // Pour placer, celle qui se ferme ne compte déjà plus
+    if (flottantesComptees && el.dataset.fermee !== undefined) return false;
     return !sorties.has(id) && (id === inclus || (flottantesComptees && (id === 'panneau' || !!o.elements?.(id))) || etat(id).flot === null);
   };
   const visible = (n: Arbre): boolean => (feuille(n) ? affichee(n.id) : n.enfants.some(visible));
+  // Vue, ou celle qu'on place, encore cachée
+  const vuAvec = (id: string) => { const vu = (n: Arbre): boolean => (feuille(n) ? n.id === id || affichee(n.id) : n.enfants.some(vu)); return vu; };
   const miniArbre = (n: Arbre, axe: 'w' | 'h', vu = visible): number => {
     if (feuille(n)) return mini(n.id)[axe === 'w' ? 0 : 1];
     const vis = n.enfants.filter(vu);
-    if ((n.dir === 'row') === (axe === 'w')) return vis.reduce((s, c) => s + miniArbre(c, axe, vu), 0) + ECART * Math.max(vis.length - 1, 0);
+    if ((n.dir === 'row') === (axe === 'w')) return vis.reduce((s, c) => s + miniArbre(c, axe, vu), 0) + o.ecart() * Math.max(vis.length - 1, 0);
     return Math.max(0, ...vis.map((c) => miniArbre(c, axe, vu)));
   };
 
@@ -217,20 +249,21 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     n.parts = paires.map((q) => q[1]);
     return n;
   }
-  // La part d'une fenêtre retirée va à sa voisine, les autres ne bougent pas
+  // La part d'une retirée va à la principale voisine, sinon à sa voisine
   function retirer(n: Arbre | null, id: string): Arbre | null {
     if (!n) return null;
     if (feuille(n)) return n.id === id ? null : n;
     const restes = n.enfants.map((c) => retirer(c, id));
+    const pr = restes.findIndex((x) => x && ids(x).includes(o.principal()));
     restes.forEach((c, i) => {
       if (c) return;
-      const v = restes.findIndex((x, j) => x && j > i), j = v >= 0 ? v : restes.findLastIndex((x) => x);
+      const v = restes.findIndex((x, j) => x && j > i), j = pr >= 0 ? pr : v >= 0 ? v : restes.findLastIndex((x) => x);
       if (j < 0) return;
       // L'écart rendu compte aussi, à l'échelle des parts de ce partage
       const s = n.parts.reduce((a, b) => a + b, 0);
       const long = etendue(ids(n).map((x) => base.res[x]).filter(Boolean), n.dir === 'row');
-      const total = long - ECART * (n.enfants.length - 1);
-      n.parts[j] += n.parts[i] + (total > 0 ? (s * ECART) / total : 0);
+      const e = o.ecart(), total = long - e * (n.enfants.length - 1);
+      n.parts[j] += n.parts[i] + (total > 0 ? (s * e) / total : 0);
     });
     n.parts = n.parts.filter((_, i) => restes[i]);
     n.enfants = restes.filter((c): c is Arbre => !!c);
@@ -281,17 +314,18 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
   function calculer(arbre: Arbre | null, avec?: string): Calcul {
     // `avec` : la fenêtre en main, comptée dans l'essai bien qu'elle flotte
     inclus = avec || null;
-    const res: Record<string, Zone> = {}, fentes: Fente[] = [];
+    const res: Record<string, Zone> = {}, fentes: Fente[] = [], ECART = o.ecart();
     const rec = (n: Arbre, r: Zone) => {
       if (feuille(n)) { res[n.id] = r; return; }
       const idx = n.enfants.map((_, i) => i).filter((i) => visible(n.enfants[i]));
       if (!idx.length) return;
       const ligne = n.dir === 'row';
-      // Une fenêtre absente laisse sa place à sa voisine de droite, sinon de gauche
+      // Place d'une absente : à la principale voisine, sinon à droite, sinon à gauche
       const ajouts = idx.map(() => 0), libres = idx.map(() => 0);
+      const pr = idx.findIndex((x) => ids(n.enfants[x]).includes(o.principal()));
       n.enfants.forEach((_, i) => {
         if (idx.includes(i)) return;
-        const v = idx.findIndex((x) => x > i), j = v < 0 ? idx.length - 1 : v;
+        const v = idx.findIndex((x) => x > i), j = pr >= 0 ? pr : v < 0 ? idx.length - 1 : v;
         ajouts[j] += n.parts[i];
         libres[j] += ECART;
       });
@@ -359,8 +393,8 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
       if (!el || el.dataset.fige !== undefined) return [];
       const r = el.getBoundingClientRect(), z = etat(id).flot ?? base.res[id] ?? { w: r.width, h: r.height };
       const enfants = Array.from(el.querySelectorAll<HTMLElement>(CONTENU), (c) => ({ c, b: c.getBoundingClientRect() })).filter(({ b }) => b.width && b.height);
-      // Sous un flou, position fixe impossible : le contenu suit alors la fenêtre
-      const fixe = surPlace && getComputedStyle(el).backdropFilter === 'none';
+      // Sous un flou ou une ombre, le contenu suit la fenêtre : rien ne les coupe
+      const s = getComputedStyle(el), fixe = surPlace && s.backdropFilter === 'none' && s.boxShadow === 'none';
       return [{ el, z, enfants, fixe, x: fixe ? 0 : r.left + el.clientLeft, y: fixe ? 0 : r.top + el.clientTop }];
     });
     for (const { el, z, enfants, fixe, x, y } of mesures) poserFige(el, cleFige(z), enfants, x, y, fixe);
@@ -380,6 +414,9 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     el.dataset.forme = r.w > 520 && r.h < r.w * 0.6 ? 'large' : 'haute';
     // Paliers de largeur : chacun laisse au moins 8 px entre les colonnes gardées
     el.dataset.l = r.w < 600 ? 'xs' : r.w < 720 ? 's' : r.w < 1000 ? 'm' : 'l';
+    // Une voisine à gauche ou en haut : le filet est le bord de cette fenêtre, il la suit
+    el.toggleAttribute('data-bord-g', r.x > 0.5);
+    el.toggleAttribute('data-bord-h', r.y > 0.5);
   }
   // Applique un calcul aux fenêtres rangées (sauf en main) et place les fentes
   function appliquer(calc: Calcul, sauf: string | null, avecFentes: boolean) {
@@ -401,11 +438,11 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     });
   }
 
-  // Place logique d'un élément : réduit la fenêtre couvrant plusieurs des 8 zones
+  // Place logique d'un élément : réduit la fenêtre qui couvre plusieurs zones
   function chercherPlace(id: string): Arbre | null {
     const racine = memoire.racine;
     if (!racine || !visible(racine)) return null;
-    const z = zoneUtile(cadre()), res = calculer(racine).res, unite = z.w / 4;
+    const z = zoneUtile(cadre()), res = calculer(racine).res, unite = z.w / MAX_COLONNES;
     const etendueDe = (n: Arbre, ligne: boolean) => etendue(ids(n).map((i) => res[i]).filter(Boolean), ligne);
     const repartir = (u: number, t: number[]) => {
       if (t.length >= u) return t.map(() => u / t.length);
@@ -426,11 +463,11 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
       const parts = repartir(ligne ? c : r, vis.map((e) => etendueDe(e, ligne)));
       vis.forEach((e, i) => zones(e, ligne ? parts[i] : c, ligne ? r : parts[i]));
     };
-    zones(racine, 4, 2);
+    zones(racine, MAX_COLONNES, MAX_LIGNES);
     const nombre = (i: string) => Math.round(couvre[i].c * couvre[i].r * 100);
     const ordre = Object.keys(couvre).sort((a, b) => nombre(b) - nombre(a) || res[b].w * res[b].h - res[a].w * res[a].h);
     // La nouvelle, encore cachée, compte déjà
-    const vu = (n: Arbre): boolean => (feuille(n) ? n.id === id || affichee(n.id) : n.enfants.some(vu));
+    const vu = vuAvec(id);
     const etroite = (n: Arbre) => feuille(n) && !!res[n.id] && res[n.id].w < unite * 0.75;
     const colonnes = (n: Arbre): number => {
       if (feuille(n)) return 1;
@@ -466,33 +503,36 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     const feuilles = Object.keys(couvre), larg = (i: string) => couvre[i].c, haut = (i: string) => couvre[i].r;
     // Ordre : colonne à droite si large, dessous si pleine hauteur, puis tout côté
     const essais: [string | null, boolean][] = [
-      ...feuilles.filter((i) => larg(i) > 2).sort((a, b) => nombre(b) - nombre(a)).map((i): [string, boolean] => [i, false]),
-      ...feuilles.filter((i) => haut(i) >= 2 && larg(i) <= 2).sort((a, b) => res[b].x - res[a].x).map((i): [string, boolean] => [i, true]),
-      ...feuilles.filter((i) => larg(i) >= 2).sort((a, b) => nombre(b) - nombre(a)).map((i): [string, boolean] => [i, false]),
+      ...feuilles.filter((i) => larg(i) > MAX_COLONNES / 2).sort((a, b) => nombre(b) - nombre(a)).map((i): [string, boolean] => [i, false]),
+      ...feuilles.filter((i) => haut(i) >= 2 && larg(i) <= MAX_COLONNES / 2).sort((a, b) => res[b].x - res[a].x).map((i): [string, boolean] => [i, true]),
+      ...feuilles.filter((i) => larg(i) >= MAX_COLONNES / 2).sort((a, b) => nombre(b) - nombre(a)).map((i): [string, boolean] => [i, false]),
       [null, false],
     ];
     for (const n of new Set(ordre.map(nombre))) for (const sien of [true, false]) for (const i of ordre.filter((x) => nombre(x) === n)) essais.push([i, (haut(i) >= larg(i)) === sien]);
     // Trop à l'étroit pour les minimums : la grille passe avant eux
     for (const minimums of [true, false]) for (const [cible, dessous] of essais) {
       const arbre = normaliser(dessous ? inserer(copie(racine), { id: cible!, cote: 'bas' }, id) : colonne(copie(racine), cible));
-      if (!arbre || !tient(arbre) || (minimums && (miniArbre(arbre, 'w', vu) > z.w + 0.5 || miniArbre(arbre, 'h', vu) > z.h + 0.5))) continue;
+      if (!arbre || !tient(arbre, vu) || (minimums && (miniArbre(arbre, 'w', vu) > z.w + 0.5 || miniArbre(arbre, 'h', vu) > z.h + 0.5))) continue;
       if (!dessous || res[cible!].w < unite * 0.75) egaliser(arbre);
       return arbre;
     }
     return null;
   }
-  const placerElement = (id: string) => {
+  // `droite` : sa place au bord droit, prise si elle tient dans la grille
+  const placerElement = (id: string, droite: Arbre | null = null) => {
     flottantesComptees = true;
-    const arbre = chercherPlace(id);
+    const arbre = droite && tient(droite, vuAvec(id)) ? droite : chercherPlace(id);
     flottantesComptees = false;
     return arbre;
   };
 
+  // Fenêtres vues, de la plus ancienne à la dernière venue
+  const vuesOrdre = new Set<string>();
   // Fenêtres présentes dans la page ; une absente de l'arbre va au bord droit
   function scanner() {
     const vus = new Set<string>();
     coq.querySelectorAll<HTMLElement>('[data-fen]').forEach((el) => {
-      const id = el.dataset.fen!;
+      const id = cleDe(el);
       vus.add(id);
       if (els[id] === el) return;
       els[id] = el;
@@ -505,6 +545,7 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
       }
       el.dataset.flot = '1';
       poser(el, f.flot);
+      reajuster(id, el);
     });
     for (const id in els) if (!vus.has(id)) {
       els[id] = null;
@@ -516,12 +557,40 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     }
     vus.forEach((id) => {
       const el = els[id], f = etat(id);
-      if (f.flot && el?.hidden && !sorties.has(id)) {
+      // Un dialogue ou une réduite garde sa place flottante, même cachée
+      const gardee = !!el && (el.dataset.flottante !== undefined || el.dataset.reduite !== undefined);
+      if (f.flot && el?.hidden && !sorties.has(id) && !gardee) {
         rentrer(f, el);
       }
       if (f.flot || ids(memoire.racine).includes(id)) return;
-      memoire.racine = normaliser((o.elements?.(id) && placerElement(id)) || inserer(memoire.racine, { bord: true, cote: 'droite' }, id));
+      // Un dialogue naît flottant, au centre, au premier plan
+      if (el?.dataset.flottante !== undefined) {
+        f.flot = centree(id);
+        f.tailleFlot = [f.flot.w, f.flot.h];
+        el.dataset.flot = '1';
+        el.style.zIndex = f.z = String(++flots.zMax);
+        poser(el, f.flot);
+        // Sans animation d'ouverture (mouvement réduit), l'ajustement passe par ici
+        reajuster(id, el);
+        return;
+      }
+      // Une invitée se range au bord droit, à côté de la principale, une fois montrée
+      if (el?.hidden && el.dataset.cle !== undefined) return;
+      const droite = normaliser(inserer(copie(memoire.racine), { bord: true, cote: 'droite' }, id));
+      memoire.racine = (o.elements?.(id) && placerElement(id, el?.dataset.cle !== undefined ? droite : null)) || droite;
     });
+    // Grille débordée : la dernière venue reprend une case libre
+    flottantesComptees = true;
+    const vues = ids(memoire.racine).filter(affichee);
+    vuesOrdre.forEach((id) => { if (!vues.includes(id)) vuesOrdre.delete(id); });
+    vues.forEach((id) => vuesOrdre.add(id));
+    for (const id of [...vuesOrdre].reverse()) {
+      if (!memoire.racine || tient(memoire.racine, visible)) break;
+      const avant = memoire.racine;
+      memoire.racine = normaliser(retirer(copie(avant), id));
+      memoire.racine = chercherPlace(id) ?? avant;
+    }
+    flottantesComptees = false;
   }
 
   let base: Calcul = { res: {}, fentes: [] };
@@ -542,6 +611,50 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     fl.h = Math.min(fl.h, c.r.height);
     fl.x = Math.min(Math.max(fl.x, RESTE * 2 - fl.w), c.r.width - RESTE);
     fl.y = Math.min(Math.max(fl.y, 0), c.r.height - RESTE);
+  };
+  // Au centre de la page, à la taille donnée, bornée par l'écran
+  const auCentre = (w0: number, h0: number): Zone => {
+    const c = cadre(), w = Math.min(w0, c.r.width - 32), h = Math.min(h0, c.r.height - 32);
+    return { x: (c.r.width - w) / 2, y: (c.r.height - h) / 2, w, h };
+  };
+  // Dialogue : sa taille flottante, au centre
+  const centree = (id: string): Zone => {
+    const [w, h] = o.tailles()[id]?.flot ?? TAILLE_DIALOGUE;
+    return auCentre(w, h);
+  };
+  // Ce qui manque au plus grand contenu défilant ou coupé d'une fenêtre
+  const debord = (el: HTMLElement) => {
+    let m = 0;
+    for (const n of [el, ...el.querySelectorAll<HTMLElement>('*')]) {
+      const d = n.scrollHeight - n.clientHeight;
+      if (d > m && d > 1 && n.clientHeight && /auto|scroll|hidden/.test(getComputedStyle(n).overflowY)) m = d;
+    }
+    return m;
+  };
+  // Flottante : assez haute pour son contenu, sans petit défilement, sauf tirée
+  const ajuster = (id: string, el: HTMLElement, fl: Zone) => {
+    const m = debord(el), f = etat(id);
+    if (!m || f.tiree) return;
+    const c = cadre(), h0 = fl.h, y0 = fl.y, h = Math.min(h0 + m, c.r.height - 16);
+    if (h <= h0 + 1) return;
+    // Bougée à la main, elle garde son haut ; sinon elle grandit autour du milieu
+    const y = f.deplacee ? y0 : y0 - (h - h0) / 2;
+    Object.assign(fl, { h, y: Math.max(8, Math.min(y, c.r.height - 8 - h)) });
+    poser(el, fl);
+    // Contenu borné : la fenêtre plus haute n'y change rien, elle reste comme avant
+    if (debord(el) >= m) {
+      Object.assign(fl, { h: h0, y: y0 });
+      poser(el, fl);
+      return;
+    }
+    f.tailleFlot = [fl.w, fl.h];
+  };
+  // Contenu lu après l'ouverture : elle grandit encore, sauf tirée à la main
+  const reajuster = (id: string, el: HTMLElement) => {
+    for (const t of [400, 1200]) window.setTimeout(() => {
+      const f = fen[id];
+      if (els[id] === el && f?.flot && !el.hidden) ajuster(id, el, f.flot);
+    }, t);
   };
   // Le glissement porté par la fenêtre elle-même vaut aussi pour une flottante
   const glisser = (el: HTMLElement, duree = DUREE_RANGEMENT, delai = 0, c = VIVE) => {
@@ -585,14 +698,24 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     lien = null;
     for (const t of trajets) {
       t.el.style.transition = '';
-      if (t.mini === 'sort') placer(t.el, { ...t.a, x: t.a.x + t.dx, y: t.a.y + t.dy });
+      if (t.mini === 'sort' || !coq.contains(t.el)) placer(t.el, { ...t.a, x: t.a.x + t.dx, y: t.a.y + t.dy });
     }
   };
   const ranger = (anime: boolean, { entrees = [], sortie, depuis = {}, replis = [] }: OptionsRangement = {}) => {
     scanner();
     // Une flottante reste à portée de main, même après un changement de taille
     const c0 = cadre();
-    for (const id in fen) if (fen[id].flot && els[id]) { aPortee(fen[id].flot, c0); poser(els[id], fen[id].flot); }
+    for (const id in fen) {
+      const el = els[id], fl = fen[id].flot;
+      if (!el || !fl) continue;
+      // Mode fixe : un dialogue que la main n'a pas bougé reste au centre
+      if (el.dataset.flottante !== undefined && !o.libre() && !fen[id].deplacee) {
+        const [w, h] = fen[id].tailleFlot ?? [fl.w, fl.h];
+        Object.assign(fl, auCentre(w, h));
+      }
+      aPortee(fl, c0);
+      poser(el, fl);
+    }
     const sans = !anime && performance.now() > finGlisse;
     if (sans) ov.classList.add('sans-anim');
     else if (!action && ov.classList.contains('sans-anim')) {
@@ -615,13 +738,10 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     if (sortie && elSortie && repli) {
       // Figée par un autre glissement : elle repart sur place
       degelerEl(elSortie);
-      // Dégel après qu'elle est cachée (+ 60) : son contenu ne saute jamais
-      figer([sortie], dureeDe(sortie) + 100, true);
-      if (etat(sortie).flot) {
-        glisser(elSortie, DUREE_FLOTTANTE, 0, DOUCE);
-        placer(elSortie, centre(repli));
-        repli = null;
-      }
+      // Dégel après qu'elle est cachée (+ 60) ; celle qui glisse emporte son contenu
+      figer([sortie], dureeDe(sortie) + 100, !o.glisse(sortie));
+      // Une flottante se referme sur place, son ouverture à rebours
+      if (etat(sortie).flot) repli = null;
     }
     const entrantes: [string, HTMLElement, Zone][] = [];
     for (const id of entrees) {
@@ -631,6 +751,10 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
       if (!revient) {
         el.style.transition = 'none';
         poser(el, r);
+        if (etat(id).flot) {
+          ajuster(id, el, r);
+          reajuster(id, el);
+        }
       }
       figer([id], dureeDe(id) + MARGE_GLISSE);
       if (etat(id).flot === null) {
@@ -658,15 +782,46 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
       const prec = lien, ici = new Map(prec?.trajets.map((t) => [t.el, t]));
       const trajets: Trajet[] = [];
       const ajouter = (el: HTMLElement, de: Zone, a: Zone, mini?: Trajet['mini'], dx = 0, dy = 0) => trajets.push({ el, de, a, z: de, mini, debut: 0, fin: 1, dx, dy });
+      // Celles qui bougent, et d'où elles partent
+      const departs: Record<string, Zone> = {};
       for (const id in base.res) {
         const el = els[id], vu = el && ici.get(el), de = el && (vu?.z ?? depuis[id] ?? avant.res[id]);
-        if (el && de && etat(id).flot === null && !entrees.includes(id) && !meme(de, base.res[id])) ajouter(el, de, base.res[id], vu?.mini);
+        if (el && de && etat(id).flot === null && !entrees.includes(id) && !meme(de, base.res[id])) {
+          ajouter(el, de, base.res[id], vu?.mini);
+          departs[id] = de;
+        }
       }
-      // Celles qui se repliaient déjà continuent, liées aux nouvelles places
-      for (const t of prec?.trajets ?? []) if (t.mini === 'sort' && !entrantes.some((x) => x[1] === t.el)) ajouter(t.el, t.z, t.a, 'sort', t.dx, t.dy);
-      if (repli && elSortie) ajouter(elSortie, ici.get(elSortie)?.z ?? repli, centre(repli), 'sort');
-      for (const r of replis) ajouter(r.el, r.de, centre(r.de), 'sort', r.dx, r.dy);
-      for (const [, el, r] of entrantes) ajouter(el, ici.get(el)?.z ?? centre(r), r, 'entre');
+      // Celles qui sortaient déjà (repli, copie) continuent, liées aux nouvelles places
+      for (const t of prec?.trajets ?? []) if ((t.mini === 'sort' || !coq.contains(t.el)) && !entrantes.some((x) => x[1] === t.el)) ajouter(t.el, t.z, t.a, t.mini, t.dx, t.dy);
+      // Celle qui glisse part à l'opposé de la voisine qui prend sa place
+      // Elle arrive à l'opposé de celle qui lui cède sa place ; jamais par la gauche
+      const cote = (w: Zone, entre = false): Cote => {
+        let choix: Cote = 'droite', prise = w.w * w.h * 0.1;
+        for (const id in departs) {
+          // La place de la voisine qui couvre la sienne, et l'autre bout de son trajet
+          const [sur, bout] = entre ? [departs[id], base.res[id]] : [base.res[id], departs[id]];
+          const aire = Math.max(0, Math.min(sur.x + sur.w, w.x + w.w) - Math.max(sur.x, w.x)) * Math.max(0, Math.min(sur.y + sur.h, w.y + w.h) - Math.max(sur.y, w.y));
+          const c = bout.y + bout.h <= w.y + 2 ? 'bas' : bout.y >= w.y + w.h - 2 ? 'haut' : bout.x + bout.w <= w.x + 2 ? 'droite' : null;
+          if (c && aire > prise) [choix, prise] = [c, aire];
+        }
+        return choix;
+      };
+      const dehors = (r: Zone, c: Cote = 'droite'): Zone => {
+        const t = cadre().r;
+        return c === 'bas' ? { ...r, y: t.height } : c === 'haut' ? { ...r, y: -r.h } : { ...r, x: t.width };
+      };
+      if (repli && elSortie) {
+        if (o.glisse(sortie!)) ajouter(elSortie, ici.get(elSortie)?.z ?? repli, dehors(repli, cote(repli)));
+        else ajouter(elSortie, ici.get(elSortie)?.z ?? repli, centre(repli), 'sort');
+      }
+      for (const r of replis) {
+        if (r.glisse) ajouter(r.el, r.de, dehors(r.de, cote(r.de)), undefined, r.dx, r.dy);
+        else ajouter(r.el, r.de, centre(r.de), 'sort', r.dx, r.dy);
+      }
+      for (const [id, el, r] of entrantes) {
+        if (o.glisse(id)) ajouter(el, ici.get(el)?.z ?? dehors(r, cote(r, true)), r);
+        else ajouter(el, ici.get(el)?.z ?? centre(r), r, 'entre');
+      }
       const voisines = trajets.filter((t) => !t.mini);
       for (const t of trajets) {
         if (t.mini === 'sort') t.fin = 1 - seuilMini(t.de, voisines.map((v) => ({ sans: v.a, avec: v.de })));
@@ -688,7 +843,8 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
       imageLien = requestAnimationFrame(tourner);
       finGlisse = finDeGlissement();
     } else {
-      if (lien?.trajets.some((t) => t.mini !== 'sort' && !(base.res[t.el.dataset.fen!] && meme(base.res[t.el.dataset.fen!], t.a)))) ceder();
+      // Une copie de la page quittée, hors du dock, finit toujours sa sortie
+      if (lien?.trajets.some((t) => t.mini !== 'sort' && coq.contains(t.el) && !(base.res[cleDe(t.el)] && meme(base.res[cleDe(t.el)], t.a)))) ceder();
       appliquer(base, null, !action);
     }
     coq.dataset.pret = '1';
@@ -696,8 +852,9 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
   };
   // Icône de remise : visible et au clavier si la disposition a changé
   const montrerRemise = (vu: boolean) => {
-    remise.classList.toggle('vu', vu);
-    remise.tabIndex = vu ? 0 : -1;
+    const montree = vu && o.libre();
+    remise.classList.toggle('vu', montree);
+    remise.tabIndex = montree ? 0 : -1;
   };
   const changer = () => { memoire.change = true; montrerRemise(true); };
 
@@ -732,8 +889,11 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
       dansLEcran(f.flot, c);
       f.tailleFlot = [f.flot.w, f.flot.h];
       el.dataset.flot = '1';
-      el.style.zIndex = f.z = String(++memoire.zMax);
+      el.style.zIndex = f.z = String(++flots.zMax);
       poser(el, f.flot);
+      // Assez haute pour son contenu, sans petit défilement
+      ajuster(id, el, f.flot);
+      reajuster(id, el);
     } else {
       rentrer(f, el);
     }
@@ -745,16 +905,16 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
   const cliquer = (e: MouseEvent) => {
     const el = (e.target as HTMLElement).closest('.prise')?.closest<HTMLElement>('[data-fen]');
     // À la souris, le double clic bascule ; au clavier, Entrée ou Espace
-    if (el && !glisse && e.detail === 0) basculer(el.dataset.fen!);
+    if (el && !glisse && e.detail === 0 && o.libre()) basculer(cleDe(el));
     glisse = false;
   };
   // Double clic sur la prise ou sur une tête qui en sert : détachée ou remise
   const doubler = (e: MouseEvent) => {
     const cible = e.target as HTMLElement;
     const el = cible.closest<HTMLElement>('[data-fen]');
-    if (!el) return;
-    const prise = cible.closest('.prise, ' + (o.tailles()[el.dataset.fen!]?.prises ?? o.prises()));
-    if (prise && el.contains(prise) && (cible.closest('.prise') || !cible.closest(INTERACTIF))) basculer(el.dataset.fen!);
+    if (!el || !o.libre()) return;
+    const prise = cible.closest('.prise, ' + (o.tailles()[cleDe(el)]?.prises ?? o.prises()));
+    if (prise && el.contains(prise) && (cible.closest('.prise') || !cible.closest(INTERACTIF))) basculer(cleDe(el));
   };
 
   const presser = (e: PointerEvent) => {
@@ -762,7 +922,7 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     glisse = false;
     // Tout clic sur une fenêtre flottante la passe au premier plan
     const dessus = cible.closest<HTMLElement>('[data-fen]');
-    if (dessus && etat(dessus.dataset.fen!).flot) dessus.style.zIndex = etat(dessus.dataset.fen!).z = String(++memoire.zMax);
+    if (dessus && etat(cleDe(dessus)).flot) dessus.style.zIndex = etat(cleDe(dessus)).z = String(++flots.zMax);
     if (e.button !== 0) return;
     const c = cadre();
     const sep = cible.closest<HTMLElement>('.separateur');
@@ -773,9 +933,10 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
       e.preventDefault();
       return;
     }
+    // Mode fixe : les fentes seules se tirent, aucune fenêtre ne se saisit
     const el = dessus;
-    if (!el) return;
-    const id = el.dataset.fen!, r = el.getBoundingClientRect();
+    if (!el || !o.libre()) return;
+    const id = cleDe(el), r = el.getBoundingClientRect();
     const taille = cible.closest<HTMLElement>('.taille');
     if (taille && etat(id).flot) {
       action = { type: 'taille', id, sens: taille.dataset.taille!, x0: e.clientX, y0: e.clientY, w0: r.width, h0: r.height };
@@ -823,7 +984,7 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
       if (Math.hypot(e.clientX - a.x0, e.clientY - a.y0) < SEUIL) return;
       a.actif = true;
       a.el.dataset.flot = '1';
-      a.el.style.zIndex = f.z = String(++memoire.zMax);
+      a.el.style.zIndex = f.z = String(++flots.zMax);
       ov.classList.add('glisse-en-cours');
       if (!f.flot) {
         // Détachée : elle reprend sa dernière taille flottante, jamais celle de sa case
@@ -871,7 +1032,7 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     if (!cible) return;
     const arbre = normaliser(inserer(normaliser(retirer(copie(memoire.racine), a.id)), cible, a.id));
     // Une place qui dépasserait la grille n'en est pas une
-    if (arbre && !tient(arbre)) {
+    if (arbre && !tient(arbre, vuAvec(a.id))) {
       a.cible = null;
       a.essai = undefined;
       return;
@@ -893,11 +1054,12 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     action = null;
     ov.classList.remove('glisse-en-cours', 'tire-en-cours', 'sans-anim');
     if (a.type === 'fente') { a.el.classList.remove('actif'); ranger(false); changer(); return; }
-    if (a.type === 'taille') { changer(); return; }
+    if (a.type === 'taille') { Object.assign(etat(a.id), { deplacee: true, tiree: true }); changer(); return; }
     clearTimeout(a.minuteur);
     entiere.classList.remove('vu');
     if (!a.actif) return;
     glisse = true;
+    etat(a.id).deplacee = true;
     changer();
     if (a.cible && a.arme) {
       // Posée sur une cible : elle glisse vers sa case, l'arbre garde le partage
@@ -929,10 +1091,10 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
   window.addEventListener('pointerup', lacher);
   window.addEventListener('pointercancel', lacher);
   remise.addEventListener('click', remettre);
-  // Un parent défile : le verre des flottantes se recale sur l'écran
+  // Un parent défile : le verre de chaque fenêtre se recale sur l'écran
   const recaler = (e: Event) => {
     if (!(e.target as Node).contains(coq)) return;
-    coq.querySelectorAll<HTMLElement>(':scope>[data-flot]').forEach((el) => el.style.setProperty('--fy', el.getBoundingClientRect().top + 'px'));
+    coq.querySelectorAll<HTMLElement>('[data-fen]').forEach((el) => el.style.setProperty('--fy', el.getBoundingClientRect().top + 'px'));
   };
   document.addEventListener('scroll', recaler, true);
   // Page redimensionnée : tout se range de nouveau, sauf à la première mesure
@@ -944,6 +1106,35 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     ranger(false);
   });
   observateur.observe(coq);
+  // Contenu d'une flottante changé (fiche, onglet, lecture) : elle se remesure
+  const aMesurer = new Set<string>();
+  let minuteurContenu = 0;
+  const mesurerContenus = () => {
+    minuteurContenu = 0;
+    for (const id of aMesurer) {
+      const el = els[id], fl = fen[id]?.flot;
+      if (!el || !fl || el.hidden || el.dataset.fermee !== undefined) {
+        aMesurer.delete(id);
+        continue;
+      }
+      // En plein geste ou figée, elle attend la fin pour se mesurer
+      if (action || el.dataset.fige !== undefined) continue;
+      aMesurer.delete(id);
+      ajuster(id, el, fl);
+    }
+    if (aMesurer.size) minuteurContenu = window.setTimeout(mesurerContenus, 200);
+  };
+  const contenus = new MutationObserver((liste) => {
+    for (const r of liste) {
+      const n = r.target instanceof Element ? r.target : r.target.parentElement;
+      const el = n?.closest<HTMLElement>('[data-flot]');
+      if (el && els[cleDe(el)] === el) aMesurer.add(cleDe(el));
+    }
+    if (!aMesurer.size) return;
+    clearTimeout(minuteurContenu);
+    minuteurContenu = window.setTimeout(mesurerContenus, 150);
+  });
+  contenus.observe(coq, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
   montrerRemise(memoire.change);
   // Dock remonté (mode strict) : le rangement qui n'était pas parti continue
   if (memoire.lien) {
@@ -959,10 +1150,39 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     action: action && { type: action.type, ...(action.type === 'fenetre' ? { actif: action.actif, cle: action.cle, bouges: action.bouges, arme: action.arme } : {}) },
   });
 
+  // Au premier plan : une flottante rouverte ou rappelée passe devant
+  const devant = (id: string) => {
+    const el = els[id], f = fen[id];
+    if (el && f?.flot) el.style.zIndex = f.z = String(++flots.zMax);
+  };
+  // Autre mode : sa mémoire reprise, chaque fenêtre glisse à sa place
+  const changerMemoire = (id: string) => {
+    if (id === idMemoire) return;
+    ceder();
+    charger(id);
+    for (const k in els) {
+      const el = els[k];
+      if (!el) continue;
+      const f = etat(k);
+      el.style.zIndex = f.z;
+      if (!f.flot) {
+        delete el.dataset.flot;
+        continue;
+      }
+      el.dataset.flot = '1';
+      poser(el, f.flot);
+    }
+    montrerRemise(memoire.change);
+    ranger(true);
+  };
+
   return {
     ranger,
     figer,
     degeler,
+    devant,
+    changerMemoire,
+    basculer,
     detruire: () => {
       if (lien?.depart === null) {
         cancelAnimationFrame(imageLien);
@@ -980,6 +1200,8 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
       remise.removeEventListener('click', remettre);
       document.removeEventListener('scroll', recaler, true);
       observateur.disconnect();
+      contenus.disconnect();
+      clearTimeout(minuteurContenu);
       // Glissements en cours finis : leur minuteur rend la transition au dock remonté
       sepEls.forEach((s) => s.remove());
       ov.classList.remove('glisse-en-cours', 'tire-en-cours', 'sans-anim');

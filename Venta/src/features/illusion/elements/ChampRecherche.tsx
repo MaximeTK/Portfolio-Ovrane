@@ -3,6 +3,7 @@
 import { useId, useLayoutEffect, useRef, useState, type ComponentPropsWithRef } from 'react';
 import { createPortal } from 'react-dom';
 import { repris, useGarder } from '../stockage';
+import { LIMITES } from './Champ';
 import { Menu, OptionMenu } from './Menu';
 
 // Sans accents ni casse : « energie » trouve « Énergie »
@@ -81,6 +82,7 @@ export function ChampRecherche({ section, suggestions, valeur, changer, valider,
   return (
     <>
       <input
+        maxLength={LIMITES.ligne}
         {...champ}
         ref={(el) => {
           moi.current = el;

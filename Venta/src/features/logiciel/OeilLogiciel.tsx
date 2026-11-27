@@ -5,19 +5,21 @@ import { Confirmer } from '@/features/illusion/dock/Panneau';
 import { ABSENT, pont, poser, useLogiciel, type EtatLogiciel } from './pont';
 import './oeil.css';
 
-// Les états de l'œil, ceux de l'icône près de l'horloge ; « clic » : où il mène
+// Les états de l'œil, ceux de l'icône près de l'horloge
 const ETATS = {
-  connexion: { couleur: '#333333', libelle: 'Connexion au serveur…', trait: 'o-dort', oeil: '', regard: '', lueur: false, clic: null },
-  pret: { couleur: '#93F4FF', libelle: 'Prêt', trait: '', oeil: 'o-appel', regard: '', lueur: true, clic: 'marche' },
-  marche: { couleur: '#ffffff', libelle: 'En marche', trait: '', oeil: '', regard: 'o-regard', lueur: true, clic: 'pret' },
-  attente: { couleur: '#FFF58D', libelle: "En attente d'offres", trait: '', oeil: 'o-souffle', regard: '', lueur: true, clic: 'pret' },
-  erreur: { couleur: '#FF4B4B', libelle: 'Serveur injoignable', trait: '', oeil: '', regard: '', lueur: true, clic: null },
+  connexion: { couleur: '#333333', libelle: 'Connexion au serveur…', trait: 'o-dort', oeil: '', regard: '', lueur: false },
+  pret: { couleur: '#93F4FF', libelle: 'Prêt', trait: '', oeil: 'o-appel', regard: '', lueur: true },
+  marche: { couleur: '#ffffff', libelle: 'En marche', trait: '', oeil: '', regard: 'o-regard', lueur: true },
+  attente: { couleur: '#FFF58D', libelle: "En attente d'offres", trait: '', oeil: 'o-souffle', regard: '', lueur: true },
+  erreur: { couleur: '#FF4B4B', libelle: 'Serveur injoignable', trait: '', oeil: '', regard: '', lueur: true },
 } as const;
 // La mise à jour passe avant le pipeline : orange au téléchargement, puis vert
 const MAJ = {
   en_cours: { couleur: '#FFAE45', libelle: 'Mise à jour…' },
   finie: { couleur: '#CEFF54', libelle: 'Mise à jour terminée, redémarrage…' },
 } as const;
+// Givre : sur le fond pâli, des néons plus soutenus ; le blanc prend l'encre
+const GIVRE: Record<string, string> = { '#ffffff': '#1c1b1f', '#93F4FF': '#14A5B8', '#FFF58D': '#B89300', '#FF4B4B': '#D93636', '#FFAE45': '#D9770B', '#CEFF54': '#6AA800' };
 const FLASH_MS = 3200;
 const HEXA = '0,-60.3 37.8,-31.6 37.8,31.6 0,60.3 -37.8,31.6 -37.8,-31.6';
 const DETAIL_PROFIL =
@@ -29,12 +31,10 @@ type Vu = Pick<EtatLogiciel, 'etat'> & Partial<EtatLogiciel>;
 
 const animations = (o: Element, nom: string) => o.getAnimations().filter((a) => (a as CSSAnimation).animationName === nom);
 
-// L'œil du logiciel dans l'en-tête : couleurs, ondes et clic de sa fenêtre
+// L'œil du logiciel au hub : couleurs et ondes ; chaque brique démarre et arrête les siens
 export function OeilLogiciel() {
-  const bouton = useRef<HTMLButtonElement>(null);
+  const bouton = useRef<HTMLSpanElement>(null);
   const statut = useRef<HTMLSpanElement>(null);
-  const minuteur = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const [refus, setRefus] = useState('');
   // Mémoire d'un passage à l'autre, comme les variables de la page locale
   const memoire = useRef({ etat: 'connexion' as Cle, envois: null as number | null, flashJusqua: 0, dortDes: 0, rx: 0, ry: 0, majVue: null as Maj | null });
 
@@ -51,6 +51,8 @@ export function OeilLogiciel() {
       if (s.etat === 'connexion' && avant !== 'connexion') s.dortDes = Date.now() + 200;
       const e = ETATS[s.etat];
       const maj = vu.maj === 'en_cours' || vu.maj === 'finie' ? MAJ[vu.maj] : null;
+      const pale = ['givre', 'clair'].includes(document.documentElement.dataset.theme ?? '');
+      const teinte = (c: string) => (pale ? GIVRE[c] ?? c : c);
       const ondes = q('ondes');
       // Au passage au vert, le logo bat une fois, à la taille du survol
       if (maj === MAJ.finie && s.majVue !== maj) {
@@ -73,7 +75,7 @@ export function OeilLogiciel() {
       const trait = maj ? '' : `${Date.now() < s.dortDes ? '' : e.trait}${flash ? ' o-flash' : ''}`.trim();
       for (const id of ['exterieur', 'interieur']) {
         const p = q(id);
-        const cible = maj ? maj.couleur : e.couleur;
+        const cible = teinte(maj ? maj.couleur : e.couleur);
         // Le gris qui respire est une animation : la couleur part de celle affichée
         const depart = p.classList.contains('o-dort') && !trait.split(' ').includes('o-dort') ? getComputedStyle(p).stroke : null;
         p.style.stroke = cible;
@@ -102,24 +104,28 @@ export function OeilLogiciel() {
       ondes.setAttribute('class', classe);
       // Les ondes d'un envoi ont tourné cachées : elles repartent de zéro
       if (envoi) for (const o of ondes.querySelectorAll('.o-onde')) for (const a of animations(o, 'oeil-onde')) a.currentTime = 0;
-      ondes.style.stroke = (telecharge || finir) && maj ? maj.couleur : '';
+      ondes.style.stroke = (telecharge || finir) && maj ? teinte(maj.couleur) : '';
       const libelle = maj ? maj.libelle : flash ? 'Candidature envoyée' : vu.libelle || e.libelle;
       // Serveur injoignable : le temps avant la prochaine tentative, faite seule
       const attente = s.etat === 'erreur' && !maj ? vu.relance_dans || 0 : 0;
       const decompte = attente ? `Reconnexion dans ${attente >= 60 ? `${Math.floor(attente / 60)} min ${String(attente % 60).padStart(2, '0')}` : `${attente} sec`}` : '';
-      const action = maj ? maj.libelle : decompte || (e.clic === null ? 'Connexion en cours' : e.clic === 'marche' ? 'Démarrer' : 'Arrêter');
-      // Pendant une tentative ou serveur injoignable, le logo n'est pas cliquable
-      b.classList.toggle('o-inerte', !maj && e.clic === null);
-      const titre = libelle === action ? action : `${libelle} · ${action}`;
+      const action = maj ? maj.libelle : decompte;
+      const titre = !action || libelle === action ? libelle : `${libelle} · ${action}`;
       b.setAttribute('aria-label', titre);
       b.title = titre;
-      b.setAttribute('aria-disabled', String(e.clic === null || !!maj));
       if (statut.current && statut.current.textContent !== libelle) statut.current.textContent = libelle;
     };
     const voir = ({ etat, absent }: { etat: EtatLogiciel | null; absent: boolean }) =>
       appliquer(absent ? { etat: 'erreur', envois: s.envois ?? undefined } : etat ?? { etat: 'connexion' });
     voir(useLogiciel.getState());
-    return useLogiciel.subscribe(voir);
+    // Thème changé : l'œil reprend les teintes du nouveau
+    const veille = new MutationObserver(() => voir(useLogiciel.getState()));
+    veille.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    const fin = useLogiciel.subscribe(voir);
+    return () => {
+      veille.disconnect();
+      fin();
+    };
   }, []);
 
   // Prêt, l'œil suit la souris comme sur le portfolio
@@ -135,30 +141,13 @@ export function OeilLogiciel() {
       b.querySelector<SVGElement>('[data-o="pupille"]')!.style.transform = `translate(${s.rx}px, ${s.ry}px) scale(.25)`;
     };
     window.addEventListener('mousemove', suivre);
-    return () => {
-      window.removeEventListener('mousemove', suivre);
-      clearTimeout(minuteur.current);
-    };
+    return () => window.removeEventListener('mousemove', suivre);
   }, []);
-
-  // Un refus du serveur se lit sous l'œil six secondes ; l'œil garde son état
-  const cliquer = async () => {
-    const s = memoire.current;
-    if (ETATS[s.etat].clic === null || s.majVue) return;
-    try {
-      const vu = await (await pont()).basculer();
-      await poser(() => vu);
-      setRefus(vu.erreur ?? '');
-      clearTimeout(minuteur.current);
-      if (vu.erreur) minuteur.current = setTimeout(() => setRefus(''), 6000);
-    } catch {
-      useLogiciel.setState({ absent: true });
-    }
-  };
 
   return (
     <div className="oeil-hote">
-      <button ref={bouton} type="button" className="oeil-l o-inerte" aria-label="Connexion en cours" title="Connexion en cours" aria-disabled="true" onClick={cliquer}>
+      {/* Un état, pas un bouton : son clic servira plus tard à autre chose */}
+      <span ref={bouton} role="img" className="oeil-l o-inerte" aria-label="Connexion au serveur…" title="Connexion au serveur…">
         <svg viewBox="-50 -60.3 100 120.6" width="24" height="29" fill="none" aria-hidden="true" style={{ overflow: 'visible' }}>
           <defs>
             <filter id="oeil-lueur" x="-50%" y="-50%" width="200%" height="200%">
@@ -192,13 +181,8 @@ export function OeilLogiciel() {
           </g>
           <use data-o="plein" href="#oeil-corps" clipPath="url(#oeil-remplissage)" style={{ display: 'none' }} />
         </svg>
-      </button>
+      </span>
       <span ref={statut} className="sr-only" role="status" />
-      {refus && (
-        <span role="alert" className="oeil-refus">
-          {refus}
-        </span>
-      )}
     </div>
   );
 }

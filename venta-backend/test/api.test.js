@@ -279,6 +279,45 @@ test('compte : pseudo et e-mail du compte de la session, null pour un visiteur, 
   assert.deepEqual((await appeler('/api/auth/compte', { session: jeton })).json, { compte: null });
 });
 
+test('compte : mot de passe changé avec l\'actuel, sessions fermées puis une neuve ; pseudo et photo du compte', async () => {
+  const lou = compte('Lou', 'ancien-mot-de-passe');
+  const ouvrir = async (password) => (await appeler('/api/auth/login', { method: 'POST', body: { identifier: 'lou', password } })).json.session?.jeton;
+  const s1 = await ouvrir('ancien-mot-de-passe');
+  const s2 = await ouvrir('ancien-mot-de-passe');
+  const changer = (session, body) => appeler('/api/auth/mot-de-passe', { method: 'POST', session, body });
+  assert.equal((await changer(undefined, { actuel: 'ancien-mot-de-passe', nouveau: 'nouveau-mot-de-passe' })).status, 401, 'sans session');
+  assert.deepEqual((await changer(s1, { actuel: 'mauvais-mot-de-passe', nouveau: 'nouveau-mot-de-passe' })).json, { error: ERROR_MESSAGES.motDePasseActuel });
+  assert.deepEqual((await changer(s1, { actuel: 'ancien-mot-de-passe', nouveau: 'court' })).json, { error: ERROR_MESSAGES.passwordLength });
+  const change = await changer(s1, { actuel: 'ancien-mot-de-passe', nouveau: 'nouveau-mot-de-passe' });
+  assert.equal(change.json.change, true);
+  const s3 = change.json.session.jeton;
+  for (const s of [s1, s2]) assert.deepEqual((await appeler('/api/auth/compte', { session: s })).json, { compte: null }, 'anciennes sessions fermées');
+  assert.equal((await appeler('/api/auth/compte', { session: s3 })).json.compte.pseudo, 'Lou');
+  assert.equal(await ouvrir('ancien-mot-de-passe'), undefined);
+  assert.ok(await ouvrir('nouveau-mot-de-passe'));
+
+  // Pseudo : les règles de l'inscription, jamais celui d'un autre compte
+  compte('Noa', 'mot-de-passe-de-noa');
+  const pseudo = (p) => appeler('/api/auth/pseudo', { method: 'POST', session: s3, body: { pseudo: p } });
+  assert.deepEqual((await pseudo('<b>')).json, { error: ERROR_MESSAGES.pseudoInvalid });
+  assert.deepEqual((await pseudo('NOA')).json, { error: ERROR_MESSAGES.pseudoPris });
+  assert.deepEqual((await pseudo(' Lou B ')).json, { pseudo: 'Lou B' });
+  assert.equal(profil(lou.id).nameNormalized, 'lou b');
+  assert.deepEqual((await pseudo('lou b')).json, { pseudo: 'lou b' }, 'le sien, autrement écrit');
+
+  // Photo : signature lue, taille bornée, retirée par null
+  const photo = (p) => appeler('/api/auth/photo', { method: 'POST', session: s3, body: { photo: p } });
+  const jpeg = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64')}`;
+  for (const p of ['data:image/svg+xml;base64,PHN2Zz4=', `data:image/png;base64,${Buffer.from('pas une image').toString('base64')}`,
+    `data:image/jpeg;base64,${Buffer.alloc(70 * 1024, 0xff).toString('base64')}`, 42, undefined]) {
+    assert.deepEqual((await photo(p)).json, { error: ERROR_MESSAGES.photoInvalide }, String(p).slice(0, 30));
+  }
+  assert.deepEqual((await photo(jpeg)).json, { photo: jpeg });
+  assert.equal((await appeler('/api/auth/compte', { session: s3 })).json.compte.photo, jpeg);
+  assert.deepEqual((await photo(null)).json, { photo: null });
+  assert.equal((await appeler('/api/auth/compte', { session: s3 })).json.compte.photo, undefined);
+});
+
 test('connexion et inscription : même message que le compte existe ou non, mot de passe de 12 caractères dont 5 différents, 72 octets au plus', async () => {
   compte('Zoe', 'mot-de-passe-de-zoe');
   const inconnu = await appeler('/api/auth/login', { method: 'POST', body: { identifier: 'personne', password: 'mot-de-passe-de-zoe' } });

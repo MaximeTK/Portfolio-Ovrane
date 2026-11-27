@@ -100,13 +100,14 @@ export function useGestesStock(etat: EtatVeille | null, relire: () => void, dire
   return { etiquettes, libelleTri: etat?.tri_en_cours ? 'Arrêter les étiquettes' : 'Rejouer les étiquettes', titreTri, ouvrirVider: () => setConfirmer(true), confirmer, fermerVider: () => setConfirmer(false), barre };
 }
 
-// Réglages gardés d'une visite à l'autre, relus à l'arrivée
+// Réglages gardés d'une visite à l'autre, relus à l'arrivée et sur demande
 export function useParametresVeille(section: string, dire: Dire, apres?: () => void) {
   const [parametres, setParametres] = useState(() => repris<Parametres | null>(`${section}:parametres`, null));
   useGarder(section, { parametres });
-  useEffect(() => {
+  const relire = useCallback(() => {
     appeler<Parametres>('/parametres').then(setParametres, (e) => dire(message(e), true));
   }, [dire]);
+  useEffect(relire, [relire]);
   const enregistrer = useCallback(async (modifs: Partial<Parametres>) => {
     const r = await enregistrerReglages(modifs, dire);
     if (!r) return false;
@@ -114,7 +115,7 @@ export function useParametresVeille(section: string, dire: Dire, apres?: () => v
     apres?.();
     return true;
   }, [dire, apres]);
-  return { parametres, enregistrer };
+  return { parametres, enregistrer, relire };
 }
 
 // Entrée dans une saisie que `selecteur` vise lance le geste
@@ -175,7 +176,7 @@ export function PiedCartes({ libelle, ajouter, change, reprendre, sauver }: { li
     <>
       <Action className="gauche" icone={ICONES.plus_pages} onClick={ajouter}>{libelle}</Action>
       <Action disabled={!change} onClick={reprendre}>Annuler</Action>
-      <Action plein iconeApres={ICONES.fleche_pages} disabled={!change} onClick={sauver}>Enregistrer</Action>
+      <Action plein className="enregistrer" disabled={!change} onClick={sauver}>Enregistrer</Action>
     </>
   );
 }

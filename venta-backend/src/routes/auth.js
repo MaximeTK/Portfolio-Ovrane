@@ -3,7 +3,9 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { User } from '../models/User.js';
 import { Passage } from '../models/Passage.js';
-import { creerSession, empreinte, estJeton, lireSession, revoquerSession } from '../services/sessions.js';
+import { Session } from '../models/Session.js';
+import { creerSession, empreinte, estJeton, lireSession, oublierComptes, revoquerSession } from '../services/sessions.js';
+import { envoyerMail } from '../services/mails.js';
 import { demanderReinitialisation, reinitialiser } from '../services/reinitialisation.js';
 import { demanderVerification, verifier } from '../services/verification.js';
 import { compterVisite, profilPublic, PROFIL } from '../services/utilisateurs.js';
@@ -13,7 +15,7 @@ import { appareilDe, marquerAppareil } from '../services/appareils.js';
 import { codeValide } from '../services/deuxiemeFacteur.js';
 import { sendError, egal, limite, requireSession } from '../http.js';
 import { config } from '../config.js';
-import { ERROR_MESSAGES, MISC_MESSAGES } from '../messages.js';
+import { ERROR_MESSAGES, MAILS, MISC_MESSAGES } from '../messages.js';
 import * as log from '../log.js';
 
 const QUINZE_MINUTES = 15 * 60 * 1000;
@@ -27,6 +29,13 @@ const motDePasseValide = (motDePasse) => typeof motDePasse === 'string' && motDe
 // Longueur bornée avant la regex, quadratique sur une longue suite de points
 const emailValide = (email) => email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 const sessionRecue = (req) => req.get('x-ovrane-session');
+// Photo du compte : un carré réduit par le site, JPEG, PNG ou WebP
+const PHOTO = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
+const PHOTO_MAX = 90 * 1024;
+const SIGNATURES = { jpeg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47] };
+const imageValide = (octets, type) => (type === 'webp'
+  ? octets.toString('latin1', 0, 4) === 'RIFF' && octets.toString('latin1', 8, 12) === 'WEBP'
+  : SIGNATURES[type].every((octet, i) => octets[i] === octet));
 // L'accueil part signé : la voix du serveur ne lit que ses propres textes
 const dit = (reply) => ({ reply, voix: signerVoix(reply) });
 const accueil = (user) => ({ ...dit(MISC_MESSAGES.welcomeBack(user.name)), userProfile: profilPublic(user, false), activeUserId: user.id });
@@ -202,8 +211,9 @@ export function setupAuthRoutes(app) {
   app.get('/api/auth/compte', async (req, res, next) => {
     try {
       const session = await lireSession(sessionRecue(req));
-      const user = session && await User.findOne({ id: session.utilisateur }, { _id: 0, name: 1, email: 1, emailVerifieLe: 1 }).lean();
-      res.json({ compte: user?.email ? { pseudo: user.name, email: user.email, emailVerifie: Boolean(user.emailVerifieLe) } : null });
+      const user = session && await User.findOne({ id: session.utilisateur }, { _id: 0, name: 1, email: 1, emailVerifieLe: 1, photo: 1 }).lean();
+      res.json({ compte: user?.email ? { pseudo: user.name, email: user.email, emailVerifie: Boolean(user.emailVerifieLe),
+        ...(user.photo ? { photo: user.photo } : {}) } : null });
     } catch (error) {
       next(error);
     }
@@ -217,6 +227,63 @@ export function setupAuthRoutes(app) {
       if (!user?.email) return sendError(res, 400, ERROR_MESSAGES.illusionAccountRequired);
       res.json({ envoye: true });
       if (!user.emailVerifieLe) demanderVerification(user).catch((error) => log.error('[AUTH] vérification :', error.message));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Depuis le compte : l'actuel prouvé, toutes les sessions fermées, une neuve
+  const parChangement = limite(QUINZE_MINUTES, 5, (req) => req.user.id, { skipSuccessfulRequests: true });
+  app.post('/api/auth/mot-de-passe', requireSession, calculBorne, parChangement, async (req, res, next) => {
+    try {
+      const { actuel, nouveau } = req.body || {};
+      if (!motDePasseValide(nouveau)) return sendError(res, 400, ERROR_MESSAGES.passwordLength);
+      const compte = await User.findOne({ id: req.user.id }, { _id: 0, id: 1, name: 1, email: 1, passwordHash: 1, deuxiemeFacteur: 1 }).lean();
+      if (!compte?.passwordHash) return sendError(res, 400, ERROR_MESSAGES.illusionAccountRequired);
+      // Second facteur enrôlé : comme à la connexion, le code suit le mot de passe
+      const code = compte.deuxiemeFacteur?.activeLe ? String(actuel ?? '').slice(-6) : null;
+      const motDePasse = code === null ? String(actuel ?? '') : String(actuel).slice(0, -6);
+      if (!(await bcrypt.compare(motDePasse, compte.passwordHash)) || (code !== null && !(await codeValide(compte, code)))) {
+        return sendError(res, 401, ERROR_MESSAGES.motDePasseActuel);
+      }
+      const passwordHash = await bcrypt.hash(nouveau, 12);
+      await User.updateOne({ id: compte.id }, { $set: { passwordHash, motDePasseChangeLe: new Date() } });
+      await Session.deleteMany({ utilisateur: compte.id });
+      oublierComptes();
+      log.info('[AUTH] Mot de passe changé depuis le compte :', compte.id);
+      res.json({ change: true, ...await ouvrirSession(req, compte.id, passwordHash) });
+      envoyerMail(compte.email, MAILS.motDePasseChange(compte.name)).catch((error) => log.error('[AUTH] avis de changement :', error.message));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Pseudo et photo du compte, vingt changements par heure en tout
+  const parCompteHeure = limite(60 * 60 * 1000, 20, (req) => req.user.id);
+  app.post('/api/auth/pseudo', requireSession, parCompteHeure, async (req, res, next) => {
+    try {
+      const name = String(req.body?.pseudo ?? '').trim();
+      if (!/^[a-zA-Z0-9\s\-_]{1,25}$/.test(name)) return sendError(res, 400, ERROR_MESSAGES.pseudoInvalid);
+      const nameNormalized = identifiant(name);
+      const autre = await User.findOne({ nameNormalized }, { _id: 0, id: 1 }).lean();
+      if (autre && autre.id !== req.user.id) return sendError(res, 409, ERROR_MESSAGES.pseudoPris);
+      const { matchedCount } = await User.updateOne({ id: req.user.id, email: { $exists: true } }, { $set: { name, nameNormalized } });
+      if (!matchedCount) return sendError(res, 400, ERROR_MESSAGES.illusionAccountRequired);
+      res.json({ pseudo: name });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/auth/photo', requireSession, parCompteHeure, async (req, res, next) => {
+    try {
+      const { photo } = req.body || {};
+      const m = typeof photo === 'string' && photo.length <= PHOTO_MAX ? PHOTO.exec(photo) : null;
+      if (photo !== null && !(m && imageValide(Buffer.from(m[2], 'base64'), m[1]))) return sendError(res, 400, ERROR_MESSAGES.photoInvalide);
+      const maj = photo === null ? { $unset: { photo: 1 } } : { $set: { photo } };
+      const { matchedCount } = await User.updateOne({ id: req.user.id, email: { $exists: true } }, maj);
+      if (!matchedCount) return sendError(res, 400, ERROR_MESSAGES.illusionAccountRequired);
+      res.json({ photo });
     } catch (error) {
       next(error);
     }

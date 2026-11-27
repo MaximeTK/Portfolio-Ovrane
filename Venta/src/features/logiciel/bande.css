@@ -1,0 +1,38 @@
+/* La bande, barre de titre d'Ovrane.exe : 36 px, trois boutons à droite. */
+.bande-logiciel{flex:none;z-index:2;display:flex;justify-content:flex-end;height:36px;color:var(--color-white,#fff);user-select:none}
+.bande-logiciel.verre::after{padding:0 0 1px}
+/* Pas d'autre bord lumineux que le trait du bas : ni reflets, ni contour. */
+.bande-logiciel>.verre-halos{display:none}
+:root[data-theme=tron] .bande-logiciel.pleine.verre{outline:0;box-shadow:inset 0 -1px 0 #defdfb}
+/* Sans Illusion à l'écran, elle couvre toute la largeur, au-dessus de tout. */
+.bande-logiciel.pleine{position:fixed;top:0;left:0;right:0;z-index:40}
+/* Hors d'Illusion, le verre de sa barre : même flou, même voile, même teinte. */
+.bande-logiciel.pleine.verre:where(:not(.ov *))::before{backdrop-filter:blur(var(--verre-flou,40px)) saturate(1.6) contrast(.8394) brightness(.8299);background:linear-gradient(rgb(0 0 0 / calc(.4375 * var(--verre-plein,.7))) 0 0),linear-gradient(rgb(104 104 104 / calc(.1 * var(--verre-plein,.7))) 0 0),linear-gradient(180deg,rgb(from var(--fond-haut) r g b / var(--verre-plein,.7)),rgb(from var(--fond-bas) r g b / var(--verre-plein,.7)));background-attachment:fixed}
+:root.verre-opaque .bande-logiciel.pleine.verre::before{backdrop-filter:none}
+/* Clair et sombre : la teinte de leur homologue en verre, comme dans Illusion. */
+:root:is([data-theme=clair],[data-theme=sombre]) .bande-logiciel.pleine.verre:not(.ov *){background:none}
+:root:is([data-theme=clair],[data-theme=sombre]) .bande-logiciel.pleine.verre:not(.ov *)::before{display:block}
+/* Givre et clair : le voile blanc de la bande d'Illusion, à l'opacité réglée. */
+:root:is([data-theme=givre],[data-theme=clair]) .bande-logiciel.pleine.verre:where(:not(.ov *))::before{backdrop-filter:blur(var(--verre-flou,40px)) saturate(1.2);background:rgb(255 255 255 / calc(var(--verre-plein,.7) * var(--verre-plein,.7) * var(--verre-plein,.7)))}
+.bande-boutons{display:flex}
+.bande-boutons button{display:grid;place-items:center;width:46px;height:36px;color:inherit;transition:background-color .15s}
+.bande-boutons svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1}
+.bande-boutons button:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
+.bande-boutons button:active{background:color-mix(in srgb,currentColor 16%,transparent)}
+.bande-boutons .fermer:is(:hover,:active){background:#c42b1c;color:#fff}
+.bande-boutons button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+/* Les flèches de l'historique d'Illusion, juste après ses outils. */
+.bande-histoire{margin-right:auto;margin-left:232px}
+.bande-histoire button{width:40px}
+/* La remise des fenêtres, avant Réduire : là quand la disposition a changé. */
+.bande-boutons .bande-remise{opacity:0;pointer-events:none;transition:opacity .25s,background-color .15s}
+.bande-boutons .bande-remise.vu{opacity:1;pointer-events:auto}
+
+/* Dans Illusion : sous sa barre latérale, la matière et l'encre du thème. */
+.ov .bande-logiciel.pleine{z-index:2;color:var(--texte,rgb(var(--encre)))}
+.ov .bande-boutons button:hover{background:var(--surface-moyenne,rgb(var(--encre) / .08))}
+/* La bande reste droite dans toutes les formes, arrondis compris. */
+.ov .bande-logiciel.verre{--verre-rayon:0px !important;border-radius:0 !important}
+.ov.th-plein .bande-logiciel.verre{box-shadow:inset 0 -1px 0 var(--filet)}
+/* Une flèche sans destination s'éteint, survolée comprise. */
+.bande-histoire button:disabled,.ov .bande-histoire button:disabled{opacity:.35;background:none;cursor:default}

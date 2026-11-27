@@ -1,7 +1,7 @@
 /* Douze tuiles sur deux rangées ; les cartes défilent dessous */
 .ov [data-fen=metriques].statistiques .tuiles-m{grid-template-columns:repeat(6,minmax(0,1fr))}
 .ov [data-fen=metriques].statistiques .tuile-m:nth-child(6n+1){border-left:0}
-.ov [data-fen=metriques].statistiques .tuile-m:nth-child(n+7){border-top:1px solid rgb(var(--encre) / .08)}
+.ov [data-fen=metriques].statistiques .tuile-m:nth-child(n+7){border-top:1px solid rgb(var(--encre) / var(--opaque, .08))}
 .ov.trame [data-fen=metriques].statistiques .tuile-m:nth-child(n+7){border-top-color:var(--filet)}
 .ov [data-fen=metriques].statistiques .tuile-m.c-echec{--c:var(--c-echec)}
 .ov [data-fen=metriques].statistiques .tuile-m.c-refus{--c:var(--c-refus)}
@@ -51,6 +51,7 @@
 
 /* Recherche du détail : un champ arrondi sous l'intro, qui filtre les lignes */
 .ov .metriques-f .cherche-s{display:flex;align-items:center;gap:8px;min-height:40px;margin:0 0 12px;padding:0 12px;border:1px solid var(--contour);border-radius:20px;color:var(--texte-2);cursor:text}
+.ov.th-plein .metriques-f .cherche-s{border-color:transparent;background:var(--recherche)}
 .ov .metriques-f .cherche-s svg{flex:none;width:16px;height:16px}
 .ov .metriques-f .cherche-s input{flex:1;min-width:0;height:38px;padding:0;border:0;background:none;font:inherit;font-size:.875rem;color:var(--texte)}
 .ov .metriques-f .cherche-s input::placeholder{color:var(--texte-2);opacity:1}

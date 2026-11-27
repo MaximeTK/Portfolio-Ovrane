@@ -5,52 +5,53 @@
 .ov .marques i{display:grid;place-items:center}
 .ov .marques svg{width:13px;height:13px;opacity:.2}
 .ov .marques .on svg{opacity:1;filter:drop-shadow(0 0 3px rgb(var(--encre) / .45))}
-.ov .siren{display:block;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,10px);color:rgb(var(--encre) / .5)}
+.ov .siren{display:block;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,10px);color:rgb(var(--encre) / var(--opaque, .5))}
 /* Offres d'une fiche : compte en pastille neutre, le cyan reste aux états */
 .ov .nb{display:inline-block;min-width:20px;padding:0 6px;background:rgb(var(--encre) / .1);font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);line-height:18px;text-align:center;color:rgb(var(--encre))}
-.ov .nb.zero{background:none;color:rgb(var(--encre) / .4)}
+.ov .nb.zero{background:none;color:rgb(var(--encre) / var(--opaque, .4))}
 /* État d'une fiche : une couleur par étape, l'écart en pointillé */
 .ov .eo.f-par{color:rgb(var(--violet))}.ov .eo.f-aud{color:rgb(var(--orange))}.ov .eo.f-comp{color:rgb(var(--vert))}
-.ov .eo:is(.f-par,.f-aud,.f-comp)::before{opacity:1;box-shadow:0 0 6px currentColor}
+.ov .eo:is(.f-col,.f-par,.f-aud,.f-comp)::before{opacity:1;box-shadow:0 0 6px currentColor}
 
 /* Fiche : tête, gestes et onglets fixes ; seule la vue choisie défile */
 .ov .p-vue>.f-corps:has(>.fiche-ent){display:flex;flex-direction:column;padding:0}
 .ov .fiche-ent{flex:1;min-height:0;display:flex;flex-direction:column;container-type:inline-size}
-/* Teinte d'une étape, reprise par l'hexagone et les traits de l'historique */
-.ov .fiche-ent .f-col{--t:var(--info)}.ov .fiche-ent .f-par{--t:rgb(var(--violet))}.ov .fiche-ent .f-aud{--t:var(--attente)}
-.ov .fiche-ent .f-comp{--t:var(--ok)}.ov .fiche-ent .eca{--t:var(--neutre)}.ov .fiche-ent .evt{--t:var(--contour)}
+/* Teinte d'une étape : hexagones, traits des onglets et de l'historique */
+.ov .f-col{--t:var(--info)}.ov .f-par{--t:rgb(var(--violet))}.ov .f-aud{--t:var(--attente)}
+.ov .f-comp{--t:var(--ok)}.ov .eca{--t:var(--neutre)}.ov .evt{--t:var(--contour)}
+/* Hexagone d'une fiche : ses initiales, teintées par son étape */
+.ov .hexa{flex:none;display:grid;place-items:center;width:32px;height:28px;border-radius:8px;background:color-mix(in srgb,var(--t) 18%,transparent);font-size:.6875rem;font-weight:600;line-height:1;color:var(--t)}
+.ov .hexa.grand{width:48px;height:42px;border-radius:12px;font-size:15px}
+.ov.th-verre .hexa{clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);text-shadow:0 0 8px var(--t)}
+.ov.th-sombre .hexa:not([role=checkbox],.carre){text-shadow:0 0 8px var(--t)}
 /* Tête : initiales teintées, nom, SIREN et étape, puis la navigation */
 .ov .fe-tete{flex:none;display:flex;align-items:center;gap:12px;padding:12px 6px 8px 16px}
-.ov .fiche-ent .hexa-fe{flex:none;display:grid;place-items:center;width:48px;height:42px;border-radius:12px;background:color-mix(in srgb,var(--t) 18%,transparent);font-size:15px;font-weight:600;line-height:1;color:var(--t)}
-.ov.th-verre .fiche-ent .hexa-fe{clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);text-shadow:0 0 8px var(--t)}
 .ov .fe-titre{flex:1;min-width:0}
 .ov .fe-titre h3{margin:0;font-size:1.125rem;line-height:1.5rem;font-weight:500;color:var(--texte);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ov .fe-meta{display:flex;align-items:center;gap:12px;min-width:0;margin-top:2px;white-space:nowrap}
+.ov .fe-meta{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;min-width:0;margin-top:2px;white-space:nowrap}
 .ov .fe-meta .siren{display:inline;font-size:.75rem;line-height:1rem;color:var(--texte-2)}
 .ov .fe-nav{flex:none;display:flex;align-items:center}
 .ov .fe-nav .fe-haut svg{transform:rotate(180deg)}
-/* Gestes : boutons sombres égaux ; étroite, la fiche n'en garde que l'icône */
-.ov .fe-actions{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;padding:0 16px 12px}
-.ov.trame .fe-actions .action{min-width:0;min-height:44px;padding:0 8px;border:1px solid var(--filet);color:var(--texte)}
-.ov .fe-actions .action .txt{min-width:0;overflow:hidden;text-overflow:ellipsis}
-@container (max-width:360px){.ov .fe-actions .action .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
-.ov.th-verre .fe-actions .action{background:rgb(var(--noir) / .25)}
-.ov.th-verre .fe-actions .action:hover{border-color:var(--contour);background:rgb(var(--noir) / .35)}
-.ov.th-plein .fe-actions .action:hover{background:var(--surface-moyenne)}
-/* Avis et question posés sous les gestes, faute de rangée d'outils */
-.ov .fiche-ent .avis-f{margin:0 16px 12px !important;padding-left:10px;border-left:2px solid rgb(var(--encre) / .5);font-size:var(--t-corps,12px);line-height:1.45;color:rgb(var(--encre) / .85)}
+/* Avis et question posés sous la tête, faute de rangée d'outils */
+.ov .fiche-ent .avis-f{margin:0 16px 12px !important;padding-left:10px;border-left:2px solid rgb(var(--encre) / var(--opaque, .5));font-size:var(--t-corps,12px);line-height:1.45;color:rgb(var(--encre) / var(--opaque, .85))}
 .ov .fiche-ent .vue-fe>.avis-f{margin:0 !important}
 .ov .fiche-ent .question-f{flex:none;margin:0 16px 12px;padding:10px 12px;border-left:2px solid rgb(var(--rouge-3));background:rgb(var(--rouge-3) / .08)}
-.ov .fiche-ent .note-f{margin-bottom:12px !important;padding-left:10px;border-left:2px solid rgb(var(--encre) / .25);font-size:var(--t-corps,12px);line-height:1.45;color:rgb(var(--encre) / .65)}
+.ov .fiche-ent .note-f{margin-bottom:12px !important;padding-left:10px;border-left:2px solid rgb(var(--encre) / var(--opaque, .25));font-size:var(--t-corps,12px);line-height:1.45;color:rgb(var(--encre) / var(--opaque, .65))}
 .ov .fiche-ent .texte-f:last-child{margin-bottom:0 !important}
-/* Onglets soulignés, posés sur un filet ; le choisi s'allume */
-.ov .onglets-fe{flex:none;display:flex;flex-wrap:wrap;padding:0 4px;border-bottom:1px solid var(--filet)}
-.ov .onglet-fe{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border-radius:24px;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte-2);white-space:nowrap;transition:background-color .15s var(--courbe)}
+/* Onglets soulignés sur un filet, qui défilent ; le choisi s'allume */
+.ov .onglets-fe{flex:none;display:flex;overflow-x:auto;scrollbar-width:none;padding:0 4px;border-bottom:1px solid var(--filet)}
+.ov .onglets-fe::-webkit-scrollbar{display:none}
+.ov .onglet-fe{position:relative;flex:none;display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border-radius:24px;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte-2);white-space:nowrap;transition:background-color .15s var(--courbe)}
+.ov .onglet-fe>b{font-size:.75rem;font-weight:500;color:rgb(var(--encre) / var(--opaque, .5))}
 .ov .onglet-fe:hover{background:var(--surface-moyenne)}
 .ov .onglet-fe[aria-selected=true]{color:var(--primaire)}
-.ov .onglet-fe[aria-selected=true]::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--primaire)}
-.ov.th-verre .onglet-fe[aria-selected=true]{text-shadow:0 0 8px rgb(var(--encre) / .55)}
-.ov.th-verre .onglet-fe[aria-selected=true]::after{box-shadow:0 0 8px rgb(var(--encre) / .7)}
+.ov .onglet-fe[aria-selected=true]>b{color:inherit}
+.ov .onglet-fe[aria-selected=true]::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--primaire)}
+/* Fiche étroite : onglets répartis, le premier sur la marge de la tête */
+@container (max-width:419px){.ov .fiche-ent .onglets-fe{justify-content:space-between;padding:0 8px}.ov .fiche-ent .onglet-fe{padding:0 8px}.ov .fiche-ent .onglet-fe[aria-selected=true]::after{left:8px;right:8px}}
+.ov:is(.th-verre,.th-sombre) .onglet-fe[aria-selected=true]{text-shadow:0 0 8px rgb(var(--encre) / .55)}
+.ov:is(.th-verre,.th-sombre) .onglet-fe[aria-selected=true]::after{box-shadow:0 0 8px rgb(var(--encre) / .7)}
+.ov.sans-lueur .onglet-fe[aria-selected=true]::after{box-shadow:none}
 /* Vue d'un onglet : sections empilées à 20 px, sans marge propre */
 .ov .vue-fe{flex:1;min-height:0;display:flex;flex-direction:column;gap:20px;overflow-x:hidden;overflow-y:auto;padding:16px}
 .ov .vue-fe[hidden]{display:none}
@@ -65,64 +66,99 @@
 .ov .fiche-ent .rangs-fe .d{color:var(--texte)}
 .ov .fiche-ent .liste-f .d.pile{display:flex;flex-direction:column;align-items:flex-end}
 .ov .fiche-ent .inter.large{flex:1}
+.ov .fiche-ent .etat-vg{display:inline-block;margin-left:8px;padding:0 6px;border:1px solid var(--filet);font-size:.75rem;line-height:1.125rem;color:var(--texte-2);white-space:nowrap}
+.ov.th-plein .fiche-ent .etat-vg{border-radius:6px}
 .ov .fiche-ent .couleurs{display:inline-flex;gap:4px;vertical-align:middle}
-.ov .fiche-ent .couleurs i{width:14px;height:14px;border:1px solid rgb(var(--encre) / .3)}
+.ov .fiche-ent .couleurs i{width:14px;height:14px;border:1px solid rgb(var(--encre) / var(--opaque, .3))}
 .ov .cote-fe{display:flex;flex-direction:column;gap:12px}
+/* Compétences : le profil de CV choisi au-dessus, les siennes en vert. */
+.ov .comp-fe{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+/* Le menu du profil s'ouvre vers la droite : la fiche ne le coupe pas. */
+.ov .comp-fe .menu{left:0;right:auto;max-width:min(320px,100%)}
+
+/* Ajout d'une compétence, des fiches d'offre et d'entreprise : profils, rubrique, gestes. */
+.ov .titre-ajout{margin-bottom:8px;font-size:14px;font-weight:600;line-height:1.3}
+.ov .actions-ajout{display:flex;justify-content:flex-end;gap:22px;margin-top:6px}
+.ov .profils-ajout{display:flex;flex-direction:column}
+.ov .profil-ajout{display:flex;align-items:center;gap:12px;min-height:40px;font-size:.875rem;color:var(--texte);cursor:pointer}
+.ov .profil-ajout.tous{border-bottom:1px solid var(--filet);font-weight:500}
+.ov .profil-ajout>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov.trame .titre-ajout{font-size:1rem;font-weight:500;line-height:1.5rem}
+.ov.trame .actions-ajout{gap:4px}
 .ov .canaux-fe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .ov .canal-fe{display:flex;align-items:center;gap:10px;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--filet);border-radius:8px;font-size:.875rem;color:var(--contour)}
 .ov .canal-fe svg{flex:none;width:16px;height:16px}
 .ov .canal-fe>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ov .canal-fe.on{border-color:var(--contour);color:var(--texte)}
+/* Formulaire et jobboard s'ouvrent : le mot souligné, la flèche au bout. */
+.ov .canal-fe.lien{text-decoration:none;cursor:pointer;transition:background-color .15s}
+.ov .canal-fe.lien>span{text-decoration:underline;text-underline-offset:3px}
+.ov .canal-fe.lien>svg:last-child{width:12px;height:12px;margin-left:auto;color:var(--texte-2)}
+.ov .canal-fe.lien:hover{background:var(--surface-moyenne)}
+.ov .canal-fe.lien:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .ov.th-verre .canal-fe{background:rgb(var(--noir) / .25)}
-.ov.th-verre .canal-fe.on svg{filter:drop-shadow(0 0 3px rgb(var(--encre) / .6))}
+.ov:is(.th-verre,.th-sombre) .canal-fe.on svg{filter:drop-shadow(0 0 3px rgb(var(--encre) / .6))}
 .ov.th-plein .canal-fe.on{background:var(--selection)}
 .ov.th-plein .canal-fe.on svg{color:var(--primaire)}
 .ov .fiche-ent .resume-fe{margin:0 !important;font-size:.875rem;line-height:1.25rem;color:var(--texte-2)}
+/* Notes : la zone de saisie, ses deux gestes une fois le texte changé */
+.ov.trame .fiche-ent .notes-fe{flex:none;min-height:180px}
+.ov .fiche-ent .vue-fe>.geste-f{margin-top:-8px}
+/* Admin : les gestes l'un sous l'autre, icône et texte, sans cadre */
+.ov .gestes-fe{display:flex;flex-direction:column}
+.ov .gestes-fe+.gestes-fe{padding-top:8px;border-top:1px solid var(--filet)}
+.ov.trame .gestes-fe .action{justify-content:flex-start;gap:14px;width:100%;min-height:46px;padding:0 4px;text-align:left}
+.ov.trame .gestes-fe .action:hover{background:var(--surface-basse)}
+.ov.trame .gestes-fe .action[aria-expanded=true]{color:var(--primaire)}
+.ov:is(.th-verre,.th-sombre) .gestes-fe .action[aria-expanded=true]{text-shadow:0 0 6px rgb(var(--encre) / .55)}
+/* Corriger la fiche : le formulaire déplié sous son geste, en retrait */
+.ov .corriger-fe{display:flex;flex-direction:column;margin:2px 0 10px 22px;padding-left:14px;border-left:1px solid var(--contour)}
+@container (max-width:479px){.ov .corriger-fe .grille-2{grid-template-columns:minmax(0,1fr)}}
 /* Historique : un trait à la couleur de l'étape, la date au-dessus */
 .ov .histo-fe{display:flex;flex-direction:column}
 .ov .histo-fe>li{position:relative;display:flex;flex-direction:column;gap:2px;padding:10px 0 10px 14px;border-top:1px solid var(--filet);font-size:.875rem;line-height:1.25rem;color:var(--texte)}
 .ov .histo-fe>li:first-child{border-top:0}
 .ov .histo-fe>li::before{content:"";position:absolute;left:0;top:12px;width:3px;height:13px;background:var(--t)}
 .ov .histo-fe>li.eca::before{background:repeating-linear-gradient(var(--t) 0 2px,transparent 2px 4px)}
-.ov.th-verre .histo-fe>li:not(.eca)::before{box-shadow:0 0 6px var(--t)}
+.ov:is(.th-verre,.th-sombre) .histo-fe>li:not(.eca)::before{box-shadow:0 0 6px var(--t)}
 .ov.th-plein .histo-fe>li::before{border-radius:2px}
 .ov .histo-fe time{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
 .ov .fiche-ent .audit-f section+section{margin-top:10px}
-.ov .fiche-ent .audit-f h4{margin:0 0 3px;font-size:var(--t-petit,9.5px);font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgb(var(--encre) / .62)}
-.ov .fiche-ent .audit-f p{font-size:var(--t-corps,12px);line-height:1.42;color:rgb(var(--encre) / .88);overflow-wrap:anywhere}
+.ov .fiche-ent .audit-f h4{margin:0 0 3px;font-size:var(--t-petit,9.5px);font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgb(var(--encre) / var(--opaque, .62))}
+.ov .fiche-ent .audit-f p{font-size:var(--t-corps,12px);line-height:1.42;color:rgb(var(--encre) / var(--opaque, .88));overflow-wrap:anywhere}
 .ov .fiche-ent .audit-f p+p{margin-top:4px}
-.ov .fiche-ent .audit-f small{color:rgb(var(--encre) / .55)}
+.ov .fiche-ent .audit-f small{color:rgb(var(--encre) / var(--opaque, .55))}
 /* Dépliants (commande du parser, correction) et gestes posés sous un bloc. */
 .ov .fiche-ent .cmd>summary{cursor:pointer;list-style:none}
 .ov .fiche-ent .cmd>summary::-webkit-details-marker{display:none}
-.ov .fiche-ent .cmd>summary::after{content:" +";color:rgb(var(--encre) / .5)}
+.ov .fiche-ent .cmd>summary::after{content:" +";color:rgb(var(--encre) / var(--opaque, .5))}
 .ov .fiche-ent .cmd[open]>summary{margin-bottom:10px}
 .ov .fiche-ent .cmd[open]>summary::after{content:" −"}
-.ov .fiche-ent .cmd code{display:block;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);color:rgb(var(--encre) / .7);white-space:pre-wrap;overflow-wrap:anywhere}
+.ov .fiche-ent .cmd code{display:block;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);color:rgb(var(--encre) / var(--opaque, .7));white-space:pre-wrap;overflow-wrap:anywhere}
 .ov .fiche-ent .geste-f{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px 22px;margin-top:8px}
 .ov .fiche-ent .section-f h3 .marque-admin{letter-spacing:.16em}
 /* Offres : sur deux étages quand la fiche est étroite */
 .ov .fiche-ent .offres-f>li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"titre titre lien" "date lieu lien";gap:0 10px;align-items:center;padding:6px 0;cursor:pointer}
 .ov .fiche-ent .offres-f .o-titre{grid-area:titre;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ov .fiche-ent .offres-f .o-date{grid-area:date;font-size:var(--t-petit,11px);color:rgb(var(--encre) / .55)}
-.ov .fiche-ent .offres-f .o-lieu{grid-area:lieu;font-size:var(--t-petit,11px);color:rgb(var(--encre) / .55);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov .fiche-ent .offres-f .o-date{grid-area:date;font-size:var(--t-petit,11px);color:rgb(var(--encre) / var(--opaque, .55))}
+.ov .fiche-ent .offres-f .o-lieu{grid-area:lieu;font-size:var(--t-petit,11px);color:rgb(var(--encre) / var(--opaque, .55));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ov .fiche-ent .offres-f .lien-f{grid-area:lien}
 @container (min-width:500px){
   .ov .fiche-ent .offres-f>li{grid-template-columns:52px minmax(0,1fr) auto auto;grid-template-areas:"date titre lieu lien";gap:14px;padding:0}
   .ov .fiche-ent .offres-f .o-titre{font-weight:400}
-  .ov .fiche-ent .offres-f :is(.o-date,.o-lieu){font-size:var(--t-corps,12.5px);color:rgb(var(--encre) / .75)}
+  .ov .fiche-ent .offres-f :is(.o-date,.o-lieu){font-size:var(--t-corps,12.5px);color:rgb(var(--encre) / var(--opaque, .75))}
 }
-.ov .fiche-ent .offres-f>li:hover .o-titre{text-decoration:underline;text-decoration-color:rgb(var(--encre) / .35);text-underline-offset:3px}
-.ov .fiche-ent .lien-f{font-size:var(--t-corps,12px);text-decoration:underline;text-decoration-color:rgb(var(--encre) / .3);text-underline-offset:3px}
+.ov .fiche-ent .offres-f>li:hover .o-titre{text-decoration:underline;text-decoration-color:rgb(var(--encre) / var(--opaque, .35));text-underline-offset:3px}
+.ov .fiche-ent .lien-f{font-size:var(--t-corps,12px);text-decoration:underline;text-decoration-color:rgb(var(--encre) / var(--opaque, .3));text-underline-offset:3px}
 
 /* Thèmes plats : canaux, compte et états sans lueur, en jetons lisibles. */
 .ov.trame .marques svg{opacity:.38}
 .ov.trame .siren{font-size:.75rem;color:var(--texte-2)}
 .ov.trame .nb{min-width:24px;padding:0 6px;border-radius:12px;background:var(--neutre-doux);font-size:.75rem;line-height:1.5rem;color:var(--texte)}
 .ov.trame .nb.zero{background:none;color:var(--texte-2)}
-.ov.trame .eo.f-par{background:color-mix(in srgb,rgb(var(--violet)) 14%,var(--surface));color:rgb(var(--violet))}
-.ov.trame .eo.f-aud{background:var(--attente-doux);color:var(--attente)}
-.ov.trame .eo.f-comp{background:var(--ok-doux);color:var(--ok)}
+.ov.trame .eo.f-par{color:rgb(var(--violet))}
+.ov.trame .eo.f-aud{color:var(--attente)}
+.ov.trame .eo.f-comp{color:var(--ok)}
 /* La fiche : audit et dépliants dans le langage des autres blocs. */
 .ov.trame .fiche-ent .couleurs{gap:6px}
 .ov.trame .fiche-ent .couleurs i{width:20px;height:20px;border-color:var(--contour);border-radius:50%}

@@ -93,7 +93,7 @@ export function useOngletReglages({ admin, actif, fermer, dire }: { admin: boole
   const pied = (liste: Champ[], form: string) => (
     <>
       <Action onClick={() => { if (lus) reprendre(liste, lus); fermer(); }}>Annuler</Action>
-      <Action plein iconeApres={ICONES.fleche} type="submit" form={form} disabled={!changesDe(liste).length || occupe}>Enregistrer</Action>
+      <Action plein className="enregistrer" type="submit" form={form} disabled={!changesDe(liste).length || occupe}>Enregistrer</Action>
     </>
   );
   return {
@@ -221,15 +221,14 @@ export function useOngletAjout({ admin, actif, dire, relire, montrerIncomplet }:
               <option value="">{profils === null ? 'Lecture des profils…' : 'Automatique (file seulement)'}</option>
               {(profils ?? []).map((p) => <option key={p.nom} value={p.nom}>{nomProfil(p.nom)}</option>)}
             </ChampListe>
-          <Champ pour="aj-cv" libelle="CV imposé">
-            <input id="aj-cv" className="saisie fichier" type="file" accept=".pdf,application/pdf" onChange={(e) => setCv(e.target.files?.[0] ?? null)} />
-            <span className="aide-champ">Facultatif : un PDF joint tel quel à la place du CV fabriqué. « Ajouter à la file » l&apos;impose à l&apos;offre.</span></Champ>
+          {/* Les aides passent en infobulles : rien d'explicatif sous les champs */}
+          <Champ pour="aj-cv" libelle="CV imposé" titre="Facultatif : un PDF joint tel quel à la place du CV fabriqué. « Ajouter à la file » l'impose à l'offre.">
+            <input id="aj-cv" className="saisie fichier" type="file" accept=".pdf,application/pdf" onChange={(e) => setCv(e.target.files?.[0] ?? null)} /></Champ>
         </div>
-        <SectionFiche titre="Options">
+        <SectionFiche titre={<span title="Les options valent pour « Postuler maintenant » seulement.">Options</span>}>
           {OPTIONS.filter((o) => !o.admin || admin).map((o) => (
             <Interrupteur key={o.cle} libelle={<>{o.libelle}{o.admin && <MarqueAdmin />}</>} checked={!!options[o.cle]} onChange={(e) => setOptions((v) => ({ ...v, [o.cle]: e.target.checked }))} />
           ))}
-          <p className="aide-champ">Les options valent pour « Postuler maintenant » seulement.</p>
         </SectionFiche>
       </form>
     ),

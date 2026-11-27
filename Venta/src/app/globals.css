@@ -26,7 +26,7 @@ body {
 /* Focus clavier visible ; les utilitaires d'un composant le remplacent */
 @layer base {
   :focus-visible {
-    outline: 2px solid #fff;
+    outline: 2px solid var(--color-white, #fff);
     outline-offset: 2px;
   }
 }
@@ -167,9 +167,12 @@ body {
 }
 
 /* Flou saturé de ce qui est derrière, assombri juste assez pour le texte */
+/* Flou et opacité de l'apparence ; non réglés, ceux de la Bande 16 */
 .verre::before {
   z-index: -3;
-  backdrop-filter: blur(28px) saturate(1.6) contrast(0.8394) brightness(0.8299);
+  backdrop-filter: blur(var(--verre-flou, 28px)) saturate(1.6) contrast(0.8394) brightness(0.8299);
+  background: linear-gradient(rgb(0 0 0 / calc(0.4375 * var(--verre-plein, 0))) 0 0), linear-gradient(rgb(104 104 104 / calc(0.1 * var(--verre-plein, 0))) 0 0)
+    rgb(from var(--fond-bas) r g b / var(--verre-plein, 0));
 }
 
 /* Reflets de deux coins : le fond s'y éclaire, sans marges ni bordures */
@@ -233,7 +236,9 @@ body {
 
 /* Flou saturé de ce qui est derrière, assombri juste assez pour le texte */
 .verre-flottant::before {
-  backdrop-filter: blur(28px) saturate(1.6) contrast(0.8394) brightness(0.8299);
+  backdrop-filter: blur(var(--verre-flou, 28px)) saturate(1.6) contrast(0.8394) brightness(0.8299);
+  background: linear-gradient(rgb(0 0 0 / calc(0.4375 * var(--verre-plein, 0))) 0 0), linear-gradient(rgb(104 104 104 / calc(0.1 * var(--verre-plein, 0))) 0 0)
+    rgb(from var(--fond-bas) r g b / var(--verre-plein, 0));
 }
 
 .verre-flottant-halos {
@@ -259,6 +264,152 @@ body {
   padding: 1.5px;
   backdrop-filter: brightness(2);
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/* ===== Apparence d'Ovrane hors d'Illusion : thème, matière, opacité ===== */
+/* Tout à fait opaque, le flou caché dessous ne se calcule plus */
+:root.verre-opaque :is(.verre, .verre-flottant)::before {
+  backdrop-filter: none;
+}
+
+/* Opacité et flou des fenêtres, fixés par la teinte et la matière */
+:root[data-theme="givre"] {
+  --verre-plein: 0.9;
+  --verre-flou: 20px;
+}
+
+:root[data-theme="verre"] {
+  --verre-plein: 0.3;
+  --verre-flou: 20px;
+}
+
+:root:is([data-theme="clair"], [data-theme="sombre"]) {
+  --verre-plein: 1;
+  --verre-flou: 0px;
+}
+
+/* Fond du thème : noir en Tron ; voile pâle en givre et clair, hors photo */
+.fond-theme {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+
+:root[data-theme="tron"] .fond-theme {
+  display: block;
+  background: #010104;
+}
+
+:root:is([data-theme="givre"], [data-theme="clair"]) .fond-theme {
+  display: block;
+  backdrop-filter: brightness(1.8);
+  background: linear-gradient(180deg, rgb(255 253 255 / 0.78), rgb(244 241 247 / 0.78));
+  transition: opacity 0.6s, visibility 0.6s;
+}
+
+:root:is([data-theme="givre"], [data-theme="clair"]) .fond-theme[data-photo] {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* Encre de Tron : le blanc des utilitaires prend sa couleur */
+:root[data-theme="tron"] {
+  --color-white: #defdfb;
+}
+
+/* Fond pâli (givre, clair) : encre sombre, gris inversés */
+:root:is([data-theme="givre"], [data-theme="clair"]) {
+  color-scheme: light;
+  --foreground: #1c1b1f;
+  --verre: rgb(255 255 255 / var(--verre-opacite));
+  --color-white: #1c1b1f;
+  --color-black: #fff;
+  --color-gray-200: oklch(37.3% 0.034 259.733);
+  --color-gray-300: oklch(44.6% 0.03 256.802);
+  --color-gray-400: oklch(55.1% 0.027 264.364);
+  --color-gray-600: oklch(87.2% 0.01 258.338);
+  --color-gray-700: oklch(92.8% 0.006 264.531);
+  --color-gray-900: oklch(96.7% 0.003 264.542);
+  --color-red-300: #b3261e;
+  --color-blue-200: #0b57a4;
+  --color-blue-300: #0b57a4;
+  --color-emerald-300: #1e7a3a;
+  --color-amber-100: #7a5f00;
+}
+
+/* Un bloc blanc devenu encre garde un texte lisible : le sien passe en blanc */
+:root:is([data-theme="givre"], [data-theme="clair"]) .bg-white {
+  color: #fff;
+}
+
+/* Clair, sombre et Tron : surfaces pleines, comme les fenêtres d'Illusion */
+:root:is([data-theme="clair"], [data-theme="sombre"], [data-theme="tron"]) :is(.verre, .verre-flottant):not(.ov *)::before,
+:root:is([data-theme="clair"], [data-theme="sombre"], [data-theme="tron"]) :is(.verre, .verre-flottant):not(.ov *)::after,
+:root:is([data-theme="clair"], [data-theme="sombre"], [data-theme="tron"]) :is(.verre-halos, .verre-flottant-halos):not(.ov *) {
+  display: none;
+}
+
+:root[data-theme="clair"] :is(.verre, .verre-flottant):not(.ov *) {
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+}
+
+:root[data-theme="clair"] :is(.verre, .glass-morphisme):not(.ov *) {
+  color: #1c1b1f;
+}
+
+:root[data-theme="sombre"] :is(.verre, .verre-flottant):not(.ov *) {
+  --color-white: #e6e1e5;
+  border-radius: 16px;
+  background: #211f26;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.6), 0 1px 3px 1px rgb(0 0 0 / 0.4);
+}
+
+:root[data-theme="tron"] :is(.verre, .verre-flottant):not(.ov *) {
+  background: #010104;
+  outline: 1px solid #defdfb;
+  outline-offset: -1px;
+}
+
+/* La barre du logiciel garde ses angles droits, un filet dessous */
+:root:is([data-theme="clair"], [data-theme="sombre"]) .bande-logiciel.pleine {
+  border-radius: 0;
+  box-shadow: inset 0 -1px 0 rgb(128 128 128 / 0.3);
+}
+
+/* Givre : voile blanc sur le flou du fond, liseré sombre, sans reflets */
+:root[data-theme="givre"] :is(.verre, .verre-flottant):not(.ov *)::before {
+  backdrop-filter: blur(var(--verre-flou, 28px)) saturate(1.2);
+  background: rgb(255 255 255 / 0.34);
+}
+
+:root[data-theme="givre"] :is(.verre, .verre-flottant):not(.ov *)::after {
+  backdrop-filter: none;
+  background: rgb(28 27 31 / 0.12);
+}
+
+:root[data-theme="givre"] :is(.verre-halos, .verre-flottant-halos):not(.ov *) {
+  display: none;
+}
+
+/* Forme : arrondis de 16 px ou angles droits, quelle que soit la matière */
+:root[data-forme="rond"] :is(.verre, .verre-flottant):not(.ov *, .bande-logiciel) {
+  border-radius: 16px;
+}
+
+:root[data-forme="brut"] :is(.verre, .verre-flottant):not(.ov *) {
+  border-radius: 0;
+}
+
+/* Clair : aucune ombre ni lueur sous les icônes et les textes */
+:root:is([data-theme="givre"], [data-theme="clair"]) :is([class*="drop-shadow"], [style*="drop-shadow"]) {
+  filter: none !important;
+}
+
+/* Fond pâli : l'emblème du site en encre sombre, ses couleurs gardées */
+:root:is([data-theme="givre"], [data-theme="clair"]) .z-\[45\] svg {
+  filter: invert(1) hue-rotate(180deg);
 }
 
 /* ===== Fenêtres en verre ; --zoom vient de la fenêtre ===== */

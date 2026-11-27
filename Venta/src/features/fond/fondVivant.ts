@@ -85,6 +85,8 @@ export function lancerFond(toile: HTMLCanvasElement, lirePalette: () => ColorPal
   let W = 1, H = 1, k = 1, t = 0, t0 = -1, croit = 1;
   // L'œil et sa présence : effacé, sa protection s'estompe en 0,8 s
   let oeil: Rect = { x: 0, y: 0, w: 0, h: 0 }, present = false, vu = 0;
+  // Bas de la barre de titre du logiciel ; sans elle, le haut reste net pour le menu
+  let barre = -1;
   // Palette en cours et fondu depuis la précédente
   let palette = lirePalette(), cible = teinteDe(palette), depuis = cible, fondu = 1, debutFondu = 0;
   const teinte = (u: number, a: number) => {
@@ -448,7 +450,7 @@ export function lancerFond(toile: HTMLCanvasElement, lirePalette: () => ColorPal
           const x = (i + 0.5) * G, y = (j + 0.5) * G, q = j * cols + i;
           const u = o.w ? Math.abs(x - o.x) / (o.w / 2) : Infinity, ay = Math.abs(y - o.y) / (o.h / 2);
           const d = Math.max(u, ay + 0.476 * u), de = Math.max(u, ay * POINTE + 0.476 * u);
-          const p = (o.w && ve ? 1 - ve * (1 - protege(d, de)) : 1) * zone(x, y), v = p > 0 ? lis(0.25, 0.55, lum(x, y)) * p * lis(40, 100, y) : 0;
+          const p = (o.w && ve ? 1 - ve * (1 - protege(d, de)) : 1) * zone(x, y), v = p > 0 ? lis(0.25, 0.55, lum(x, y)) * p * (barre < 0 ? lis(40, 100, y) : lis(barre - 6, barre + 6, y)) : 0;
           m[q] = v;
           img.data[q * 4 + 3] = v * 255;
         }
@@ -531,7 +533,8 @@ export function lancerFond(toile: HTMLCanvasElement, lirePalette: () => ColorPal
     if (voit) {
       // L'œil et les zones protégées : lus à l'écran, à l'échelle de la toile
       const b = toile.getBoundingClientRect(), z = b.width / W || 1;
-      const r = document.querySelector('.z-\\[45\\] svg[fill="none"]:not([data-cache]) > polygon')?.getBoundingClientRect();
+      // L'emblème du site, ou l'œil du hub du logiciel, tant qu'il est là
+      const r = document.querySelector('.z-\\[45\\] svg[fill="none"]:not([data-cache]) > polygon, .hub-oeil:not([data-cache]) [data-o="exterieur"]')?.getBoundingClientRect();
       present = !!r?.width;
       // Effacé, l'œil garde sa dernière place le temps que sa protection s'estompe
       if (r?.width) {
@@ -544,10 +547,12 @@ export function lancerFond(toile: HTMLCanvasElement, lirePalette: () => ColorPal
         const rt = el.closest('[inert]') ? null : el.getBoundingClientRect(), forme = el.dataset.protege, marge = forme === 'boite' ? 16 : 0;
         if (rt?.width) lues.set(el, { x: (rt.left - b.left) / z - marge, y: (rt.top - b.top) / z - marge, w: rt.width / z + 2 * marge, h: rt.height / z + 2 * marge, boite: marge > 0, logo: forme === 'logo' });
       }
+      const rb = document.querySelector('.bande-logiciel')?.getBoundingClientRect();
+      barre = rb?.height ? (rb.bottom - b.top) / z : -1;
     }
     // Mouvement réduit : image fixe, redessinée quand la scène change
     if (calme) {
-      const s = [+details(), +present, oeil.x, oeil.y, oeil.w, ...[...lues.values()].flatMap((q) => [q.x, q.y, q.w, q.h])].join();
+      const s = [+details(), +present, barre, oeil.x, oeil.y, oeil.w, ...[...lues.values()].flatMap((q) => [q.x, q.y, q.w, q.h])].join();
       if (!sale && s === signe) return;
       signe = s;
     }

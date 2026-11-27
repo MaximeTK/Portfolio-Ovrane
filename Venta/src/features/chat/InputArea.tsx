@@ -3,7 +3,8 @@ import Image from 'next/image';
 import { useUIStore } from '@/lib/uiStore';
 import { TRAIT_ROND, useGlyphes } from '@/features/site/elements';
 
-const MAX_LENGTH = 5000;
+// La borne du serveur du chat : au-delà de 4000, il refuse la question
+const MAX_LENGTH = 4000;
 const PLACEHOLDER = 'Posez-moi une question';
 
 // Lignes utiles d'un fichier de public/ : ni vides ni commentaires

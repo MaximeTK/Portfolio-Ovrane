@@ -1,10 +1,53 @@
 'use client';
 
 import './groupes.css';
-import type { ComponentProps, ComponentPropsWithoutRef, MouseEvent, ReactNode } from 'react';
-import { usePanneau } from '../dock/Dock';
+import { useState, type ComponentProps, type ComponentPropsWithoutRef, type MouseEvent, type ReactNode } from 'react';
+import { useModeDock, usePanneau } from '../dock/Dock';
+import { MarqueAdmin } from '../dock/Panneau';
 import { Action } from './Action';
 import { ICONES } from './icones';
+
+export type GroupeSommaire = { cle: string; titre: string; admin?: boolean };
+
+// Réglages : le sommaire des parties et de leurs groupes, puis le groupe
+export function CadreReglages({ parties, groupe, choisir, ouvert = false, titre, admin, aide, pied, children }: {
+  parties: [string, GroupeSommaire[]][]; groupe: string; choisir: (cle: string) => void; ouvert?: boolean;
+  titre: ReactNode; admin?: boolean; aide?: ReactNode; pied?: ReactNode; children: ReactNode;
+}) {
+  // Téléphone : la liste des groupes d'abord, puis le groupe avec son retour
+  const [liste, setListe] = useState(!ouvert);
+  return (
+    <div className={`rg${liste ? ' liste' : ''}`}>
+      <nav className="som" aria-label="Parties des réglages">
+        {parties.map(([partie, groupes]) => (
+          <div key={partie} className="som-partie">
+            <h2 className="som-cat">{partie}</h2>
+            {groupes.map((g) => (
+              <button key={g.cle} type="button" className={`rub${g.cle === groupe ? ' actif' : ''}`} aria-current={g.cle === groupe ? 'page' : undefined}
+                onClick={() => {
+                  choisir(g.cle);
+                  setListe(false);
+                }}>
+                <span className="rub-lib">{g.titre}</span>{g.admin && <MarqueAdmin />}{ICONES.chevron}
+              </button>
+            ))}
+          </div>
+        ))}
+      </nav>
+      <div className="zone">
+        <header className="rg-tete">
+          <div className="rg-ligne">
+            <button type="button" className="rg-retour" aria-label="Revenir aux réglages" onClick={() => setListe(true)}>{ICONES.fleche}</button>
+            <h2 className="rg-titre">{titre}{admin && <MarqueAdmin />}</h2>
+          </div>
+          {aide && <p className="rg-aide">{aide}</p>}
+        </header>
+        <div className="defile"><div className="contenu">{children}</div></div>
+        {pied}
+      </div>
+    </div>
+  );
+}
 
 // Cadre des pages à groupes : la navigation à gauche, le contenu à droite
 export function CorpsGroupes({ nav, children }: { nav: ReactNode; children: ReactNode }) {
@@ -28,15 +71,18 @@ export function RubriqueOnglet({ cle, ...bouton }: ComponentPropsWithoutRef<'but
 }
 
 // Comme une fiche : gauche, la fenêtre choisie ; droit, une nouvelle fenêtre
-// `avant` prépare l'onglet, quel que soit le clic
+// Mode fixe : un dialogue au centre, sans clic droit ; `avant` prépare l'onglet
 export function useOuvreur() {
   const { ouvrir, ouvrirFenetre } = usePanneau();
+  const { fixe, ouvrirDialogue } = useModeDock();
   return (cle: string, avant?: () => void) => ({
     onClick: () => {
       avant?.();
-      ouvrir(cle);
+      if (fixe) ouvrirDialogue(cle);
+      else ouvrir(cle);
     },
     onContextMenu: (e: MouseEvent) => {
+      if (fixe) return;
       e.preventDefault();
       avant?.();
       ouvrirFenetre(cle);
@@ -57,7 +103,7 @@ export function PiedGroupe({ libelles, repos = '', ...bouton }: ComponentPropsWi
   return (
     <div className="pied-groupe">
       <span className="etat-changes">{n ? `${n} changement${n > 1 ? 's' : ''} non enregistré${n > 1 ? 's' : ''} : ${libelles.slice(0, 3).join(', ')}${n > 3 ? '…' : ''}` : repos}</span>
-      <Action iconeApres={ICONES.valider_metriques} plein {...bouton}>Enregistrer</Action>
+      <Action plein className="enregistrer" {...bouton}>Enregistrer</Action>
     </div>
   );
 }

@@ -11,7 +11,6 @@ import type { ProprietesPage } from '../liste';
 import { Couleurs, FONDS, ListeFichiers, poids, useAvis, useFichiers, type Fichier } from '../documents/commun';
 import { Action } from '../../elements/Action';
 import { Champ, ChampListe } from '../../elements/Champ';
-import { ICONES } from '../../elements/icones';
 import { message } from '../../elements/format';
 import { PageDock } from '../../activite/PageDock';
 
@@ -85,7 +84,7 @@ function Elements() {
           <span>{SORTES.map((s) => pluriel(compte(s), s.mot)).join(' · ')} · la galerie est dans Documents</span></p>
         <span className="espace" />
         <div className="actions" role="group" aria-label="Actions">
-          <Action plein iconeApres={ICONES.valider} disabled={!change} title={change ? undefined : "Rien n'a changé"} onClick={() => void enregistrer()}>
+          <Action plein className="enregistrer" disabled={!change} title={change ? undefined : "Rien n'a changé"} onClick={() => void enregistrer()}>
             Enregistrer
           </Action>
         </div>

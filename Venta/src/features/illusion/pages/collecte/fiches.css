@@ -1,67 +1,69 @@
-/* Tableau des fiches de Collecte, Parser et Audit, et onglets des briques */
+/* Liste des fiches entreprises, et onglets des briques */
 
-/* Colonnes à la largeur de leur contenu, avec un écart qui suit la fenêtre */
-.ov [data-fen=fiches] .fiches thead th:nth-child(1){width:46px}
-.ov [data-fen=fiches] .fiches thead th:nth-child(2){width:calc(72px + (100cqw - 926px) / 10)}
-.ov [data-fen=fiches] .fiches thead th:nth-child(3){width:calc(158px + (100cqw - 926px) / 10)}
-.ov [data-fen=fiches] .fiches thead th:nth-child(4){width:calc(86px + (100cqw - 926px) / 10)}
-.ov [data-fen=fiches] .fiches thead th:nth-child(5){width:calc(82px + (100cqw - 926px) / 10)}
-.ov [data-fen=fiches] .fiches thead th:nth-child(6){width:calc(97px + (100cqw - 926px) / 10)}
-.ov [data-fen=fiches] .fiches thead th:nth-child(7){width:calc(97px + (100cqw - 926px) / 10)}
-.ov [data-fen=fiches] .fiches thead th:nth-child(8){width:calc(88px + (100cqw - 926px) / 10)}
-.ov [data-fen=fiches] .fiches thead th:nth-child(9){width:calc(47px + (100cqw - 926px) / 10)}
-.ov [data-fen=fiches] .fiches thead th:nth-child(10){width:calc(71px + (100cqw - 926px) / 10)}
-.ov [data-fen=fiches] .fiches thead th:nth-child(11){width:calc(82px + (100cqw - 926px) / 10)}
-@media (max-width:1366px){.ov [data-fen=fiches] .fiches{font-size:var(--t-corps,12px)}}
-/* Fenêtre étroite : des colonnes se retirent, l'écart reste égal */
-@container (max-width:925px){
-  .ov [data-fen=fiches] .fiches :is(th,td):is(:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(7),:nth-child(8)){display:none}
-  .ov [data-fen=fiches] .fiches thead th:nth-child(2){width:calc(72px + (100cqw - 476px) / 5)}
-  .ov [data-fen=fiches] .fiches thead th:nth-child(3){width:calc(158px + (100cqw - 476px) / 5)}
-  .ov [data-fen=fiches] .fiches thead th:nth-child(9){width:calc(47px + (100cqw - 476px) / 5)}
-  .ov [data-fen=fiches] .fiches thead th:nth-child(10){width:calc(71px + (100cqw - 476px) / 5)}
-  .ov [data-fen=fiches] .fiches thead th:nth-child(11){width:calc(82px + (100cqw - 476px) / 5)}
+/* Bandes sous les étapes : les canaux à filtrer, puis la sélection */
+.ov [data-fen=fiches] .etapes-ong{padding:0 4px}
+/* Canaux : le libellé du groupe, comme ceux de la barre, puis les puces à gauche */
+.ov [data-fen=fiches] .bande-filtres{flex:none;display:flex;flex-direction:column;gap:8px;padding:12px 16px 14px;border-bottom:1px solid var(--filet)}
+.ov [data-fen=fiches] .bande-filtres>.cap{font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
+.ov [data-fen=fiches] .bande-filtres>.rangee{display:flex;flex-wrap:wrap;gap:6px}
+.ov [data-fen=fiches] .bande-filtres .choix{display:inline-flex;align-items:center;height:32px;padding:0 12px;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte-2);white-space:nowrap;cursor:pointer}
+.ov [data-fen=fiches] .bande-filtres .choix.actif{color:var(--sur-primaire-doux)}
+.ov [data-fen=fiches] .bande-filtres .choix:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.ov [data-fen=fiches] .bande-sel{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:52px;padding:4px 6px 4px 16px;border-bottom:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--primaire);font-size:.875rem;color:var(--texte)}
+.ov [data-fen=fiches] .bande-sel .bs-n{margin-right:12px}
+.ov [data-fen=fiches] .bande-sel>.f-btn{margin-left:auto}
+/* Une entreprise par ligne ; noms de colonnes dès 640 px de liste */
+.ov [data-fen=fiches] .liste-ent{flex:1;min-height:0;display:flex;flex-direction:column;container:liste / inline-size}
+/* Les espaceurs changent de hauteur au défilement : rien ne doit s'y ancrer */
+.ov.trame [data-fen=fiches] .defile{border-top:0;overflow-anchor:none}
+.ov [data-fen=fiches] .lignes-tete{display:none}
+.ov [data-fen=fiches] .ligne{display:grid;grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"h nom eo" "h sec off" "h lieu can";align-items:center;gap:2px 12px;padding:11px 16px;border-bottom:1px solid var(--filet);cursor:pointer}
+.ov [data-fen=fiches] .ligne:hover{background:var(--surface-basse)}
+.ov [data-fen=fiches] .ligne.coche{background:var(--selection)}
+.ov [data-fen=fiches] .ligne.ouverte{background:var(--surface-moyenne);box-shadow:inset 2px 0 0 var(--primaire)}
+.ov:is(.th-verre,.th-sombre) [data-fen=fiches] .ligne.ouverte .l-nom{text-shadow:0 0 6px rgb(var(--encre) / .55)}
+.ov [data-fen=fiches] .ligne:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.ov [data-fen=fiches] .ligne.attente{cursor:default}
+.ov [data-fen=fiches] .ligne.attente:hover{background:none}
+/* L'hexagone coche la ligne : plein de sa teinte, la coche à sa place */
+.ov [data-fen=fiches] .ligne>.hexa{grid-area:h}
+.ov [data-fen=fiches] .l-id{display:contents}
+.ov [data-fen=fiches] .l-nom{grid-area:nom;min-width:0;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-fen=fiches] :is(.l-secteur,.l-lieu){min-width:0;font-size:.8125rem;line-height:1.125rem;color:var(--texte-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-fen=fiches] .l-secteur{grid-area:sec}
+.ov [data-fen=fiches] .l-lieu{grid-area:lieu}
+.ov [data-fen=fiches] .ligne>.marques{grid-area:can;justify-self:end}
+.ov [data-fen=fiches] .ligne>.l-offres{grid-area:off;justify-self:end}
+.ov [data-fen=fiches] .ligne>.eo{grid-area:eo}
+.ov [data-fen=fiches] .vide-liste{padding:32px 16px;text-align:center;font-size:.875rem;color:var(--texte-2)}
+@container liste (min-width:640px){
+  .ov [data-fen=fiches] :is(.ligne,.lignes-tete){grid-template-columns:32px minmax(170px,1.6fr) minmax(0,1fr) 96px 72px 104px;gap:3px 12px}
+  .ov [data-fen=fiches] .ligne{grid-template-areas:"h id lieu can off eo";padding:9px 16px}
+  .ov [data-fen=fiches] .lignes-tete{flex:none;display:grid;align-items:center;min-height:34px;padding:0 16px;border-bottom:1px solid var(--filet);font-size:.875rem;font-weight:500;color:var(--texte-2)}
+  .ov [data-fen=fiches] .l-id{display:flex;flex-direction:column;grid-area:id;min-width:0}
+  .ov [data-fen=fiches] .ligne>:is(.marques,.l-offres){justify-self:start}
 }
-/* Entreprise : le nom, le SIREN dessous, sans changer la hauteur de ligne */
-.ov [data-fen=fiches] td.ent2{line-height:1.15}
-.ov [data-fen=fiches] td.ent2 .ent{display:block;overflow:hidden;text-overflow:ellipsis}
-.ov [data-fen=fiches] td.vide{color:rgb(var(--encre) / .28)}
-.ov [data-fen=fiches] .vide-tableau td{height:auto;padding:28px 20px;white-space:normal;color:rgb(var(--encre) / .6);cursor:default}
-.ov [data-fen=fiches] .vide-tableau:hover td{background:none}
-/* Sans droit d'admin, la colonne des cases se retire */
-.ov [data-fen=fiches] .fiches.sans-coches :is(thead th,tbody tr:not(.vide-tableau) td):first-child{display:none}
-/* Défilement : espaceurs nus, lignes d'une tranche attendue sans survol. */
-.ov [data-fen=fiches] tr.espaceur td{height:auto;padding:0;border:0}
-.ov [data-fen=fiches] tr:is(.espaceur,.attente) td{cursor:default}
-.ov [data-fen=fiches] tr:is(.espaceur,.attente):hover td{background:none}
-/* Recherche libre en tête de rangée, comme Offres : elle ne se replie pas. */
-.ov [data-fen=fiches] .recherche{display:inline-flex;align-items:center;gap:8px;flex:0 1 340px;min-width:220px;height:34px;margin-right:18px;color:rgb(var(--encre) / .6);cursor:text}
-.ov [data-fen=fiches] .recherche svg{flex:none;width:13px;height:13px}
-.ov [data-fen=fiches] .recherche input{flex:1;width:auto;min-width:0;height:28px;padding:0;border:0;background:none;font:inherit;font-size:var(--t-corps,12.5px);color:rgb(var(--encre))}
-.ov [data-fen=fiches] .recherche input::placeholder{color:rgb(var(--encre) / .6)}
-.ov [data-fen=fiches] .recherche input:focus{outline:none}
-.ov [data-fen=fiches] .recherche:focus-within{color:rgb(var(--encre))}
-/* Onglet Admin : le lot qui tourne en cyan, ceux qu'il bloque s'effacent */
-.ov [data-fen=fiches]~[data-fen^=panneau] .action.encours{color:var(--accent)}
-.ov [data-fen=fiches]~[data-fen^=panneau] .action.encours .ico .barres{height:11px}
-.ov [data-fen=fiches]~[data-fen^=panneau] .etat-a{margin-left:2px;font-size:var(--t-petit,10.5px);font-weight:500;color:rgb(var(--cyan) / .75)}
+/* Lots : celui qui tourne en cyan, ceux qu'il bloque s'effacent */
+.ov :is([data-fen=fiches],[data-fen=fiches]~[data-fen^=panneau]) .action.encours{color:var(--accent)}
+.ov :is([data-fen=fiches],[data-fen=fiches]~[data-fen^=panneau]) .action.encours .ico .barres{height:11px}
+.ov :is([data-fen=fiches],[data-fen=fiches]~[data-fen^=panneau]) .etat-a{margin-left:2px;font-size:var(--t-petit,10.5px);font-weight:500;color:rgb(var(--cyan) / .75)}
 .ov [data-fen=fiches]~[data-fen^=panneau] .action:disabled{opacity:.38}
 
 /* Onglets du panneau des trois pages. */
-.ov .pf .catalogue{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-height:32px;padding:4px;border:1px solid rgb(var(--encre) / .16);background:rgb(var(--noir) / .25)}
+.ov .pf .catalogue{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-height:32px;padding:4px;border:1px solid rgb(var(--encre) / var(--opaque, .16));background:rgb(var(--noir) / .25)}
 .ov .pf .catalogue input{flex:1;min-width:90px;height:22px;border:0;background:none;padding:0 6px;font-size:var(--t-corps,12.5px);color:rgb(var(--encre))}
-.ov .pf .catalogue input::placeholder{color:rgb(var(--encre) / .45)}
+.ov .pf .catalogue input::placeholder{color:rgb(var(--encre) / var(--opaque, .45))}
 .ov .pf .catalogue input:focus{outline:none}
 .ov .pf .catalogue:focus-within{border-color:rgb(var(--encre))}
 .ov .pf .catalogue .puce{gap:6px;height:auto;min-height:22px;padding:0 0 0 8px;font-size:var(--t-corps,12px);line-height:1.3;color:rgb(var(--encre));white-space:normal}
-.ov .pf .catalogue .puce b{font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);font-weight:500;color:rgb(var(--encre) / .65)}
-.ov .pf .catalogue .puce button{display:grid;place-items:center;width:20px;height:20px;color:rgb(var(--encre) / .55);opacity:1}
+.ov .pf .catalogue .puce b{font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);font-weight:500;color:rgb(var(--encre) / var(--opaque, .65))}
+.ov .pf .catalogue .puce button{display:grid;place-items:center;width:20px;height:20px;color:rgb(var(--encre) / var(--opaque, .55));opacity:1}
 .ov .pf .catalogue .puce button:hover{color:rgb(var(--encre))}
 .ov .pf .catalogue .puce svg{width:9px;height:9px}
-.ov .pf .propositions{position:absolute;top:calc(100% + 2px);left:-1px;right:-1px;z-index:5;display:flex;flex-direction:column;max-height:180px;overflow:auto;padding:4px 0;background:rgb(var(--sombre-14) / .96);border:1px solid rgb(var(--encre) / .18);scrollbar-width:none}
-.ov .pf .propositions button{display:flex;gap:8px;min-height:28px;align-items:center;padding:0 10px;text-align:left;font-size:var(--t-corps,12px);color:rgb(var(--encre) / .8)}
+.ov .pf .propositions{position:absolute;top:calc(100% + 2px);left:-1px;right:-1px;z-index:5;display:flex;flex-direction:column;max-height:180px;overflow:auto;padding:4px 0;background:rgb(var(--sombre-14) / .96);border:1px solid rgb(var(--encre) / var(--opaque, .18));scrollbar-width:none}
+.ov .pf .propositions button{display:flex;gap:8px;min-height:28px;align-items:center;padding:0 10px;text-align:left;font-size:var(--t-corps,12px);color:rgb(var(--encre) / var(--opaque, .8))}
 .ov .pf .propositions button:is(:hover,:focus-visible){background:rgb(var(--encre) / .06);color:rgb(var(--encre))}
-.ov .pf .propositions b{flex:none;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);font-weight:500;color:rgb(var(--encre) / .6)}
+.ov .pf .propositions b{flex:none;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);font-weight:500;color:rgb(var(--encre) / var(--opaque, .6))}
 .ov .pf .grille-2.bas{align-items:end}
 .ov .pf .grille-2.inters{gap:0 22px}
 .ov .pf .inter>span{display:inline-flex;align-items:center}
@@ -72,74 +74,41 @@
 .ov .pf .liste-f .d.pile{display:flex;flex-direction:column;align-items:flex-end}
 /* Couleurs d'une identité, avec leur code. */
 .ov .pf .couleurs{display:inline-flex;align-items:center;gap:10px}
-.ov .pf .couleurs span{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,10.5px);color:rgb(var(--encre) / .75)}
-.ov .pf .couleurs i{width:12px;height:12px;border:1px solid rgb(var(--encre) / .3)}
+.ov .pf .couleurs span{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,10.5px);color:rgb(var(--encre) / var(--opaque, .75))}
+.ov .pf .couleurs i{width:12px;height:12px;border:1px solid rgb(var(--encre) / var(--opaque, .3))}
 /* Badge de sortie : vert terminé, cyan en cours, rouge en échec */
 .ov .pf .titre-badge{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
 .ov .pf .titre-badge h3{margin:0}
 .ov .pf .badge{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ov .pf .badge.fini{background:rgb(var(--vert) / .14);color:rgb(var(--vert))}
 .ov .pf .badge.echec{background:rgb(var(--rouge) / .14);color:rgb(var(--rouge))}
-.ov .pf .note-f{margin-bottom:12px !important;padding-left:10px;border-left:2px solid rgb(var(--encre) / .25);font-size:var(--t-corps,12px);line-height:1.45;color:rgb(var(--encre) / .65)}
+.ov .pf .note-f{margin-bottom:12px !important;padding-left:10px;border-left:2px solid rgb(var(--encre) / var(--opaque, .25));font-size:var(--t-corps,12px);line-height:1.45;color:rgb(var(--encre) / var(--opaque, .65))}
 .ov .pf .gestes-f{display:flex;justify-content:flex-end;gap:22px;margin-top:8px}
 .ov .pf .cmd>summary{cursor:pointer;list-style:none}
 .ov .pf .cmd>summary::-webkit-details-marker{display:none}
-.ov .pf .cmd>summary::after{content:" +";color:rgb(var(--encre) / .5)}
+.ov .pf .cmd>summary::after{content:" +";color:rgb(var(--encre) / var(--opaque, .5))}
 .ov .pf .cmd[open]>summary{margin-bottom:10px}
 /* Résultats de l'import : société et SIREN, secteur et lieu, puis le geste */
 .ov .pf .resultats>li{gap:14px;padding:7px 0}
 .ov .pf .soc{flex:none;width:112px;display:flex;flex-direction:column;line-height:1.25;min-width:0}
 .ov .pf .soc b{overflow-wrap:anywhere}
-.ov .pf .soc-d{flex:1;min-width:0;font-size:var(--t-corps,12px);line-height:1.35;color:rgb(var(--encre) / .72)}
-.ov .pf .tag-f{padding:2px 6px;border:1px solid rgb(var(--encre) / .2);font-size:var(--t-petit,8.5px);font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:rgb(var(--encre) / .6);white-space:nowrap}
+.ov .pf .soc-d{flex:1;min-width:0;font-size:var(--t-corps,12px);line-height:1.35;color:rgb(var(--encre) / var(--opaque, .72))}
+.ov .pf .tag-f{padding:2px 6px;border:1px solid rgb(var(--encre) / var(--opaque, .2));font-size:var(--t-petit,8.5px);font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:rgb(var(--encre) / var(--opaque, .6));white-space:nowrap}
 /* Arbitrage d'un doublon : deux tuiles par champ, la retenue en blanc */
 .ov .pf .arb{margin:0 0 6px !important}
 .ov .pf .arbitre{gap:8px;margin-bottom:12px}
 .ov .pf .arbitre:last-child{margin-bottom:0}
 .ov .pf .tranche{display:flex;flex-direction:column;gap:3px;padding:8px 10px;cursor:pointer;min-width:0}
-.ov .pf .tr-lib{font-size:var(--t-petit,11px);color:rgb(var(--encre) / .62);white-space:nowrap}
+.ov .pf .tr-lib{font-size:var(--t-petit,11px);color:rgb(var(--encre) / var(--opaque, .62));white-space:nowrap}
 .ov .pf .tranche:has(:checked) .tr-lib{color:rgb(var(--encre))}
 .ov .pf .tr-val{font-size:var(--t-corps,12.5px);overflow-wrap:anywhere}
-/* En fenêtre étroite, seules les actions secondaires passent à l'icône */
-.ov [data-fen=fiches][data-l=xs] .outils .action.plein .txt{position:static;width:auto;height:auto;overflow:visible;clip:auto}
-
-/* Thèmes plats : colonnes pour 14 px, Secteur prend ce qui reste. */
-.ov.trame [data-fen=fiches] .fiches :is(th,td){padding:0 6px}
-.ov.trame [data-fen=fiches] .fiches :is(th,td):has(>.case){padding:0 0 0 4px}
-.ov.trame [data-fen=fiches] .fiches :is(th,td):nth-child(2){padding-left:8px}
-.ov.trame [data-fen=fiches] .fiches :is(th,td):last-child{padding-right:12px}
-.ov.trame [data-fen=fiches] .fiches thead th:nth-child(1){width:48px}
-.ov.trame [data-fen=fiches] .fiches thead th:nth-child(2){width:max(80px,calc(80px + (100cqw - 1074px) / 3))}
-.ov.trame [data-fen=fiches] .fiches thead th:nth-child(3){width:auto}
-.ov.trame [data-fen=fiches] .fiches thead th:nth-child(4){width:90px}
-.ov.trame [data-fen=fiches] .fiches thead th:nth-child(5){width:94px}
-.ov.trame [data-fen=fiches] .fiches thead th:nth-child(6){width:100px}
-.ov.trame [data-fen=fiches] .fiches thead th:nth-child(7){width:118px}
-.ov.trame [data-fen=fiches] .fiches thead th:nth-child(8){width:106px}
-.ov.trame [data-fen=fiches] .fiches thead th:nth-child(9){width:54px}
-.ov.trame [data-fen=fiches] .fiches thead th:nth-child(10){width:88px}
-.ov.trame [data-fen=fiches] .fiches thead th:nth-child(11){width:96px}
-@container (max-width:925px){.ov.trame [data-fen=fiches] .fiches thead th:nth-child(2){width:max(72px,calc(80px + (100cqw - 572px) / 2))}}
-.ov.trame [data-fen=fiches] td.ent2{line-height:1rem}
-.ov.trame [data-fen=fiches] td.ent2 .ent{line-height:1.25rem}
-.ov.trame [data-fen=fiches] td.ent2 .siren{line-height:1rem}
-.ov.trame [data-fen=fiches] td.vide{color:var(--contour)}
-.ov.trame [data-fen=fiches] .vide-tableau td{color:var(--texte-2)}
 /* Canaux : icônes de 16 px, à trois contrastes de leur fond même éteintes. */
 .ov.trame [data-fen=fiches] .marques{gap:4px}
 .ov.trame [data-fen=fiches] .marques svg{width:16px;height:16px;opacity:.5}
 .ov.trame [data-fen=fiches] .marques .on svg{opacity:1}
-/* Recherche : la pilule d'Offres, cible de 44 px. */
-.ov.trame [data-fen=fiches] .recherche{min-height:44px;height:auto;margin-right:8px;padding:0 12px;border:1px solid var(--contour);border-radius:22px;color:var(--texte-2)}
-.ov.trame [data-fen=fiches] .recherche svg{width:18px;height:18px}
-.ov.trame [data-fen=fiches] .recherche input{height:auto;min-height:40px;font-size:.875rem;color:var(--texte)}
-.ov.trame [data-fen=fiches] .recherche input::placeholder{color:var(--texte-2);opacity:1}
-.ov.trame [data-fen=fiches] .recherche:focus-within{color:var(--texte)}
-.ov.trame [data-fen=fiches] .recherche:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
-.ov.trame [data-fen=fiches] .recherche input:focus-visible{outline:none}
 /* Lots et gestes éteints : lisibles sans changer de place. */
 .ov.trame [data-fen=fiches]~[data-fen^=panneau] .etat-a{font-size:.75rem;color:var(--primaire)}
-.ov.trame [data-fen=fiches] .action:disabled,.ov.trame [data-fen=fiches]~[data-fen^=panneau] .action:disabled{opacity:1;color:rgb(var(--encre) / .62)}
+.ov.trame [data-fen=fiches] .action:disabled,.ov.trame [data-fen=fiches]~[data-fen^=panneau] .action:disabled{opacity:1;color:rgb(var(--encre) / var(--opaque, .62))}
 
 /* Panneau des trois pages : catalogue à contour, propositions pleines. */
 .ov.trame [data-fen=fiches]~[data-fen^=panneau] .p-onglets{flex-wrap:wrap}

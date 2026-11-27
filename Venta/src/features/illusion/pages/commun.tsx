@@ -5,6 +5,7 @@ import { appeler } from '../api';
 import { repris, useGarder } from '../stockage';
 import { message } from '../elements/format';
 import { useSondage } from '../activite/sondage';
+import { useInvite } from '../dock/Dock';
 
 // Ce que les pages partagent : erreurs, avis, Échap, pagination
 
@@ -56,16 +57,19 @@ export function useLecture<T>(section: string, nom: string, adresse: string, apr
 // Échap à la page, sauf si déjà pris ; `toujours` l'écoute quand même
 export function useEchap(agir: (e: KeyboardEvent) => void, toujours = false) {
   const courant = useRef(agir);
+  const invitee = !!useInvite();
   useEffect(() => {
     courant.current = agir;
   });
   useEffect(() => {
     const echap = (e: KeyboardEvent) => {
+      // Une page invitée n'entend que ses fenêtres, l'hôte jamais celles-là
+      if (!!(e.target as Element | null)?.closest?.('.invite') !== invitee) return;
       if (e.key === 'Escape' && (toujours || !e.defaultPrevented)) courant.current(e);
     };
     document.addEventListener('keydown', echap);
     return () => document.removeEventListener('keydown', echap);
-  }, [toujours]);
+  }, [toujours, invitee]);
 }
 
 // Réglages relus à chaque ouverture : un autre onglet a pu les changer
@@ -139,7 +143,7 @@ export function PaginationAller({ page, pages, setPage, taille, tailles, setTail
     if (i > 0 && n - numeros[i - 1] > 1) {
       boutons.push(trou
         ? <span key={`trou-${n}`} className="pl trou" aria-hidden="true">…</span>
-        : <input key="aller" type="text" className="aller" inputMode="numeric" placeholder="…" size={3} aria-label="Aller à la page" value={aller}
+        : <input key="aller" type="text" className="aller" inputMode="numeric" placeholder="…" size={3} maxLength={6} aria-label="Aller à la page" value={aller}
             onChange={(e) => setAller(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && allerA()} onBlur={() => aller && allerA()} />);
       trou = true;
     }

@@ -11,6 +11,8 @@ export const SLUG_LAPIS = NOM_LAPIS.toLowerCase();
 
 // Pages des canaux sans composants : l'en-tête les liste sans les charger
 export const MON_ESPACE: InfoPage[] = [
+  { slug: 'accueil', titre: 'Tableau de bord' },
+  { slug: 'activite', titre: 'Activité' },
   { slug: 'offres', titre: 'Offres' },
   { slug: 'recherche', titre: 'Recherches' },
   { slug: 'jobboards', titre: 'Jobboards' },
@@ -23,6 +25,7 @@ export const MON_ESPACE: InfoPage[] = [
   { slug: 'statistiques', titre: 'Statistiques' },
   { slug: 'profil', titre: 'Profil' },
   { slug: 'reglages', titre: 'Réglages' },
+  { slug: 'compte', titre: 'Compte' },
 ];
 
 export const ADMINISTRATION: InfoPage[] = [
@@ -32,9 +35,10 @@ export const ADMINISTRATION: InfoPage[] = [
   { slug: 'relations', titre: 'Relations' },
   { slug: 'metriques', titre: 'Métriques' },
   { slug: 'parametres-serveur', titre: 'Paramètres serveur' },
+  { slug: 'pages-lourdes', titre: 'Pages lourdes' },
 ];
 
-export const PAGE_DEPART = 'offres';
+export const PAGE_DEPART = 'accueil';
 
 // Anciennes adresses : vers Entreprises, Offres, Recherche et le nouveau nom de LAPIS
 export const ALIAS_PAGES: Record<string, string> = { collecte: 'entreprises', parser: 'entreprises', audit: 'entreprises', candidatures: 'offres', 'ma-veille': 'recherche', lapis: SLUG_LAPIS };

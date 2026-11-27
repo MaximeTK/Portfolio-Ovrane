@@ -1,105 +1,100 @@
 'use client';
 
-import '../reglages/reglages.css';
 import './jobboards.css';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentPropsWithoutRef } from 'react';
 import { appeler } from '../../api';
 import { repris, useGarder } from '../../stockage';
-import { Fenetre, LARGEUR_ACTIVITE, usePanneau, type ArbreDepart } from '../../dock/Dock';
-import { ECART } from '../../dock/moteur';
-import { Confirmer, Panneau, type Onglet } from '../../dock/Panneau';
+import { Fenetre, usePanneau, type ArbreDepart } from '../../dock/Dock';
+import { AuPied, BoutonFermer, Confirmer, Panneau, type Elements, type Onglet } from '../../dock/Panneau';
 import { PageDock } from '../../activite/PageDock';
 import { useSondage } from '../../activite/sondage';
-import { FILTRES, TableComptes, ligneNeuve, lignesDe, ongletTester, versEnvoi, type Essai, type Identifiant, type Ligne } from '../reglages/comptes';
+import { AIDE_ACTIF, AIDE_ORDRE, AIDE_POSTE, AIDE_TESTER, domaine, ligneNeuve, lignesDe, versEnvoi, type Essai, type Identifiant, type Ligne } from '../reglages/comptes';
 import { egal, useFormParametres } from '../reglages/useFormParametres';
-import { useEchap, useGeste, useLecture } from '../commun';
+import { useEchap, useGeste, useLecture, useParametresOuverts } from '../commun';
+import type { ProprietesPage } from '../liste';
+import { initialesDe, sansProtocole } from '../../partage/FicheEntreprise';
+import { LienIllusion } from '../../partage/LienIllusion';
 import { Action, ActionSupprimer } from '../../elements/Action';
-import { useAvis } from '../../elements/Avis';
-import { Case, useCoches } from '../../elements/Case';
-import { MenuFiltre } from '../../elements/Menu';
+import { useAvis, type Dire } from '../../elements/Avis';
+import { BarreOutils } from '../../elements/BarreOutils';
+import { ouvrable, useCoches } from '../../elements/Case';
+import { ChampListe, ChampSaisie, LIMITES, OptionsModele, SectionFiche } from '../../elements/Champ';
+import { deplacer, moitieAvant } from '../../elements/glisser';
+import { useOuvreur } from '../../elements/Groupes';
 import { ICONES } from '../../elements/icones';
-import { lienSur, message } from '../../elements/format';
+import { lienSur, message, quand } from '../../elements/format';
 
 // /veille/jobboards rend les miens, ni ceux des autres ni ceux d'Illusion
 type MonJobboard = { url: string; nom: string; actif: boolean };
 type Parametres = Record<string, unknown> & { identifiants: Identifiant[] };
 
-// Activité | comptes et jobboards à parts égales | panneau du test, fermé
-const ARBRE: ArbreDepart = (zone, style) => {
-  const lp = parseFloat(style.getPropertyValue('--panneau')) || 440;
-  const reste = zone.w - LARGEUR_ACTIVITE - 2 * ECART;
-  return {
-    dir: 'row', enfants: [{ id: 'activite' }, { dir: 'row', enfants: [{ id: 'jobboards' }, { id: 'mes-jobboards' }], parts: [1, 1] }, { id: 'panneau' }],
-    parts: [LARGEUR_ACTIVITE, Math.max(reste - lp, 1), lp],
-  };
+const TEL = '(max-width: 599px)';
+const suivreTel = (f: () => void) => {
+  const m = window.matchMedia(TEL);
+  m.addEventListener('change', f);
+  return () => m.removeEventListener('change', f);
 };
+// La liste | la fiche ; au téléphone, la fiche prend toute la largeur
+const ARBRE: ArbreDepart = (zone, style, { ecart, fixe }) => {
+  const lp = parseFloat(style.getPropertyValue('--panneau')) || 440;
+  const tel = fixe && window.matchMedia(TEL).matches;
+  return { dir: 'row', enfants: [{ id: 'jobboards' }, { id: 'panneau' }], parts: tel ? [0, zone.w] : [Math.max(zone.w - lp - ecart, 470), lp] };
+};
+// Deux champs par ajout : le dialogue part bas, le dock l'agrandit au besoin
+const DIALOGUE = { flot: [460, 320] as [number, number] };
 
-export default function PageJobboards() {
+export default function PageJobboards({ compte }: ProprietesPage) {
+  // Sans minimum au téléphone : la liste s'efface derrière la fiche ouverte
+  const tel = useSyncExternalStore(suivreTel, () => window.matchMedia(TEL).matches, () => false);
   return (
-    <PageDock id="jobboards" principal="jobboards" arbre={ARBRE} fenetres={{ jobboards: { mini: [360, 220] }, 'mes-jobboards': { mini: [320, 220] } }} panneau={null}>
-      <Comptes />
-      <MesJobboards />
+    <PageDock id="jobboards" principal="jobboards" arbre={ARBRE} panneau={null}
+      fenetres={{ jobboards: { mini: [tel ? 0 : 470, 220] }, 'panneau-2': DIALOGUE, 'panneau-3': DIALOGUE, 'panneau-4': DIALOGUE, 'panneau-5': DIALOGUE, 'panneau-6': DIALOGUE }}>
+      <Jobboards admin={compte.admin} />
     </PageDock>
   );
 }
 
-// Une case part tout de suite ; un champ de texte attend qu'on le quitte
-const texte = (el: EventTarget | null) => el instanceof HTMLInputElement && el.type !== 'checkbox';
-
-// Enregistre seul ce que `cle` résume, une fois la saisie en cours quittée
+// Enregistre seul ce que `cle` résume, dès qu'aucun envoi n'est en cours
 function useAuto(cle: string, occupe: boolean, enregistrer: () => unknown) {
-  const [saisie, setSaisie] = useState(false);
   const envoye = useRef(cle);
   const courant = useRef(enregistrer);
   useEffect(() => {
     courant.current = enregistrer;
   });
   useEffect(() => {
-    if (occupe || cle === envoye.current || (saisie && texte(document.activeElement))) return;
+    if (occupe || cle === envoye.current) return;
     envoye.current = cle;
     courant.current();
-  }, [cle, occupe, saisie]);
-  return {
-    onFocus: (e: React.FocusEvent) => setSaisie(texte(e.target)),
-    onBlur: (e: React.FocusEvent) => {
-      if (!texte(e.relatedTarget) || !e.currentTarget.contains(e.relatedTarget as Node)) setSaisie(false);
-    },
-  };
+  }, [cle, occupe]);
 }
 
-// Comptes des plateformes : tableau, tests et suppression, enregistrés seuls
-function Comptes() {
-  const { onglet, ouvrir, estOuvert, fermer } = usePanneau();
-  // Réglages, filtre et tests gardés d'une visite à l'autre
+// Comptes des plateformes : lus, testés, enregistrés seuls à chaque changement
+function useComptes(dire: Dire) {
   const depart = repris<Parametres | null>('jobboards:lus', null);
-  const { dire, vue } = useAvis('avis', true);
   const [lignes, setLignes] = useState<Ligne[]>(() => (depart ? lignesDe(depart.identifiants ?? []) : []));
-  const [selection, setSelection] = useState<Set<number>>(new Set());
   const surErreur = useCallback((e: string) => {
     if (e) dire(e, true);
   }, [dire]);
   const { lus, setLus } = useFormParametres({
     depart, champs: [], surErreur,
-    surLu: (p) => {
-      // Mêmes clés pour les sites déjà là : pas de remontage ni de second glitch
-      setLignes((ls) => lignesDe(p.identifiants ?? []).map((n) => ({ ...n, uid: ls.find((l) => l.site === n.site)?.uid ?? n.uid })));
-      setSelection(new Set());
-    },
+    // Mêmes clés pour les sites déjà là : pas de remontage ni de second glitch
+    surLu: (p) => setLignes((ls) => lignesDe(p.identifiants ?? []).map((n) => ({ ...n, uid: ls.find((l) => l.site === n.site)?.uid ?? n.uid }))),
   });
-  const [filtre, setFiltre] = useState(() => repris('jobboards:filtre', 'tous'));
   const [essais, setEssais] = useState(() => repris<Record<string, Essai>>('jobboards:essais', {}));
   const [testEnCours, setTestEnCours] = useState(() => repris('jobboards:testEnCours', ''));
-  const [teste, setTeste] = useState(() => repris('jobboards:teste', ''));
-  useGarder('jobboards', { lus, filtre, essais, testEnCours, teste });
-  const [confirmation, setConfirmation] = useState(false);
+  useGarder('jobboards', { lus, essais, testEnCours });
   const { occupe, geste } = useGeste((t) => dire(`Enregistrement refusé : ${t}`, true));
 
   // Verdicts des tests suivis toutes les 2 s tant qu'un test tourne.
+  const lu = useRef(0);
+  const [ecoule, setEcoule] = useState(0);
   const lireTests = useCallback(async () => {
     try {
       const vu = await appeler<{ essais: Record<string, Essai>; occupe: string }>('/vues/reglages/tests');
       setEssais(vu.essais);
       setTestEnCours(vu.occupe);
+      lu.current = Date.now();
+      setEcoule(0);
     } catch {
       setTestEnCours('');
     }
@@ -108,23 +103,23 @@ function Comptes() {
     void lireTests();
   }, [lireTests]);
   useSondage(lireTests, 2000, testEnCours !== '');
+  // Le chrono avance à la seconde entre deux lectures du serveur
+  useEffect(() => {
+    if (!testEnCours) return;
+    const t = window.setInterval(() => setEcoule(Math.floor((Date.now() - lu.current) / 1000)), 250);
+    return () => window.clearInterval(t);
+  }, [testEnCours]);
+  const vus = Object.fromEntries(Object.entries(essais).map(([s, e]) => [s, e.en_cours ? { ...e, depuis_s: (e.depuis_s ?? 0) + ecoule } : e]));
 
-  const tester = async (site: string) => {
-    setTeste(site);
-    ouvrir('tester');
+  // Lancer ou arrêter le test d'un site, puis relire les verdicts
+  const agir = (quoi: 'tester' | 'arreter') => async (site: string) => {
     try {
-      await appeler(`/identifiants/${encodeURIComponent(site)}/tester`, { methode: 'POST' });
+      await appeler(`/identifiants/${encodeURIComponent(site)}/${quoi}`, { methode: 'POST' });
     } catch (e) {
       dire(message(e), true);
     }
     await lireTests();
   };
-
-  // Échap ferme la confirmation, sinon le panneau
-  useEchap(() => {
-    if (confirmation) setConfirmation(false);
-    else if (onglet) fermer();
-  });
 
   const enregistrer = () => {
     const envoi = versEnvoi(lignes);
@@ -142,59 +137,8 @@ function Comptes() {
       }));
     });
   };
-  const auto = useAuto(JSON.stringify(versEnvoi(lignes)), occupe, enregistrer);
-  // Une ligne vide en bas des comptes, à remplir sur place
-  const ajouterSite = () => {
-    setFiltre('tous');
-    setLignes((ls) => [...ls, ligneNeuve('', '', true)]);
-  };
-
-  const coches = lignes.filter((l) => selection.has(l.uid));
-  const garde = FILTRES.find((f) => f.cle === filtre)!;
-  // Le panneau ne sert plus qu'au test d'un compte
-  const onglets: Onglet[] = [...(teste ? [ongletTester({ site: teste, essai: essais[teste], ligne: lignes.find((l) => l.site === teste), occupe: testEnCours !== '', tester, fermer })] : [])]
-    .filter((o) => estOuvert(o.cle));
-
-  return (
-    <>
-      <Fenetre id="jobboards" as="main" className={onglet ? 'resserre' : undefined} aria-label="Comptes des plateformes" titrePrise="Glisser pour détacher les comptes">
-        <div className="outils">
-          <p className="filtre titre-groupe"><span>Comptes des plateformes</span></p>
-          <MenuFiltre lib="État" titre="État des comptes" classeMenu="menu-etat" icone={ICONES.chevron_reglages} valeur={`${garde.libelle} · ${lignes.filter((l) => garde.garde(l, essais[l.site])).length}`}
-            choix={FILTRES.map((f) => ({ cle: f.cle, libelle: f.libelle, n: lignes.filter((l) => f.garde(l, essais[l.site])).length }))}
-            courant={filtre} actif={filtre !== 'tous'} choisir={setFiltre} />
-          <span className="espace" />
-          <div className="actions" role="group" aria-label="Actions des comptes">
-            {coches.length > 0 && (
-              <ActionSupprimer n={coches.length} title={`Supprimer ${coches.length} site(s)`} onClick={() => setConfirmation(true)} />
-            )}
-          </div>
-        </div>
-        {confirmation && (
-          <Confirmer question={`Supprimer ${coches.length} site(s) ?`} detail="Leurs mots de passe quittent le coffre." action="Supprimer"
-            occupe={occupe} onAnnuler={() => setConfirmation(false)} onConfirmer={() => {
-              // Les comptes cochés quittent le tableau tout de suite, le serveur suit
-              setLignes((ls) => ls.filter((l) => !coches.includes(l)));
-              setSelection(new Set());
-              setConfirmation(false);
-            }} />
-        )}
-        <div className="defile" {...auto}>
-          {lus ? (
-            <>
-              <TableComptes lignes={lignes} setLignes={setLignes} essais={essais} filtre={filtre} selection={selection} setSelection={setSelection}
-                teste={onglet === 'tester' ? teste : null} tester={tester} />
-              <div className="sous-tab">
-                <Action iconeApres={ICONES.plus} plein onClick={ajouterSite}>Ajouter un site</Action>
-              </div>
-            </>
-          ) : <p className="aide-groupe">Lecture des réglages…</p>}
-        </div>
-        {vue}
-      </Fenetre>
-      <Panneau onglets={onglets} />
-    </>
-  );
+  useAuto(JSON.stringify(versEnvoi(lignes)), occupe, enregistrer);
+  return { lus, lignes, setLignes, essais: vus, testEnCours, tester: agir('tester'), arreter: agir('arreter') };
 }
 
 // Une ligne de Mes jobboards : `origine` vient du serveur, null pour une neuve
@@ -206,22 +150,19 @@ const changee = (l: LigneJb) => !!l.url.trim() && (!l.origine || l.url.trim() !=
 // Même adresse pour le serveur : sans « / » final ni casse
 const meme = (a: string, b: string) => a.trim().replace(/\/+$/, '').toLowerCase() === b.replace(/\/+$/, '').toLowerCase();
 
-// Mes jobboards : le tableau et les gestes de celui des comptes
-function MesJobboards() {
+// Mes jobboards : lus une fois, chaque changement enregistré seul
+function useMesJobboards(dire: Dire) {
   // Relue : une ligne déjà là garde sa clé, comme dans les comptes
   const { lu, setLu, erreur, relire } = useLecture<MonJobboard[]>('jobboards', 'liste', '/veille/jobboards',
     (liste) => setLignes((ls) => lignesJb(liste).map((n) => ({ ...n, uid: ls.find((l) => l.origine?.url === n.url)?.uid ?? n.uid }))));
-  const { dire, vue } = useAvis('avis', true, erreur);
   const { occupe, geste } = useGeste((t) => dire(`Enregistrement refusé : ${t}`, true));
   const [lignes, setLignes] = useState<LigneJb[]>(() => lignesJb(lu ?? []));
-  const [selection, setSelection] = useState<Set<number>>(new Set());
-  const [confirmation, setConfirmation] = useState(false);
   useEffect(() => {
     void relire();
   }, [relire]);
-  const { toutes, cocher } = useCoches(selection, setSelection, lignes.map((l) => l.uid));
-  const poser = (id: number, champ: Partial<LigneJb>) => setLignes((ls) => ls.map((l) => (l.uid === id ? { ...l, ...champ } : l)));
-  const coches = lignes.filter((l) => selection.has(l.uid));
+  useEffect(() => {
+    if (erreur) dire(erreur, true);
+  }, [erreur, dire]);
 
   // Allumé ou éteint pour moi seul ; une adresse ou un nom changé remplace l'ancien
   const enregistrer = () => {
@@ -248,13 +189,11 @@ function MesJobboards() {
       }));
     });
   };
-  const auto = useAuto(JSON.stringify(lignes.map((l) => [l.url.trim(), l.nom.trim(), l.actif])), occupe, enregistrer);
-  // Les lignes cochées quittent le tableau tout de suite, le serveur suit
-  const supprimer = () => {
-    const enBase = coches.filter((l) => l.origine);
-    setLignes((ls) => ls.filter((l) => !selection.has(l.uid)));
-    setSelection(new Set());
-    setConfirmation(false);
+  useAuto(JSON.stringify(lignes.map((l) => [l.url.trim(), l.nom.trim(), l.actif])), occupe, enregistrer);
+  // Les lignes retirées quittent la liste tout de suite, le serveur suit
+  const supprimer = (uids: number[]) => {
+    const enBase = lignes.filter((l) => uids.includes(l.uid) && l.origine);
+    setLignes((ls) => ls.filter((l) => !uids.includes(l.uid)));
     if (!enBase.length) return;
     return geste(async () => {
       let liste = lu ?? [];
@@ -263,54 +202,479 @@ function MesJobboards() {
       dire(`${enBase.length} jobboard(s) retiré(s) de votre veille.`);
     });
   };
-  const ajouterLigne = () => setLignes((ls) => [...ls, { uid: ++uidJb, url: '', nom: '', actif: true, origine: null }]);
+  return { lu, lignes, setLignes, erreur, supprimer };
+}
 
+// Verdict du dernier test d'un compte, et sa teinte
+type Verdict = 'ok' | 'ko' | 'jamais';
+const VERDICTS: { cle: Verdict; groupe: string; onglet: string; eo: string }[] = [
+  { cle: 'ok', groupe: 'Session ouverte', onglet: 'Ouvertes', eo: 'env' },
+  { cle: 'ko', groupe: 'En échec', onglet: 'En échec', eo: 'ech' },
+  { cle: 'jamais', groupe: 'Jamais testé', onglet: 'Jamais testés', eo: 'inad' },
+];
+const verdict = (e?: Essai): Verdict => (e?.ok === true ? 'ok' : e?.ok === false ? 'ko' : 'jamais');
+const statut = (e?: Essai) => (e?.en_cours ? `Test en cours… ${e.depuis_s ?? 0} s` : e?.ok === true ? 'Session ouverte' : e?.ok === false ? 'La connexion a échoué' : 'Jamais testé');
+// Sans accents ni casse : « welcome » trouve « Welcome »
+const plat = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+type Vue = 'tous' | Verdict | 'eteints' | 'mes';
+type Suppression = { quoi: 'comptes' | 'mes'; uids: number[] } | null;
+
+function Jobboards({ admin }: { admin: boolean }) {
+  const { onglet, objet, ouvrir, fermer, estOuvert } = usePanneau();
+  const ouvreur = useOuvreur();
+  const { dire, vue: avis } = useAvis('avis', true);
+  const c = useComptes(dire);
+  const m = useMesJobboards(dire);
+  // Onglet, recherche et brouillons des ajouts gardés d'une visite à l'autre
+  const [vue, setVue] = useState<Vue>(() => repris('jobboards:vue', 'tous'));
+  const [saisie, setSaisie] = useState(() => repris('jobboards:saisie', ''));
+  const [neufCompte, setNeufCompte] = useState(() => repris('jobboards:neufCompte', { site: '', identifiant: '' }));
+  const [neufJb, setNeufJb] = useState(() => repris('jobboards:neufJb', { nom: '', url: '' }));
+  useGarder('jobboards', { vue, saisie, neufCompte, neufJb });
+  const [choixComptes, setChoixComptes] = useState<Set<number>>(new Set());
+  const [choixMes, setChoixMes] = useState<Set<number>>(new Set());
+  const [suppression, setSuppression] = useState<Suppression>(null);
+  // Un site ou une adresse renommés gardent leur fiche le temps qu'elle les suive
+  const renomme = useRef<Record<string, number>>({});
+  const vol = useRef<number | null>(null);
+
+  // Échap ferme la confirmation, sinon le panneau
+  useEchap(() => {
+    if (suppression) setSuppression(null);
+    else if (onglet) fermer();
+  });
+
+  const q = plat(saisie.trim());
+  const trouve = (...t: string[]) => !q || plat(t.join(' ')).includes(q);
+  const comptes = c.lignes.filter((l) => trouve(l.site, l.identifiant));
+  const mes = m.lignes.filter((l) => trouve(l.nom, l.url));
+  const verdictDe = (l: Ligne) => verdict(c.essais[l.site]);
+  const montre = (l: Ligne) => vue === 'tous' || (vue === 'eteints' ? !l.actif : verdictDe(l) === vue);
+  const groupes = VERDICTS.map((v) => ({ ...v, lignes: comptes.filter((l) => verdictDe(l) === v.cle && montre(l)) })).filter((g) => g.lignes.length);
+  const onglets = [
+    { cle: 'tous', libelle: 'Tous', classe: '', n: comptes.length },
+    ...VERDICTS.map((v) => ({ cle: v.cle, libelle: v.onglet, classe: `j-${v.cle}`, n: comptes.filter((l) => verdictDe(l) === v.cle).length })),
+    { cle: 'eteints', libelle: 'Éteints', classe: 'eca', n: comptes.filter((l) => !l.actif).length },
+    { cle: 'mes', libelle: 'Mes jobboards', classe: '', n: mes.length },
+  ];
+  const surMes = vue === 'mes';
+  const choix = surMes ? choixMes : choixComptes;
+  const visibles = surMes ? mes.map((l) => l.uid) : groupes.flatMap((g) => g.lignes.map((l) => l.uid));
+  const { toutes, cocher } = useCoches(choix, surMes ? setChoixMes : setChoixComptes, visibles);
+  const n = choix.size;
+
+  const poserCompte = (id: number, champ: Partial<Ligne>) => c.setLignes((ls) => ls.map((l) => (l.uid === id ? { ...l, ...champ } : l)));
+  const poserJb = (id: number, champ: Partial<LigneJb>) => m.setLignes((ls) => ls.map((l) => (l.uid === id ? { ...l, ...champ } : l)));
+  // La fiche suit le nouveau nom ; l'ancien la retrouve tant qu'elle le montre
+  const renommerSite = (l: Ligne, saisi: string) => {
+    const site = domaine(saisi);
+    if (!site || site === l.site) return false;
+    if (c.lignes.some((x) => x.site === site)) {
+      dire(`${site} a déjà sa ligne.`, true);
+      return false;
+    }
+    renomme.current[l.site] = l.uid;
+    poserCompte(l.uid, { site });
+    ouvrir('compte', site);
+  };
+  const changerAdresse = (l: LigneJb, saisie: string) => {
+    const url = saisie.trim();
+    if (!url || url === l.url) return false;
+    renomme.current[l.url] = l.uid;
+    poserJb(l.uid, { url });
+    ouvrir('jobboard', url);
+  };
+
+  // Retirés de la liste tout de suite ; leur fiche ouverte se ferme
+  const supprimer = ({ quoi, uids }: NonNullable<Suppression>) => {
+    const ouverte = quoi === 'comptes' ? c.lignes.find((l) => onglet === 'compte' && l.site === objet) : m.lignes.find((l) => onglet === 'jobboard' && objet !== null && meme(objet, l.url));
+    if (quoi === 'comptes') c.setLignes((ls) => ls.filter((l) => !uids.includes(l.uid)));
+    else void m.supprimer(uids);
+    (quoi === 'comptes' ? setChoixComptes : setChoixMes)((s) => new Set([...s].filter((u) => !uids.includes(u))));
+    if (ouverte && uids.includes(ouverte.uid)) fermer();
+    setSuppression(null);
+  };
+
+  const ajouterCompte = () => {
+    const site = domaine(neufCompte.site);
+    if (!site) return;
+    if (c.lignes.some((l) => l.site === site)) return dire(`${site} a déjà sa ligne.`, true);
+    c.setLignes((ls) => [...ls, ligneNeuve(site, neufCompte.identifiant.trim(), true)]);
+    setNeufCompte({ site: '', identifiant: '' });
+    setVue('tous');
+    fermer();
+  };
+  const ajouterJobboard = () => {
+    const url = neufJb.url.trim();
+    if (!url) return;
+    m.setLignes((ls) => [...ls, { uid: ++uidJb, url, nom: neufJb.nom.trim(), actif: true, origine: null }]);
+    setNeufJb({ nom: '', url: '' });
+    fermer();
+  };
+
+  // Glisser une carte sur une autre : l'ordre des essais des plateformes
+  const survoler = (e: React.DragEvent<HTMLElement>, cible: Ligne) => {
+    const quoi = vol.current;
+    if (quoi === null) return;
+    e.preventDefault();
+    // La moitié visée se lit pendant l'évènement : après, sa cible n'existe plus
+    const dessus = moitieAvant(e, e.currentTarget.offsetWidth < (e.currentTarget.parentElement?.clientWidth ?? 0) * 0.7);
+    c.setLignes((ls) => deplacer(ls, ls.find((l) => l.uid === quoi)!, ls.find((l) => l.uid === cible.uid)!, dessus));
+  };
+
+  const elements: Elements = {
+    compte: (site) => {
+      const l = c.lignes.find((x) => x.site === site) ?? (site === objet ? c.lignes.find((x) => x.uid === renomme.current[site]) : undefined);
+      if (!l) return null;
+      const v = verdict(c.essais[l.site]);
+      return {
+        cle: 'compte', titre: `Compte · ${l.site}`, label: `Compte ${l.site}`,
+        pastille: { initiales: initialesDe(l.site), classe: `j-${v}` },
+        corps: <FicheCompte l={l} essai={c.essais[l.site]} enCours={c.testEnCours} tester={c.tester} arreter={c.arreter} poser={(champ) => poserCompte(l.uid, champ)}
+          renommer={(s) => renommerSite(l, s)} supprimer={() => setSuppression({ quoi: 'comptes', uids: [l.uid] })} />,
+      };
+    },
+    jobboard: (url) => {
+      const l = m.lignes.find((x) => meme(url, x.url)) ?? (url === objet ? m.lignes.find((x) => x.uid === renomme.current[url]) : undefined);
+      if (!l) return null;
+      const nom = l.nom || sansProtocole(l.url);
+      return {
+        cle: 'jobboard', titre: `Jobboard · ${nom}`, label: `Jobboard ${nom}`,
+        pastille: { initiales: initialesDe(nom), classe: 'j-mes' },
+        corps: <FicheJobboard l={l} poser={(champ) => poserJb(l.uid, champ)} changerAdresse={(u) => changerAdresse(l, u)}
+          supprimer={() => setSuppression({ quoi: 'mes', uids: [l.uid] })} />,
+      };
+    },
+  };
+  // Les ajouts, en dialogue : chacun dans sa fenêtre, sans onglet voisin
+  const ajouts: Onglet[] = [
+    {
+      cle: 'nouveau-compte', titre: 'Ajouter un compte', label: 'Ajouter un compte', groupe: 'nouveau-compte', pied: true,
+      corps: <FormAjout pret={!!domaine(neufCompte.site)} ajouter={ajouterCompte} champs={(id) => (
+        <>
+          <ChampSaisie id={`${id}-site`} libelle="Site" required autoComplete="off" placeholder="linkedin.com" value={neufCompte.site} onChange={(e) => setNeufCompte((x) => ({ ...x, site: e.target.value }))} />
+          <ChampSaisie id={`${id}-ident`} libelle="Identifiant" autoComplete="off" placeholder="identifiant ou e-mail" value={neufCompte.identifiant} onChange={(e) => setNeufCompte((x) => ({ ...x, identifiant: e.target.value }))} />
+        </>
+      )} />,
+    },
+    {
+      cle: 'nouveau-jobboard', titre: 'Ajouter un jobboard', label: 'Ajouter un jobboard', groupe: 'nouveau-jobboard', pied: true,
+      corps: <FormAjout pret={!!neufJb.url.trim()} ajouter={ajouterJobboard} champs={(id) => (
+        <>
+          <ChampSaisie id={`${id}-nom`} libelle="Nom" autoComplete="off" value={neufJb.nom} onChange={(e) => setNeufJb((x) => ({ ...x, nom: e.target.value }))} />
+          <ChampSaisie id={`${id}-url`} libelle="Adresse" required type="url" autoComplete="off" placeholder="https://…/offres" value={neufJb.url} onChange={(e) => setNeufJb((x) => ({ ...x, url: e.target.value }))} />
+        </>
+      )} />,
+    },
+  ];
+
+  // L'admin règle le test de connexion : son modèle, donc sa clé, ses tours, son délai
+  const ongletAdmin: Onglet = {
+    cle: 'admin', titre: 'Admin', label: 'Administration de la page Jobboards', admin: true, groupe: 'admin', pied: true,
+    corps: <AdminTest actif={estOuvert('admin')} dire={dire} />,
+  };
+
+  const ajout = surMes ? 'nouveau-jobboard' : 'nouveau-compte';
+  const suggestions = [...c.lignes.flatMap((l) => [l.site, l.identifiant]), ...m.lignes.flatMap((l) => [l.nom, sansProtocole(l.url)])].filter(Boolean);
   return (
-    <Fenetre id="mes-jobboards" aria-label="Mes jobboards" titrePrise="Glisser pour détacher vos jobboards">
-      <div className="outils">
-        <p className="filtre titre-groupe"><span>Mes jobboards</span></p>
-        <span className="espace" />
-        <div className="actions" role="group" aria-label="Actions des jobboards">
-          {coches.length > 0 && (
-            <ActionSupprimer n={coches.length} title={`Supprimer ${coches.length} jobboard(s)`} onClick={() => setConfirmation(true)} />
+    <>
+      <Fenetre id="jobboards" as="main" className="tableau" aria-label="Jobboards" titrePrise="Glisser pour détacher les jobboards">
+        <BarreOutils recherche={{ section: 'jobboards', suggestions, valeur: saisie, changer: setSaisie, placeholder: 'Jobboard, identifiant…', 'aria-label': 'Rechercher dans les jobboards' }}
+          ajout={{ libelle: surMes ? 'Ajouter un jobboard' : 'Ajouter un compte', title: surMes ? 'Ajouter un jobboard' : 'Ajouter un compte', 'aria-haspopup': 'dialog', 'aria-expanded': estOuvert(ajout), ...ouvreur(ajout) }}>
+          {admin && (
+            <Action icone={ICONES.reglages} allume={onglet === 'admin'} aria-pressed={onglet === 'admin'} title="Administration" aria-label="Administration"
+              onClick={() => (onglet === 'admin' ? fermer() : ouvrir('admin'))} />
+          )}
+        </BarreOutils>
+        <div className="onglets-fe jb-etats" role="tablist" aria-label="Comptes et jobboards">
+          {onglets.map((o) => (
+            <button key={o.cle} type="button" role="tab" aria-selected={vue === o.cle} className={`onglet-fe${o.cle === 'mes' ? ' jb-sep' : ''}`} onClick={() => setVue(o.cle as Vue)}>
+              {o.classe && <span className={`trait ${o.classe}`} aria-hidden="true" />}
+              {o.libelle}
+              <b>{o.n}</b>
+            </button>
+          ))}
+        </div>
+        {n > 0 && (
+          <div className="bande-sel" role="group" aria-label="Sélection">
+            <span className="bs-n">{n} sélectionné{n > 1 ? 's' : ''}</span>
+            {!toutes && <Action className="bs-tout" onClick={() => cocher(visibles, true)}>Tout sélectionner</Action>}
+            <ActionSupprimer n={n} title={surMes ? `Supprimer ${n} jobboard(s)` : `Supprimer ${n} compte(s)`} aria-haspopup="dialog" onClick={() => setSuppression({ quoi: surMes ? 'mes' : 'comptes', uids: [...choix] })} />
+            <BoutonFermer titre="Tout désélectionner" onClick={() => (surMes ? setChoixMes : setChoixComptes)(new Set())} />
+          </div>
+        )}
+        {suppression && (
+          <Confirmer question={suppression.quoi === 'comptes' ? `Supprimer ${suppression.uids.length > 1 ? `${suppression.uids.length} comptes` : 'ce compte'} ?` : `Supprimer ${suppression.uids.length > 1 ? `${suppression.uids.length} jobboards` : 'ce jobboard'} ?`}
+            detail={suppression.quoi === 'comptes' ? 'Leurs mots de passe quittent le coffre.' : 'Ils ne seront plus fouillés pour vous.'} action="Supprimer"
+            onAnnuler={() => setSuppression(null)} onConfirmer={() => supprimer(suppression)} />
+        )}
+        <div className="defile jb-defile">
+          {surMes ? (
+            <div className="jb-mes">
+              {mes.map((l) => {
+                const coche = choixMes.has(l.uid);
+                const nom = l.nom || sansProtocole(l.url);
+                return (
+                  <div key={l.uid} role="button" aria-label={nom} className={`jb-m j-mes${coche ? ' coche' : ''}${l.actif ? '' : ' eteint'}${onglet === 'jobboard' && objet !== null && meme(objet, l.url) ? ' ouverte' : ''}`}
+                    {...ouvrable('jobboard', l.url, () => ouvrir('jobboard', l.url))}>
+                    <button type="button" role="checkbox" aria-checked={coche} className="hexa j-mes" title="Sélectionner" aria-label={`Sélectionner ${nom}`} onClick={(e) => {
+                      e.stopPropagation();
+                      cocher([l.uid], !coche);
+                    }}>
+                      <span className="h-ini">{initialesDe(nom)}</span>{ICONES.coche}
+                    </button>
+                    <span className="jb-id"><span className="jb-nom" title={nom}>{nom}</span><span className="jb-dom mono" title={l.url}>{sansProtocole(l.url)}</span></span>
+                    <label className="inter seul" title="Fouillé pour moi" onClick={(e) => e.stopPropagation()}>
+                      <input type="checkbox" aria-label={`Jobboard ${nom} actif`} checked={l.actif} onChange={(e) => poserJb(l.uid, { actif: e.target.checked })} />
+                    </label>
+                    <Action icone={ICONES.sortie} title="Ouvrir" aria-label={`Ouvrir ${nom}`} disabled={!lienSur(l.url)} onClick={(e) => {
+                      e.stopPropagation();
+                      window.open(lienSur(l.url), '_blank', 'noopener,noreferrer');
+                    }} />
+                  </div>
+                );
+              })}
+              {!mes.length && <p className="vide-liste">{m.erreur || (m.lu ? 'Aucun jobboard' : 'Lecture des jobboards…')}</p>}
+            </div>
+          ) : (
+            <>
+              {groupes.map((g) => (
+                <section key={g.cle} className="jb-groupe" aria-label={g.groupe}>
+                  <h3 className={`jb-g-tete j-${g.cle}`}><i className="jb-voy" aria-hidden="true" /><span className="jb-cap">{g.groupe}</span><b>{g.lignes.length}</b></h3>
+                  <div className="jb-grille">
+                    {g.lignes.map((l) => {
+                      const e = c.essais[l.site];
+                      const coche = choixComptes.has(l.uid);
+                      return (
+                        <div key={l.uid} role="button" aria-label={l.site} title={AIDE_ORDRE} draggable
+                          className={`jb-c j-${g.cle}${coche ? ' coche' : ''}${l.actif ? '' : ' eteint'}${e?.en_cours ? ' cours' : ''}${onglet === 'compte' && objet === l.site ? ' ouverte' : ''}`}
+                          {...ouvrable('compte', l.site, () => ouvrir('compte', l.site))}
+                          onDragStart={(ev) => {
+                            vol.current = l.uid;
+                            ev.dataTransfer.effectAllowed = 'move';
+                            // Firefox n'ouvre un glissement que si des données sont posées
+                            ev.dataTransfer.setData('text/plain', '');
+                          }}
+                          onDragOver={(ev) => survoler(ev, l)}
+                          onDragEnd={() => {
+                            vol.current = null;
+                          }}>
+                          <button type="button" role="checkbox" aria-checked={coche} className={`hexa j-${g.cle}`} title="Sélectionner" aria-label={`Sélectionner ${l.site}`} onClick={(ev) => {
+                            ev.stopPropagation();
+                            cocher([l.uid], !coche);
+                          }}>
+                            <span className="h-ini">{initialesDe(l.site)}</span>{ICONES.coche}
+                          </button>
+                          <span className="jb-id"><span className="jb-nom" title={l.site}>{l.site}</span></span>
+                          <label className="inter seul" title={AIDE_ACTIF} onClick={(ev) => ev.stopPropagation()}>
+                            <input type="checkbox" aria-label={`Compte ${l.site} actif`} checked={l.actif} onChange={(ev) => poserCompte(l.uid, { actif: ev.target.checked })} />
+                          </label>
+                          <span className="jb-mil">
+                            <span className="jb-ident mono" title={l.identifiant}>{l.identifiant || '—'}</span>
+                            {e?.ok === false && !e.en_cours && e.detail && <span className="jb-motif" title={e.detail}>{e.detail}</span>}
+                          </span>
+                          <span className="jb-etat">
+                            <i className="jb-voy" aria-hidden="true" />
+                            {e?.en_cours ? <span>Test en cours</span> : e?.teste_le && e.ok !== null
+                              ? <span className="mono">{quand(e.teste_le).slice(0, 5)}<span className="jb-heure">{quand(e.teste_le).slice(5)}</span></span>
+                              : <span>Jamais testé</span>}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+              {!groupes.length && <p className="vide-liste">{c.lus ? 'Aucun compte' : 'Lecture des comptes…'}</p>}
+            </>
           )}
         </div>
-      </div>
-      {confirmation && (
-        <Confirmer question={`Supprimer ${coches.length} jobboard(s) ?`} detail="Ils ne seront plus fouillés pour vous." action="Supprimer"
-          occupe={occupe} onAnnuler={() => setConfirmation(false)} onConfirmer={() => void supprimer()} />
+        {avis}
+      </Fenetre>
+      <Panneau elements={elements} onglets={admin ? [ongletAdmin, ...ajouts] : ajouts} />
+    </>
+  );
+}
+
+// Un ajout en dialogue : ses champs, puis Annuler et Ajouter au pied de sa fenêtre
+function FormAjout({ pret, ajouter, champs }: { pret: boolean; ajouter: () => void; champs: (id: string) => React.ReactNode }) {
+  const { fermer } = usePanneau();
+  // Le panneau garde une copie cachée de l'onglet : chaque copie a ses propres id
+  const id = useId();
+  return (
+    <form id={id} className="jb-form" onSubmit={(e) => {
+      e.preventDefault();
+      ajouter();
+    }}>
+      {champs(id)}
+      <AuPied>
+        <Action onClick={fermer}>Annuler</Action>
+        <Action plein type="submit" form={id} iconeApres={ICONES.plus} disabled={!pret}>Ajouter</Action>
+      </AuPied>
+    </form>
+  );
+}
+
+// Réglages du serveur pour le test ; un modèle du catalogue porte sa clé
+type ReglagesTest = Record<string, unknown> & { modeles: { nom: string; modele?: string; cle_api?: boolean }[]; candidature_modele: string };
+const CHAMPS_TEST = ['jobboards_modele', 'jobboards_tours', 'jobboards_timeout_secondes'];
+
+// Admin : le modèle du test, la clé qui part avec lui, ses tours et son délai
+function AdminTest({ actif, dire }: { actif: boolean; dire: Dire }) {
+  const { fermer } = usePanneau();
+  const id = useId();
+  const [lus, setLus] = useState<ReglagesTest | null>(null);
+  const [valeurs, setValeurs] = useState<Record<string, unknown>>({});
+  const [erreur, setErreur] = useState('');
+  const { occupe, geste } = useGeste(setErreur);
+  useParametresOuverts<ReglagesTest>(actif, (p) => {
+    setLus(p);
+    setValeurs(p);
+  }, setErreur);
+  const changes = lus ? CHAMPS_TEST.filter((c) => valeurs[c] !== lus[c]) : [];
+  const poser = (cle: string, v: unknown) => setValeurs((x) => ({ ...x, [cle]: v }));
+  const nombre = (cle: string) => (e: React.ChangeEvent<HTMLInputElement>) => poser(cle, e.target.value === '' ? '' : Number(e.target.value));
+  const choisi = String(valeurs.jobboards_modele ?? '');
+  // Celui qui part vraiment : le choisi s'il est au catalogue, sinon celui de la candidature
+  const parti = lus?.modeles.find((m) => m.nom === (lus.modeles.some((x) => x.nom === choisi) ? choisi : lus.candidature_modele));
+  return (
+    <form id={id} className="jb-admin" aria-label="Test de connexion" onSubmit={(e) => {
+      e.preventDefault();
+      if (!changes.length) return;
+      void geste(async () => {
+        const r = await appeler<ReglagesTest>('/parametres', { methode: 'PUT', corps: Object.fromEntries(changes.map((c) => [c, valeurs[c]])) });
+        setLus(r);
+        setValeurs(r);
+        dire('Réglages enregistrés : le prochain test les prendra.');
+      });
+    }}>
+      {erreur && <p className="avis-fiche erreur" role="alert">{erreur}</p>}
+      {lus && (
+        <SectionFiche titre="Test de connexion">
+          <ChampListe id={`${id}-modele`} libelle="Modèle" value={choisi} onChange={(e) => poser('jobboards_modele', e.target.value)}>
+            <OptionsModele modeles={lus.modeles} vide={`— celui de la candidature${lus.candidature_modele ? ` · ${lus.candidature_modele}` : ''} —`} valeur={choisi} />
+          </ChampListe>
+          <div className="jb-cle">
+            <span className="jb-garde">{parti?.cle_api ? `Clé de ${parti.nom}` : 'Aucune clé'}</span>
+            <LienIllusion vers="parametres-serveur" className="action" title="Les modèles et leurs clés">Modèles du serveur<span className="ico">{ICONES.fleche}</span></LienIllusion>
+          </div>
+          <ChampSaisie id={`${id}-tours`} libelle="Tours de modèle" type="number" min={1} max={100} value={String(valeurs.jobboards_tours ?? '')} onChange={nombre('jobboards_tours')} />
+          <ChampSaisie id={`${id}-delai`} libelle="Délai (s)" type="number" min={60} value={String(valeurs.jobboards_timeout_secondes ?? '')} onChange={nombre('jobboards_timeout_secondes')} />
+        </SectionFiche>
       )}
-      <div className="defile" {...auto}>
-        <div className="grille-tab">
-          <table className="tab-jobboards">
-            <thead>
-              <tr>
-                <th><Case aria-label="Tout sélectionner" checked={toutes} onChange={() => setSelection(new Set(toutes ? [] : lignes.map((l) => l.uid)))} /></th>
-                <th>Actif</th>
-                <th>Nom</th>
-                <th>Adresse</th>
-                <th aria-label="Ouvrir" />
-              </tr>
-            </thead>
-            <tbody>
-              {lignes.map((l) => (
-                <tr key={l.uid} className={selection.has(l.uid) ? 'coche' : undefined}>
-                  <td><Case aria-label={`Sélectionner ${l.nom || l.url || 'la ligne neuve'}`} checked={selection.has(l.uid)} onChange={(e) => cocher([l.uid], e.target.checked)} /></td>
-                  <td><label className="inter seul"><input type="checkbox" aria-label={`Jobboard ${l.nom || l.url || 'neuf'} actif`} checked={l.actif} onChange={(e) => poser(l.uid, { actif: e.target.checked })} /></label></td>
-                  <td><input className="saisie cel" value={l.nom} aria-label="Nom du jobboard" placeholder="nom" onChange={(e) => poser(l.uid, { nom: e.target.value })} /></td>
-                  <td><input className="saisie cel" type="url" value={l.url} aria-label="Adresse du jobboard" placeholder="https://…/offres" autoFocus={!l.url}
-                    onChange={(e) => poser(l.uid, { url: e.target.value })} /></td>
-                  <td><Action disabled={!lienSur(l.url)} onClick={() => window.open(lienSur(l.url), '_blank', 'noopener,noreferrer')}>Ouvrir</Action></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="sous-tab">
-          <Action iconeApres={ICONES.plus} plein onClick={ajouterLigne}>Ajouter un jobboard</Action>
-        </div>
+      <AuPied>
+        <Action onClick={() => {
+          if (lus) setValeurs(lus);
+          fermer();
+        }}>Annuler</Action>
+        <Action plein className="enregistrer" type="submit" form={id} disabled={!changes.length || occupe}>Enregistrer</Action>
+      </AuPied>
+    </form>
+  );
+}
+
+// En-tête d'une fiche : titre et sous-titre, voisines, croix
+function TeteFiche({ sorte, objet, classe, titre, sous }: { sorte: string; objet: string; classe: string; titre: string; sous: React.ReactNode }) {
+  const { ouvrir } = usePanneau();
+  // Précédente ou suivante : la voisine dans la liste montrée
+  const voisine = (pas: number) => {
+    const lignes = [...document.querySelectorAll<HTMLElement>(`[data-fen=jobboards] [data-ouvre="${sorte}"][data-objet]`)];
+    const i = lignes.findIndex((l) => l.dataset.objet === objet);
+    const l = i < 0 ? undefined : lignes[i + pas];
+    if (!l?.dataset.objet) return;
+    l.scrollIntoView({ block: 'nearest' });
+    ouvrir(sorte, l.dataset.objet);
+  };
+  return (
+    <div className={`fe-tete ${classe}`}>
+      <div className="fe-titre">
+        <h3 title={titre}>{titre}</h3>
+        <div className="fe-meta">{sous}</div>
       </div>
-      {vue}
-    </Fenetre>
+      <div className="fe-nav">
+        <button type="button" className="f-btn fe-haut" title="Précédente" aria-label="Fiche précédente" onClick={() => voisine(-1)}>{ICONES.suite}</button>
+        <button type="button" className="f-btn" title="Suivante" aria-label="Fiche suivante" onClick={() => voisine(1)}>{ICONES.suite}</button>
+      </div>
+    </div>
+  );
+}
+
+// Valeur corrigée sur place, posée en quittant le champ ; refusée, elle revient
+function Valeur({ valeur, poser, ...input }: Omit<ComponentPropsWithoutRef<'input'>, 'value'> & { valeur: string; poser: (v: string) => boolean | void }) {
+  const [saisie, setSaisie] = useState(valeur);
+  useEffect(() => setSaisie(valeur), [valeur]);
+  return (
+    <input className="jb-val" maxLength={LIMITES.adresse} value={saisie} onChange={(e) => setSaisie(e.target.value)} onBlur={() => {
+      if (saisie.trim() !== valeur && poser(saisie) === false) setSaisie(valeur);
+    }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+        if (e.key === 'Escape' && saisie !== valeur) {
+          e.preventDefault();
+          setSaisie(valeur);
+        }
+      }} {...input} />
+  );
+}
+
+// Fiche d'un compte : sa session, son compte, puis le retrait
+function FicheCompte({ l, essai, enCours, tester, arreter, poser, renommer, supprimer }: {
+  l: Ligne; essai?: Essai; enCours: string; tester: (site: string) => void; arreter: (site: string) => void; poser: (champ: Partial<Ligne>) => void;
+  renommer: (site: string) => boolean | void; supprimer: () => void;
+}) {
+  const v = verdict(essai);
+  const teste = essai?.teste_le && essai.ok !== null ? `${quand(essai.teste_le)}${essai.duree_s ? ` · ${essai.duree_s} s` : ''}` : '';
+  const garde = l.au_poste ? 'Sur ce poste' : l.enregistre ? 'Coffre' : '';
+  return (
+    <div className={`jb-fiche j-${v}`}>
+      <TeteFiche sorte="compte" objet={l.site} classe={`j-${v}`} titre={l.site}
+        sous={<span className={`eo ${VERDICTS.find((x) => x.cle === v)!.eo}`}>{statut(essai)}</span>} />
+      <div className="jb-corps">
+        <section className={`jb-session${essai?.en_cours ? ' cours' : ''}`} aria-label="Dernier test">
+          <span className="jb-s-voy" aria-hidden="true"><i className="jb-voy" /></span>
+          <span className="jb-s-txt" role="status"><b>{statut(essai)}</b>{teste && <span className="mono">{teste}</span>}</span>
+          {v === 'ko' && !essai?.en_cours && essai?.detail && <p className="jb-s-motif">{essai.detail}</p>}
+          {essai?.en_cours ? (
+            <Action className="jb-tester" icone={ICONES.arret} disabled={essai.arret} onClick={() => arreter(l.site)}>{essai.arret ? 'Arrêt du test…' : 'Arrêter le test'}</Action>
+          ) : (
+            <Action className="jb-tester" icone={ICONES.marche} disabled={enCours !== ''} title={enCours ? `Test en cours : ${enCours}` : AIDE_TESTER} onClick={() => tester(l.site)}>Tester la connexion</Action>
+          )}
+        </section>
+        <section className="jb-bloc" aria-label="Compte">
+          <h3 className="jb-cap">Compte</h3>
+          <ul className="liste-f">
+            <li><span className="lib-champ">Identifiant</span><Valeur className="jb-val mono" aria-label={`Identifiant · ${l.site}`} placeholder="identifiant ou e-mail" valeur={l.identifiant} poser={(v2) => poser({ identifiant: v2.trim() })} /></li>
+            <li title={AIDE_POSTE}><span className="lib-champ">Mot de passe</span><span className="d jb-mdp">{garde && <span className="mono" aria-label="Enregistré">••••••••</span>}<span className="jb-garde">{garde || 'Aucun'}</span></span></li>
+            <li><span className="lib-champ">Site</span><Valeur aria-label="Site" placeholder="linkedin.com" valeur={l.site} poser={renommer} /></li>
+            <li><span className="lib-champ">Actif</span><label className="inter seul" title={AIDE_ACTIF}><input type="checkbox" aria-label={`Compte ${l.site} actif`} checked={l.actif} onChange={(e) => poser({ actif: e.target.checked })} /></label></li>
+          </ul>
+        </section>
+        <div className="jb-pied"><Action className="jb-suppr" icone={ICONES.supprimer} onClick={supprimer}>Supprimer le compte</Action></div>
+      </div>
+    </div>
+  );
+}
+
+// Fiche d'un de mes jobboards : nom, adresse, actif, puis le retrait
+function FicheJobboard({ l, poser, changerAdresse, supprimer }: { l: LigneJb; poser: (champ: Partial<LigneJb>) => void; changerAdresse: (url: string) => boolean | void; supprimer: () => void }) {
+  const nom = l.nom || sansProtocole(l.url);
+  return (
+    <div className="jb-fiche j-mes">
+      <TeteFiche sorte="jobboard" objet={l.url} classe="j-mes" titre={nom}
+        sous={<><span className="mono jb-meta">{sansProtocole(l.url)}</span><span className={`eo ${l.actif ? 'env' : 'eca'}`}>{l.actif ? 'Actif' : 'Éteint'}</span></>} />
+      <div className="jb-corps">
+        <section className="jb-bloc" aria-label="Jobboard">
+          <h3 className="jb-cap">Jobboard</h3>
+          <ul className="liste-f">
+            <li><span className="lib-champ">Nom</span><Valeur aria-label="Nom du jobboard" placeholder="nom" valeur={l.nom} poser={(v) => poser({ nom: v.trim() })} /></li>
+            <li><span className="lib-champ">Adresse</span><Valeur className="jb-val mono" type="url" aria-label="Adresse du jobboard" placeholder="https://…/offres" valeur={l.url} poser={changerAdresse} /></li>
+            <li><span className="lib-champ">Actif</span><label className="inter seul" title="Fouillé pour moi"><input type="checkbox" aria-label={`Jobboard ${nom} actif`} checked={l.actif} onChange={(e) => poser({ actif: e.target.checked })} /></label></li>
+          </ul>
+          <Action className="jb-ouvrir" iconeApres={ICONES.sortie} disabled={!lienSur(l.url)} onClick={() => window.open(lienSur(l.url), '_blank', 'noopener,noreferrer')}>Ouvrir le jobboard</Action>
+        </section>
+        <div className="jb-pied"><Action className="jb-suppr" icone={ICONES.supprimer} onClick={supprimer}>Supprimer le jobboard</Action></div>
+      </div>
+    </div>
   );
 }

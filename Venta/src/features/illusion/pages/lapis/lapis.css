@@ -1,81 +1,138 @@
-/* Page LAPIS : la veille LinkedIn en cartes ; aucun contact automatique. */
+/* Page LAPIS : la veille LinkedIn en lignes ; aucun contact automatique. */
 
-/* Panneau de 360 à 1366 px pour deux colonnes ; onglets à la ligne. */
+/* Panneau de 360 jusqu'à 1366 px : la liste garde ses colonnes. */
 @media (max-width:1366px){.ov .dock[data-page=lapis]{--panneau:360px}}
-.ov .dock[data-page=lapis] [data-fen=panneau] .p-tete{height:auto;min-height:44px;align-items:flex-start}
-.ov .dock[data-page=lapis] [data-fen=panneau] .p-onglets{flex-wrap:wrap;column-gap:16px;row-gap:0}
-.ov .dock[data-page=lapis] [data-fen=panneau] .p-onglet{flex:none;height:42px}
-.ov .dock[data-page=lapis] [data-fen=panneau] .p-tete .f-btn{margin-top:7px}
+.ov .dock[data-page=lapis]>[data-fen=panneau] .p-onglets{flex-wrap:wrap;column-gap:16px;row-gap:0}
+.ov .dock[data-page=lapis]>[data-fen=panneau] .p-onglet{flex:none}
 
-/* Onglets en filtres de texte : trop à l'étroit, ils passent à la ligne. */
-.ov .lapis .onglets-l{display:flex;flex-wrap:wrap;align-items:center}
-.ov .lapis .onglets-l .compteur{margin-left:-1px}
-.ov .lapis .onglets-l .filtre.actif .compteur{color:rgb(var(--encre))}
-/* Les actions restent entières à droite, en face de la première rangée. */
-.ov .lapis .outils>.actions{flex:none;align-self:flex-start;margin-left:auto}
-/* Les recherches actives prennent la place libre, abrégées sous infobulle. */
-.ov .lapis .resume{flex:1 1 0;min-width:0;container-type:inline-size;padding-left:12px;font-size:var(--t-petit,11.5px);line-height:1.35;color:rgb(var(--encre) / .7);white-space:nowrap}
-.ov .lapis .resume>span{display:inline-block;max-width:100%;padding-left:12px;border-left:1px solid rgb(var(--encre) / .14);overflow:hidden;text-overflow:ellipsis;vertical-align:top}
-.ov .lapis .resume b{font-weight:500;color:rgb(var(--encre))}
-/* Sous 120 px, trop court pour se lire : le résumé se retire. */
-@container (max-width:119px){.ov .lapis .resume>span{display:none}}
+/* Teintes : rôles des personnes, offres et événements, le reste neutre. */
+.ov .rd-rec{--t:var(--info)}.ov .rd-rh{--t:rgb(var(--rose))}.ov .rd-dir{--t:var(--attente)}
+.ov .rd-autre{--t:var(--neutre)}.ov .rd-offre{--t:rgb(var(--violet))}.ov .rd-ev{--t:var(--info)}
+.ov.trame .eo:is(.rd-rec,.rd-rh,.rd-dir,.rd-autre,.rd-offre,.rd-ev){color:var(--t)}
+.ov.th-verre .eo:is(.rd-rec,.rd-rh,.rd-dir,.rd-offre,.rd-ev)::before{opacity:1;box-shadow:0 0 6px currentColor}
+.ov.th-sombre .eo:is(.rd-rec,.rd-rh,.rd-dir,.rd-offre,.rd-ev)::before{box-shadow:0 0 6px currentColor}
+/* Degré de relation : un petit cadre, en pointillé hors réseau. */
+.ov .rd-rel{flex:none;display:inline-grid;place-items:center;min-width:26px;height:18px;padding:0 4px;border:1px solid var(--contour);font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:.6875rem;line-height:16px;color:var(--texte-2)}
+.ov .rd-rel.hors{border-style:dashed}
+.ov.th-plein .rd-rel{border-radius:4px}
 
-/* Galerie : tout est lu, seules les rangées proches de l'écran existent. */
-.ov .lapis .galerie{flex:1;min-height:0;padding:12px;overflow-y:auto;scrollbar-width:none}
-.ov .lapis .galerie::-webkit-scrollbar{display:none}
-/* Rangées de 8,5rem où tient la carte la plus remplie ; la page les y lit. */
-.ov .lapis .grille-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));grid-auto-rows:8.5rem;gap:8px;align-content:start}
-/* Carte : trait fin sans verre, initiales dans un carré, puis le texte. */
-.ov .lapis .personne{min-width:0;min-height:0;overflow:hidden;box-shadow:inset 0 0 0 1px rgb(var(--encre) / calc(.1 * var(--lueur)));transition:box-shadow .2s,background .2s}
-.ov .lapis .personne:hover{background:rgb(var(--encre) / .04);box-shadow:inset 0 0 0 1px rgb(var(--encre) / calc(.3 * var(--lueur)))}
-.ov .lapis .personne.cliquable{cursor:pointer}
-.ov .lapis .personne.ouverte{background:rgb(var(--encre) / .1);box-shadow:inset 0 0 0 1px rgb(var(--encre) / var(--lueur))}
-.ov .lapis .personne>div{display:flex;align-items:center;gap:12px;height:100%;padding:12px 14px}
-.ov :is(.lapis,.lapis-offre) .initiales{position:relative;flex:none;display:grid;place-items:center;width:40px;height:40px;overflow:hidden;border:1px solid rgb(var(--encre) / .3);font-size:var(--t-corps,13px);font-weight:600;letter-spacing:.06em}
-.ov :is(.lapis,.lapis-offre) .initiales img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.ov .lapis .qui{min-width:0;display:flex;flex-direction:column;line-height:17px}
-.ov .lapis .qui>*{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ov .lapis .qui b{font-size:var(--t-corps,13px);font-weight:600}
-.ov .lapis .qui .titre-c{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-weight:600;text-align:left;color:rgb(var(--encre))}
-.ov .lapis .qui .titre-c:hover{text-decoration:underline;text-decoration-color:rgb(var(--encre) / .4);text-underline-offset:3px}
-.ov .lapis .qui .titre-p{font-size:var(--t-corps,12px);color:rgb(var(--encre) / .75)}
-.ov .lapis .qui .poste{font-size:var(--t-petit,11.5px);color:rgb(var(--encre) / .9)}
-.ov .lapis .qui .poste i{font-style:normal;color:rgb(var(--encre) / .55)}
-.ov .lapis .qui .nature{margin-right:6px;padding:0 5px;border:1px solid rgb(var(--encre) / .22);font-size:var(--t-petit,10.5px)}
-.ov .lapis .qui b .nature{font-weight:400}
-.ov .lapis .qui .lien{display:inline-flex;align-items:center;gap:5px;align-self:flex-start;font-size:var(--t-petit,11.5px);font-weight:600;text-decoration:none;color:rgb(var(--encre) / .88)}
-.ov .lapis .qui .lien:hover{color:rgb(var(--encre))}
-.ov .lapis .qui .lien svg{width:10px;height:10px}
-.ov .lapis .qui .liens{display:flex;gap:14px}
-.ov .lapis .qui .origine{font-size:var(--t-petit,11px);color:rgb(var(--encre) / .55)}
-.ov .lapis .qui .origine :is(a,button){font:inherit;color:rgb(var(--encre) / .8);text-decoration:underline;text-decoration-color:rgb(var(--encre) / .3);text-underline-offset:2px}
-.ov .lapis .qui .origine :is(a,button):hover{color:rgb(var(--encre))}
-/* L'offre d'origine s'abrège dans sa ligne, son titre en infobulle. */
-.ov .lapis .qui .origine:has(button){display:flex;gap:4px}
-.ov .lapis .qui .origine button{min-width:0;overflow:hidden;text-overflow:ellipsis}
-/* Le résumé tient sur deux lignes ; la carte le donne entier au survol. */
-.ov .lapis .qui .resume-c{display:-webkit-box;margin-top:3px;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow-wrap:anywhere;font-size:var(--t-petit,11.5px);line-height:16px;color:rgb(var(--encre) / .7)}
-.ov .lapis .vide-l{padding:12px 0;font-size:var(--t-corps,12.5px);line-height:1.5;color:rgb(var(--encre) / .62)}
-.ov .lapis .vide-l.erreur{color:rgb(var(--rouge-2))}
-/* L'avis d'un geste, en bas à droite ; un clic le ferme. */
-.ov [data-fen].lapis .avis-l{bottom:14px}
+/* Sections, filtres en puces, sélection : sous la barre d'outils. */
+.ov [data-fen=galerie] .rd-ong{padding:0 8px}
+.ov [data-fen=galerie] .bande-filtres{flex:none;display:flex;flex-direction:column;gap:12px;padding:12px 16px 14px;border-bottom:1px solid var(--filet)}
+.ov [data-fen=galerie] .groupe-f{display:flex;flex-direction:column;gap:8px}
+.ov [data-fen=galerie] .groupe-f>.cap{font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
+.ov [data-fen=galerie] .groupe-f>.rangee{display:flex;flex-wrap:wrap;gap:6px}
+.ov [data-fen=galerie] .bande-filtres .choix{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte-2);white-space:nowrap;cursor:pointer}
+.ov [data-fen=galerie] .bande-filtres .choix>b{font-size:.75rem;font-weight:500;opacity:.75}
+.ov [data-fen=galerie] .bande-filtres .choix.actif{color:var(--sur-primaire-doux)}
+.ov [data-fen=galerie] .bande-filtres .choix:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.ov [data-fen=galerie] .bande-sel{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:52px;padding:4px 6px 4px 16px;border-bottom:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--primaire);font-size:.875rem;color:var(--texte)}
+.ov [data-fen=galerie] .bande-sel .bs-n{margin-right:12px}
+.ov [data-fen=galerie] .bande-sel>.f-btn{margin-left:auto}
 
-/* Offre repérée : auteur du post, résumé, puis détail en lignes. */
-.ov .lapis-offre .auteur{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-.ov .lapis-offre .auteur p{min-width:0;font-size:var(--t-corps,12px);line-height:1.4;color:rgb(var(--encre) / .75)}
-.ov .lapis-offre .auteur p b{display:block;font-size:var(--t-corps,13px);font-weight:600;color:rgb(var(--encre))}
-.ov .lapis-offre .resume-offre{margin-bottom:10px !important;font-size:var(--t-corps,12.5px);line-height:1.5;color:rgb(var(--encre) / .88)}
-.ov .lapis-offre .texte-post{margin:12px 0 0 !important;white-space:pre-line;overflow-wrap:anywhere}
-.ov .lapis-offre .liste-f>li{flex-wrap:wrap;row-gap:2px;padding:6px 0}
+/* Lignes : l'hexagone coche, le reste ouvre la fiche ; colonnes dès 760 px. */
+.ov [data-fen=galerie] .liste-l{flex:1;min-height:0;display:flex;flex-direction:column;container:liste / inline-size}
+.ov.trame [data-fen=galerie] .defile{border-top:0;overflow-anchor:none}
+.ov [data-fen=galerie] .rd-tete{display:none}
+.ov [data-fen=galerie] .rd-ligne{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding:11px 16px;border-bottom:1px solid var(--filet);cursor:pointer}
+.ov [data-fen=galerie] .rd-p{grid-template-areas:"h id eo" "h titre titre" "h post post"}
+.ov [data-fen=galerie] .rd-o{grid-template-areas:"h id lu" "h par act";padding:10px 10px 8px 16px}
+.ov [data-fen=galerie] .rd-ligne.inerte{cursor:default}
+.ov [data-fen=galerie] .rd-ligne:hover{background:var(--surface-basse)}
+.ov [data-fen=galerie] .rd-ligne.coche{background:var(--selection)}
+.ov [data-fen=galerie] .rd-ligne.ouverte{background:var(--surface-moyenne);box-shadow:inset 2px 0 0 var(--primaire)}
+.ov:is(.th-verre,.th-sombre) [data-fen=galerie] .rd-ligne.ouverte .rd-nom{text-shadow:0 0 6px rgb(var(--encre) / .55)}
+.ov [data-fen=galerie] .rd-ligne:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.ov [data-fen=galerie] .rd-ligne>.hexa{grid-area:h;align-self:start;margin-top:2px}
+.ov [data-fen=galerie] .rd-id{grid-area:id;display:flex;align-items:center;gap:8px;min-width:0}
+.ov [data-fen=galerie] .rd-pile{flex-direction:column;align-items:stretch;gap:0}
+.ov [data-fen=galerie] :is(.rd-nom,.rd-sous,.rd-titre,.rd-post){min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-fen=galerie] .rd-nom{font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte)}
+.ov [data-fen=galerie] :is(.rd-titre,.rd-sous){font-size:.8125rem;line-height:1.125rem;color:var(--texte-2)}
+.ov [data-fen=galerie] .rd-sous .eo{min-height:0;margin-right:8px;padding-left:0}
+.ov [data-fen=galerie] .rd-titre{grid-area:titre}
+.ov [data-fen=galerie] .rd-post{grid-area:post;font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov [data-fen=galerie] .rd-post time{margin-right:8px}
+.ov [data-fen=galerie] .rd-p>.eo{grid-area:eo}
+.ov [data-fen=galerie] .rd-lu{grid-area:lu;justify-self:end;font-size:.75rem;color:var(--texte-2)}
+.ov [data-fen=galerie] .rd-act{grid-area:act;display:flex;justify-self:end}
+.ov.trame [data-fen=galerie] .rd-act .f-btn{width:34px;height:34px}
+.ov.trame [data-fen=galerie] .rd-act .f-btn svg{width:17px;height:17px}
+.ov [data-fen=galerie] .rd-act .f-btn:disabled{opacity:.4;cursor:default}
+/* Auteur d'un post : son hexagone et son nom ; connu, il ouvre sa fiche. */
+.ov .rd-par{grid-area:par;justify-self:start;display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:100%;height:26px;font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov .rd-par>span:last-child{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov .rd-par>.hexa{width:22px;height:20px;border-radius:6px;font-size:.5625rem}
+.ov button.rd-par:hover{color:var(--texte);text-decoration:underline;text-underline-offset:3px}
+.ov [data-fen=galerie] .vide-l{padding:32px 16px;text-align:center;font-size:.875rem;line-height:1.25rem;color:var(--texte-2)}
+.ov [data-fen=galerie] .vide-l.erreur{color:var(--erreur)}
+@container liste (min-width:760px){
+  .ov [data-fen=galerie] :is(.rd-p,.l-personnes>.rd-tete){grid-template-columns:32px minmax(150px,1fr) minmax(0,1.2fr) minmax(0,1.6fr) 104px}
+  .ov [data-fen=galerie] :is(.rd-o,.l-offres>.rd-tete,.l-posts>.rd-tete){grid-template-columns:32px minmax(0,1.6fr) minmax(0,1fr) 56px 68px}
+  .ov [data-fen=galerie] .rd-tete{flex:none;display:grid;align-items:center;gap:12px;min-height:34px;padding:0 16px;border-bottom:1px solid var(--filet);font-size:.875rem;font-weight:500;color:var(--texte-2)}
+  .ov [data-fen=galerie] .l-personnes>.rd-tete>span:last-child{justify-self:end}
+  .ov [data-fen=galerie] .rd-p{grid-template-areas:"h id titre post eo";padding:10px 16px}
+  .ov [data-fen=galerie] .rd-o{grid-template-areas:"h id par lu act";padding:8px 10px 8px 16px}
+  .ov [data-fen=galerie] .rd-ligne>.hexa{align-self:center;margin:0}
+  .ov [data-fen=galerie] .rd-lu{justify-self:start}
+}
+
+/* Événements : un mois par section, une carte autour de sa date. */
+.ov [data-fen=galerie] .rd-mois{padding:16px 16px 4px}
+.ov [data-fen=galerie] .rd-mois>h3{margin:0 0 10px;font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
+.ov [data-fen=galerie] .rd-evs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:8px}
+.ov [data-fen=galerie] .rd-carte{display:grid;grid-template-columns:52px minmax(0,1fr) auto;grid-template-areas:"j id id" "j par act";align-items:center;gap:4px 12px;min-width:0;padding:12px 6px 8px 12px;border:1px solid var(--filet)}
+.ov [data-fen=galerie] .rd-jour{grid-area:j;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:58px;border:1px solid var(--contour);box-shadow:inset 0 2px 0 var(--info)}
+.ov [data-fen=galerie] .rd-jour b{font-size:1.375rem;line-height:1.5rem;font-weight:600;color:var(--texte)}
+.ov [data-fen=galerie] .rd-jour .cap{font-size:.6875rem;line-height:.75rem;color:var(--texte-2)}
+.ov.th-verre [data-fen=galerie] .rd-carte{background:rgb(var(--noir) / .18)}
+.ov.th-plein [data-fen=galerie] .rd-carte{border-radius:12px}
+.ov.th-plein [data-fen=galerie] .rd-jour{border-radius:8px}
+@container liste (max-width:599px){.ov [data-fen=galerie] .rd-mois{padding:14px 12px 4px}}
+
+/* Fiches : les gestes sous la tête. */
+.ov .rd-fiche .fe-meta .eo{min-height:0}
+.ov .rd-fiche .rd-actions{flex:none;display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 12px;border-bottom:1px solid var(--filet)}
+.ov .rd-fiche .rd-actions .ico svg{width:16px;height:16px}
+.ov.trame .rd-fiche .section-f>h3{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
+.ov.trame .rd-fiche .section-f>h3 b{font-weight:500;color:var(--texte-2);opacity:.75}
+.ov .rd-fg{display:grid;gap:20px;min-width:0}
+.ov.trame .rd-fg>.section-f{margin:0;min-width:0}
+@container (min-width:620px){
+  .ov .rd-fg{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"fiche posts" "offres posts";gap:20px 28px}
+  .ov .rd-s-fiche{grid-area:fiche}.ov .rd-s-posts{grid-area:posts}.ov .rd-s-offres{grid-area:offres}
+}
+/* Posts : un trait à la teinte de leur nature, la date au-dessus. */
+.ov .rd-posts{display:flex;flex-direction:column}
+.ov .rd-posts>li{position:relative;display:flex;flex-direction:column;gap:3px;padding:10px 0 10px 14px;border-top:1px solid var(--filet)}
+.ov .rd-posts>li:first-child{border-top:0}
+.ov .rd-posts>li::before{content:"";position:absolute;left:0;top:13px;width:3px;height:13px;background:var(--t)}
+.ov:is(.th-verre,.th-sombre) .rd-posts>li:not(.rd-autre)::before{box-shadow:0 0 6px var(--t)}
+.ov.sans-lueur .rd-posts>li::before{box-shadow:none !important}
+.ov .rd-post-tete{display:flex;align-items:center;gap:8px;font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov .rd-post-tete time{margin-left:auto}
+.ov .rd-post-tete .lien-post{display:grid;place-items:center;width:24px;height:24px;color:var(--texte-2)}
+.ov .rd-post-tete .lien-post:hover{color:var(--texte)}
+.ov .rd-post-tete .lien-post svg{width:13px;height:13px}
+.ov .rd-posts p{font-size:.875rem;line-height:1.25rem;color:var(--texte);overflow-wrap:anywhere}
+/* Offres publiées : titre, entreprise et lieu, la date à droite. */
+.ov .rd-pub>li+li{border-top:1px solid var(--filet)}
+.ov .rd-pub button{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"titre date" "meta date";gap:0 12px;width:100%;padding:8px 0;text-align:left;cursor:pointer}
+.ov .rd-pub .o-titre{grid-area:titre;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov .rd-pub .o-meta{grid-area:meta;font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov .rd-pub .o-date{grid-area:date;align-self:start;font-size:.75rem;color:var(--texte-2)}
+.ov .rd-pub button:hover .o-titre{text-decoration:underline;text-underline-offset:2px}
+
+/* Offre repérée : résumé, détail en lignes, puis le texte du post. */
+.ov .lapis-offre .resume-offre{margin:0 !important;font-size:.875rem;line-height:1.25rem;color:var(--texte)}
+.ov .lapis-offre .texte-post{white-space:pre-line;overflow-wrap:anywhere;color:var(--texte-2)}
 .ov .lapis-offre .liste-f .d{display:inline-flex;align-items:center;gap:5px;text-align:right;overflow-wrap:anywhere}
-.ov .lapis-offre .liste-f a.d{color:rgb(var(--encre) / .75);transition:color .2s}
-.ov .lapis-offre .liste-f a.d:hover{color:rgb(var(--encre))}
-.ov .lapis-offre .liste-f a.d svg{flex:none;width:10px;height:10px}
+.ov .lapis-offre .liste-f a.d svg{flex:none;width:12px;height:12px}
 .ov .lapis-reglages .erreur-f{margin-top:10px !important;padding:8px 10px;border-left:2px solid rgb(var(--rouge-3));background:rgb(var(--rouge-3) / .08);font-size:var(--t-corps,12px);line-height:1.4;color:rgb(var(--rouge-2));overflow-wrap:anywhere}
 .ov .lapis-reglages .champ>label .marque-admin{margin-left:8px}
 /* Recherches : une carte chacune, comme les veilles ; les ajouts dessous. */
 .ov .lapis-reglages .cartes{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
-.ov .lapis-reglages .carte-f{display:flex;flex-direction:column;gap:12px;padding:12px;border:1px solid rgb(var(--encre) / .14);background:rgb(var(--noir) / .18)}
+.ov .lapis-reglages .carte-f{display:flex;flex-direction:column;gap:12px;padding:12px;border:1px solid rgb(var(--encre) / var(--opaque, .14));background:rgb(var(--noir) / .18)}
 .ov .lapis-reglages .carte-f .champ{margin-bottom:0}
 .ov .lapis-reglages .carte-f .reglage{min-height:48px}
 .ov .lapis-reglages .carte-tete{display:flex;align-items:center;gap:12px}
@@ -93,49 +150,8 @@
 /* Le verre seul, sans le fond par défaut d'un menu au-dessus de la page */
 .ov.th-verre .lapis-reglages .menu-secteurs{background:none}
 
-/* Thèmes plats : le panneau centre sa croix, ses gestes éteints se lisent. */
-.ov.trame .dock[data-page=lapis] [data-fen=panneau] .p-tete{align-items:center}
-.ov.trame .dock[data-page=lapis] [data-fen=panneau] .p-onglet{height:auto}
-.ov.trame .dock[data-page=lapis] [data-fen=panneau] .p-tete .f-btn{margin-top:0}
-.ov.trame .dock[data-page=lapis] [data-fen=panneau] .action:disabled{opacity:1;color:rgb(var(--encre) / .62)}
-/* Une seule rangée d'outils : seuls les onglets y passent à la ligne. */
-.ov.trame .lapis .outils{flex-wrap:nowrap}
-/* Onglets : l'ouvert en teinte douce ; ce que la passe cherche en petit. */
-.ov.trame .lapis .onglets-l{gap:4px}
-.ov.trame .lapis .onglets-l .filtre{padding:0 6px}
-.ov.trame .lapis .onglets-l .filtre+.filtre{margin-left:0}
-.ov.trame .lapis .onglets-l .compteur{margin-left:4px}
-.ov.trame .lapis .onglets-l .filtre.actif{background:var(--primaire-doux);color:var(--sur-primaire-doux)}
-.ov.trame .lapis .onglets-l .filtre.actif .compteur{color:var(--texte)}
-.ov.trame .lapis .resume{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
-.ov.trame .lapis .resume>span{border-left-color:var(--filet)}
-.ov.trame .lapis .resume b{color:var(--texte)}
-/* Galerie : cartes de 12 px au filet, survol et ouverte bien distincts. */
-.ov.trame .lapis .personne{border-radius:12px;box-shadow:inset 0 0 0 1px var(--filet)}
-.ov.trame .lapis .personne:hover{background:var(--surface-basse);box-shadow:inset 0 0 0 1px var(--contour)}
-.ov.trame .lapis .personne.ouverte{background:var(--selection);box-shadow:inset 0 0 0 2px var(--primaire)}
-.ov.trame .lapis .personne>div{padding:8px 12px}
-.ov.trame :is(.lapis,.lapis-offre) .initiales{border:0;border-radius:50%;background:var(--primaire-doux);font-size:.875rem;font-weight:500;color:var(--sur-primaire-doux)}
-.ov.trame .lapis .qui{line-height:1.25rem}
-.ov.trame .lapis .qui b{font-size:.875rem;font-weight:500}
-.ov.trame .lapis .qui .titre-c{font-weight:500;color:var(--primaire)}
-.ov.trame .lapis .qui .titre-c:hover{text-decoration-color:currentColor}
-.ov.trame .lapis .qui .titre-p{font-size:.875rem;color:var(--texte-2)}
-.ov.trame .lapis .qui .poste{font-size:.75rem;line-height:1rem;color:var(--texte)}
-.ov.trame .lapis .qui .poste i{color:var(--texte-2)}
-.ov.trame .lapis .qui .nature{border-color:var(--contour);border-radius:6px;font-size:.75rem;color:var(--texte-2)}
-.ov.trame .lapis .qui .lien{min-height:24px;min-width:0;font-size:.75rem;line-height:1rem;font-weight:500;color:var(--primaire)}
-.ov.trame .lapis .qui .lien:hover{color:var(--primaire);text-decoration:underline;text-underline-offset:2px}
-.ov.trame .lapis .qui .origine{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
-.ov.trame .lapis .qui .origine :is(a,button),.ov.trame .lapis .qui .origine :is(a,button):hover{color:var(--primaire);text-decoration-color:currentColor}
-.ov.trame .lapis .qui .resume-c{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
-.ov.trame .lapis .vide-l{font-size:.875rem;line-height:1.25rem;color:var(--texte-2)}
-.ov.trame .lapis .vide-l.erreur{color:var(--erreur)}
-/* Panneau : offre repérée et réglages en 14 px, liens en primaire. */
-.ov.trame .lapis-offre .auteur p{font-size:.875rem;line-height:1.25rem;color:var(--texte-2)}
-.ov.trame .lapis-offre .auteur p b{font-size:.875rem;font-weight:500;color:var(--texte)}
-.ov.trame .lapis-offre .resume-offre{font-size:.875rem;line-height:1.25rem;color:var(--texte)}
-.ov.trame .lapis-offre .liste-f a.d,.ov.trame .lapis-offre .liste-f a.d:hover{color:var(--primaire)}
+/* Thèmes plats : les gestes éteints du panneau se lisent. */
+.ov.trame .dock[data-page=lapis]>[data-fen=panneau] .action:disabled{opacity:1;color:rgb(var(--encre) / var(--opaque, .62))}
 .ov.trame .lapis-reglages .carte-f{border-color:var(--filet);border-radius:12px;background:var(--surface)}
 /* Verre : la carte en « Nuit légère », un noir à 24 % sans bordure */
 .ov.th-verre .lapis-reglages .carte-f{border-color:transparent;background:rgb(0 8 26 / .24)}

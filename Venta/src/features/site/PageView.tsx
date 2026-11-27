@@ -117,13 +117,13 @@ export function PageView({ sendAuth, utilisateur }: PageViewProps) {
       return;
     }
     const demande = ALIAS_PAGES[entree.slug] ?? entree.slug;
-    // L'accueil d'Illusion est celui du site : le logiciel ouvre la page de départ
-    const connue = (demande === 'accueil' && !logiciel) || [...MON_ESPACE, ...ADMINISTRATION].some((p) => p.slug === demande);
+    // Le tableau de bord est la page de départ, dans le logiciel comme sur le site
+    const connue = [...MON_ESPACE, ...ADMINISTRATION].some((p) => p.slug === demande);
     const slug = connue && (compteIllusion?.admin || !estAdmin(demande)) ? demande : PAGE_DEPART;
     const vue = vueIllusion(slug, entree.recherche);
     window.history.replaceState({ page: vue }, '', `/${vue}`);
     setPage(vue);
-  }, [entree, compteIllusion, erreurIllusion, logiciel, setPage]);
+  }, [entree, compteIllusion, erreurIllusion, setPage]);
 
   // Sans accès à Illusion, ses pages laissent place à la vue Compte
   useEffect(() => {

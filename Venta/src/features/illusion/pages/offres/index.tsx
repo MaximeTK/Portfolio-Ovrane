@@ -6,10 +6,9 @@ import { useUIStore } from '@/lib/uiStore';
 import { appeler } from '../../api';
 import { repris, useGarder } from '../../stockage';
 import { useSondage } from '../../activite/sondage';
-
-import { Fenetre, usePanneau } from '../../dock/Dock';
-import { Confirmer, Panneau, type Onglet } from '../../dock/Panneau';
-import { ConfirmerQuestion, ongletFicheEntreprise, useFicheEntreprise, useQuestionsFiche } from '../../partage/FicheEntreprise';
+import { Fenetre, usePanneau, type ArbreDepart } from '../../dock/Dock';
+import { BoutonFermer, Confirmer, Panneau, type Onglet } from '../../dock/Panneau';
+import { ConfirmerQuestion, initialesDe, ongletFicheEntreprise, useFicheEntreprise, useQuestionsFiche } from '../../partage/FicheEntreprise';
 import { OFFRE_CHANGEE, ongletFicheOffre } from '../../partage/FicheOffre';
 import { DUREES, ecrire, effacer, mouvementReduit, type Controle } from '../../partage/glyphes';
 import type { ProprietesPage } from '../liste';
@@ -18,12 +17,12 @@ import { ongletProfilIncomplet, useOngletAjout, useOngletDirect, useOngletReglag
 import { useEchap, useGeste } from '../commun';
 import { Action, ActionSupprimer } from '../../elements/Action';
 import { useAvis } from '../../elements/Avis';
-import { ActionOnglet } from '../../elements/Groupes';
+import { BarreOutils } from '../../elements/BarreOutils';
+import { useOuvreur } from '../../elements/Groupes';
 import { ICONES } from '../../elements/icones';
-import { Case, ouvrable } from '../../elements/Case';
+import { ouvrable } from '../../elements/Case';
 import { ChampSaisie } from '../../elements/Champ';
 import { ChoixCherche } from '../../elements/Menu';
-import { ChampRecherche } from '../../elements/ChampRecherche';
 import { dateUtc, jourMoisIso, libelleSource, lienSur, message, nomProfil, optionsGroupe } from '../../elements/format';
 import { PageDock } from '../../activite/PageDock';
 
@@ -91,16 +90,27 @@ const CLASSE_ETAPE: Record<string, string> = {
   A_POSTULER: 'file', ENVOYEE: 'env', A_LA_MAIN: 'main', INADAPTEE: 'inad', ECHEC: 'ech', ECARTEE: 'eca',
   ENTRETIEN: 'entretien', A_REPONDRE: 'arep', REFUS: 'refus', RELANCEE: 'relancee',
 };
-// Pourquoi une offre n'a pas de fiche : mot sous l'entreprise, infobulle
-const RAISONS: Record<string, [string, string]> = {
-  rattachee: ['rattachée', 'rattachée à une fiche'], creee: ['fiche créée', "fiche créée depuis l'offre"],
-  inconnue: ['introuvable', 'employeur introuvable dans Sirene'],
-  a_identifier: ['à identifier', "employeur pas encore recherché (il l'est après l'envoi)"],
-  intermediaire: ['intermédiaire', 'pas un employeur (cabinet, jobboard, mention générique)'],
-  hors_cible: ['hors cible', 'hors cible (effectif, statut)'],
+// Pourquoi une offre n'a pas de fiche : infobulle de l'entreprise
+const RAISONS: Record<string, string> = {
+  rattachee: 'rattachée à une fiche', creee: "fiche créée depuis l'offre", inconnue: 'employeur introuvable dans Sirene',
+  a_identifier: "employeur pas encore recherché (il l'est après l'envoi)", intermediaire: 'pas un employeur (cabinet, jobboard, mention générique)',
+  hors_cible: 'hors cible (effectif, statut)',
 };
 const PREFIXE_BANNI = 'terme banni : ';
 const libelleMotif = (m: string) => (m.startsWith(PREFIXE_BANNI) ? `terme banni « ${m.slice(PREFIXE_BANNI.length)} »` : m);
+
+// Téléphone, mode fixe : la fiche ouverte prend toute la largeur de la liste
+const TEL = '(max-width: 599px)';
+const suivreTel = (f: () => void) => {
+  const m = window.matchMedia(TEL);
+  m.addEventListener('change', f);
+  return () => m.removeEventListener('change', f);
+};
+const arbreOffres: ArbreDepart = (zone, style, { ecart, fixe }) => {
+  const lp = parseFloat(style.getPropertyValue('--panneau')) || 440;
+  if (fixe && window.matchMedia(TEL).matches) return { dir: 'row', enfants: [{ id: 'offres' }, { id: 'panneau' }], parts: [0, zone.w] };
+  return { dir: 'row', enfants: [{ id: 'offres' }, { id: 'panneau' }], parts: [Math.max(zone.w - lp - ecart, 470), lp] };
+};
 
 // Une seule minuterie pour tous les chronos, lancée tant qu'il y en a un
 const abonnesHorloge = new Set<() => void>();
@@ -123,88 +133,84 @@ function Chrono({ iso }: { iso: string }) {
   return `${Math.floor(s / 86400)}:${deux(Math.floor(s / 3600) % 24)}:${deux(Math.floor(s / 60) % 60)}:${deux(s % 60)}`;
 }
 
-// Une case vide par colonne : un colspan créerait des colonnes fantômes
-function Cases({ n }: { n: number }) {
-  return <>{Array.from({ length: n }, (_, i) => <td key={i} />)}</>;
-}
-
 // Une ligne ne se rend de nouveau que si son offre ou son état change
 const pareilles = <P extends { o: object }>(a: P, b: P) =>
   (Object.keys(a) as (keyof P)[]).every((k) => (k === 'o' ? a.o === b.o || JSON.stringify(a.o) === JSON.stringify(b.o) : a[k] === b[k]));
 
+// Une offre : l'hexagone coche, la ligne ouvre sa fiche ; l'étape à droite
 const LigneFile = memo(function LigneFile({ i, o, etape, coche, ouverte, cocher, ouvrirOffre, ouvrirEntreprise }: {
   i: number; o: OffreFile; etape: string; coche: boolean; ouverte: boolean;
   cocher: (cle: string, oui: boolean) => void; ouvrirOffre: (cle: string) => void; ouvrirEntreprise: (s: string, cle?: string) => void;
 }) {
-  const sous = [(o.langue ?? '').toUpperCase(), (o.metiers ?? []).join(', ')].filter(Boolean).join(' · ');
+  const metiers = [(o.langue ?? '').toUpperCase(), (o.metiers ?? []).join(', ')].filter(Boolean).join(' · ');
+  const classe = CLASSE_ETAPE[o.etape] ?? 'file';
   return (
-    <tr
-      data-rang={i} className={`${coche ? 'coche' : ''}${ouverte ? ' ouverte' : ''}` || undefined} {...ouvrable('fiche-offre', o.cle, () => ouvrirOffre(o.cle))}
-      aria-label={`${o.titre} chez ${o.entreprise_brute} : ouvrir la fiche de l'offre`}
-    >
-      <td onClick={(e) => e.stopPropagation()}>
-        <Case aria-label={`Sélectionner ${o.entreprise_brute}`} checked={coche} onChange={(e) => cocher(o.cle, e.target.checked)} />
-      </td>
-      <td className="d">{jourMoisIso(o.publiee_le)}</td>
-      <td title={o.entreprise_brute}>
+    <div data-rang={i} role="button" className={`ligne-o${coche ? ' coche' : ''}${ouverte ? ' ouverte' : ''}`} {...ouvrable('fiche-offre', o.cle, () => ouvrirOffre(o.cle))}
+      aria-label={`${o.titre} chez ${o.entreprise_brute} : ouvrir la fiche de l'offre`}>
+      <button type="button" role="checkbox" aria-checked={coche} className={`hexa o-${classe}`} title="Sélectionner" aria-label={`Sélectionner ${o.titre}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          cocher(o.cle, !coche);
+        }}>
+        <span className="h-ini">{initialesDe(o.entreprise_brute || o.titre || '?')}</span>{ICONES.coche}
+      </button>
+      <span className="o-titre" title={o.titre}>{o.titre || '—'}</span>
+      <span className="o-l2">
         {o.entreprise_siren ? (
-          <>
-            <button type="button" className="ent" data-ouvre="fiche-entreprise" data-objet={o.entreprise_siren} onClick={(e) => { e.stopPropagation(); ouvrirEntreprise(o.entreprise_siren!, o.cle); }}>{o.entreprise_brute || '—'}</button>
-            <button type="button" className="sous lien-fiche" data-ouvre="fiche-entreprise" data-objet={o.entreprise_siren} onClick={(e) => { e.stopPropagation(); ouvrirEntreprise(o.entreprise_siren!, o.cle); }}>voir la fiche</button>
-          </>
-        ) : (
-          <><b className="ent">{o.entreprise_brute || '—'}</b><span className="sous" title={RAISONS[o.rattachement]?.[1]}>{RAISONS[o.rattachement]?.[0] ?? o.rattachement}</span></>
-        )}
-      </td>
-      <td title={o.titre}>{o.titre || '—'}{sous && <span className="sous">{sous}</span>}</td>
-      <td>{o.lieu || '—'}</td>
-      <td className="d">{nomProfil(o.profil_cv) || (o.cv_auto ? 'automatique' : '—')}{o.cv_auto && o.profil_cv && <span className="auto">auto</span>}</td>
-      <td className="d">{libelleSource(o.source)}</td>
-      <td><span className={`eo ${CLASSE_ETAPE[o.etape] ?? ''}`} title={o.raison || undefined}>{etape}</span></td>
-      <td className={`chrono${o.postule_le ? '' : ' vide'}`} title={o.postule_le ? "Temps écoulé depuis l'envoi : jours:heures:minutes:secondes" : undefined}>
-        {o.postule_le ? <Chrono iso={o.postule_le} /> : '—'}
-      </td>
-    </tr>
+          <button type="button" className="o-ent" data-ouvre="fiche-entreprise" data-objet={o.entreprise_siren} title="Voir la fiche entreprise"
+            onClick={(e) => {
+              e.stopPropagation();
+              ouvrirEntreprise(o.entreprise_siren!, o.cle);
+            }}>{o.entreprise_brute || '—'}</button>
+        ) : <span className="o-ent" title={RAISONS[o.rattachement] ?? o.rattachement}>{o.entreprise_brute || '—'}</span>}
+        <span className="o-lieu">{o.lieu || '—'}</span>
+      </span>
+      <span className="o-lm">{metiers}</span>
+      <span className="o-profil">{nomProfil(o.profil_cv) || (o.cv_auto ? 'automatique' : '—')}{o.cv_auto && o.profil_cv && <span className="auto">auto</span>}</span>
+      <span className="o-l3"><span className="o-src">{libelleSource(o.source)}</span><span className="o-date">{jourMoisIso(o.publiee_le)}</span></span>
+      <span className={`eo ${CLASSE_ETAPE[o.etape] ?? ''} col-etat`} title={o.raison || undefined}>{etape}</span>
+      {o.postule_le && <span className="o-chrono" title="Temps écoulé depuis l'envoi : jours:heures:minutes:secondes"><Chrono iso={o.postule_le} /></span>}
+    </div>
   );
 }, pareilles);
 
+// Une écartée : rien à cocher ni à ouvrir, son motif et l'annonce
 const LigneEcartee = memo(function LigneEcartee({ i, o }: { i: number; o: Ecartee }) {
   return (
-    <tr data-rang={i}>
-      <td className="d">{jourMoisIso(o.publiee_le)}</td>
-      <td><span className="motif" title={o.detail || undefined}>{libelleMotif(o.motif)}</span></td>
-      <td title={o.entreprise}><b className="ent">{o.entreprise || '—'}</b></td>
-      <td title={o.titre}>{o.titre || '—'}</td>
-      <td>{o.lieu || '—'}</td>
-      <td className="d">{libelleSource(o.source)}</td>
-      <td>{lienSur(o.url) ? <a className="lien-d" href={lienSur(o.url)} target="_blank" rel="noopener noreferrer" aria-label={`Voir l'offre ${o.titre}`}>voir</a> : null}</td>
-    </tr>
+    <div data-rang={i} className="ligne-o">
+      <span className="hexa o-eca carre" aria-hidden="true"><span className="h-ini">{initialesDe(o.entreprise || o.titre || '?')}</span></span>
+      <span className="o-titre" title={o.titre}>{o.titre || '—'}</span>
+      <span className="o-l2"><span className="o-ent" title={o.entreprise}>{o.entreprise || '—'}</span><span className="o-lieu">{o.lieu || '—'}</span></span>
+      <span className="o-l3"><span className="o-src">{libelleSource(o.source)}</span><span className="o-date">{jourMoisIso(o.publiee_le)}</span></span>
+      <span className="motif col-etat" title={o.detail || undefined}>{libelleMotif(o.motif)}</span>
+      {lienSur(o.url) ? <a className="lien-d o-voir" href={lienSur(o.url)} target="_blank" rel="noopener noreferrer" aria-label={`Voir l'offre ${o.titre}`}>voir</a> : null}
+    </div>
   );
 }, pareilles);
 
 type Selection = { tout: boolean; ids: Set<string> };
 
-// Tableau virtuel : défiler ne rend que lui, pas toute la page
-function Tableau({ plage, hauteurVue, motif, total, lue, lues, lireTranche, passes, choisie, selection, setSelection, cocher, ouverte, ouvrirOffre, ouvrirEntreprise }: {
+// Liste virtuelle : défiler ne rend qu'elle, pas toute la page
+function Tableau({ plage, hauteurVue, motif, total, lue, lues, lireTranche, passes, choisie, selection, cocher, ouverte, ouvrirOffre, ouvrirEntreprise }: {
   plage: React.RefObject<{ t0: number; t1: number }>; hauteurVue: React.RefObject<number>; motif?: string; total: number;
   lue: ReponseFile | ReponseEcartees | null; lues: Record<number, Ligne[]>; lireTranche: (k: number) => void; passes: Passe[]; choisie: string;
-  selection: Selection; setSelection: (s: Selection) => void; cocher: (cle: string, oui: boolean) => void; ouverte: (cle: string) => boolean;
+  selection: Selection; cocher: (cle: string, oui: boolean) => void; ouverte: (cle: string) => boolean;
   ouvrirOffre: (cle: string) => void; ouvrirEntreprise: (s: string, cle?: string) => void;
 }) {
-  const table = useRef<HTMLTableElement>(null);
-  // Hauteur réelle d'une ligne (deux étages pour une offre), mesurée au rendu
+  const liste = useRef<HTMLDivElement>(null);
+  // Hauteur réelle d'une ligne, mesurée au rendu
   const [hauteur, setHauteur] = useState(hauteurVue.current);
   const [ecran, setEcran] = useState({ haut: 0, rang: 0 });
-  // Le défileur est le parent du tableau : sa référence n'est pas encore posée
+  // Le défileur, parent de la liste : sa référence n'est pas encore posée
   const mesurer = useCallback(() => {
-    const el = table.current?.parentElement;
+    const el = liste.current?.parentElement;
     if (!el) return;
     // Un rendu par PAS lignes franchies, pas un par pixel défilé
     const rang = Math.floor(el.scrollTop / hauteur), haut = el.clientHeight;
     setEcran((v) => (Math.abs(v.rang - rang) < PAS && v.haut === haut ? v : { haut, rang }));
   }, [hauteur]);
   useLayoutEffect(() => {
-    const el = table.current?.parentElement;
+    const el = liste.current?.parentElement;
     if (!el) return;
     mesurer();
     const obs = new ResizeObserver(mesurer);
@@ -215,9 +221,9 @@ function Tableau({ plage, hauteurVue, motif, total, lue, lues, lireTranche, pass
       el.removeEventListener('scroll', mesurer);
     };
   }, [mesurer]);
-  // Remesurée quand des lignes arrivent ou que l'autre tableau prend la place
+  // Remesurée quand des lignes arrivent ou que l'autre liste prend la place
   useLayoutEffect(() => {
-    const h = table.current?.querySelector('tbody tr[data-rang]')?.getBoundingClientRect().height;
+    const h = liste.current?.querySelector('[data-rang]')?.getBoundingClientRect().height;
     if (!h || Math.abs(h - hauteur) <= 0.5) return;
     hauteurVue.current = h;
     setHauteur(h);
@@ -239,58 +245,43 @@ function Tableau({ plage, hauteurVue, motif, total, lue, lues, lireTranche, pass
   const { tout, ids } = selection;
   const cochee = (cle: string) => tout !== ids.has(cle);
 
-  return motif ? (
-    <table ref={table} className="ecartees">
-      <thead><tr><th>Publiée</th><th>Motif</th><th>Entreprise</th><th>Intitulé</th><th>Lieu</th><th>Source</th><th><span className="cache">Ouvrir l&apos;offre</span></th></tr></thead>
-      <tbody>
-        {premiere > 0 && <tr className="espaceur" aria-hidden="true" style={{ height: premiere * hauteur }}><Cases n={7} /></tr>}
-        {rangs.map((i) => {
-          const o = ligneDe(i) as Ecartee | undefined;
-          // Une tranche pas encore arrivée : des lignes vides de même hauteur
-          if (!o) return <tr key={`attente-${i}`} className="attente" aria-hidden="true" style={{ height: hauteur }}><Cases n={7} /></tr>;
-          return <LigneEcartee key={`${i}|${o.cle}`} i={i} o={o} />;
-        })}
-        {derniere < total && <tr className="espaceur" aria-hidden="true" style={{ height: (total - derniere) * hauteur }}><Cases n={7} /></tr>}
-        {lue && !total && <tr className="vide"><td colSpan={7}>Aucune offre écartée à cette passe.</td></tr>}
-      </tbody>
-    </table>
-  ) : (
-    <table ref={table} className="file">
-      <thead>
-        <tr>
-          <th><Case aria-label="Tout sélectionner" checked={tout && !ids.size} onChange={(e) => setSelection({ tout: e.target.checked, ids: new Set() })} /></th>
-          <th>Publiée</th><th>Entreprise</th><th>Intitulé</th><th>Lieu</th><th>Profil</th><th>Source</th><th>Étape</th><th>Timer</th>
-        </tr>
-      </thead>
-      <tbody>
-        {premiere > 0 && <tr className="espaceur" aria-hidden="true" style={{ height: premiere * hauteur }}><Cases n={9} /></tr>}
-        {rangs.map((i) => {
-          const o = ligneDe(i) as OffreFile | undefined;
-          if (!o) return <tr key={`attente-${i}`} className="attente" aria-hidden="true" style={{ height: hauteur }}><Cases n={9} /></tr>;
-          return (
-            <LigneFile key={`${i}|${o.cle}`} i={i} o={o} etape={passes.find((p) => p.cle === o.etape)?.libelle ?? o.etape} coche={cochee(o.cle)} ouverte={ouverte(o.cle)}
-              cocher={cocher} ouvrirOffre={ouvrirOffre} ouvrirEntreprise={ouvrirEntreprise} />
-          );
-        })}
-        {derniere < total && <tr className="espaceur" aria-hidden="true" style={{ height: (total - derniere) * hauteur }}><Cases n={9} /></tr>}
-        {lue && !total && (
-          <tr className="vide"><td colSpan={9}>{choisie ? 'Aucune offre à cette passe.' : 'Aucune offre : démarrez la veille pour en ramener.'}</td></tr>
-        )}
-      </tbody>
-    </table>
+  return (
+    <div ref={liste} className="lignes-o">
+      {premiere > 0 && <div className="espaceur" aria-hidden="true" style={{ height: premiere * hauteur }} />}
+      {rangs.map((i) => {
+        const o = ligneDe(i);
+        // Une tranche pas encore arrivée : des lignes vides de même hauteur
+        if (!o) return <div key={`attente-${i}`} className="ligne-o attente" aria-hidden="true" style={{ height: hauteur }} />;
+        if (motif) return <LigneEcartee key={`${i}|${o.cle}`} i={i} o={o as Ecartee} />;
+        const f = o as OffreFile;
+        return (
+          <LigneFile key={`${i}|${f.cle}`} i={i} o={f} etape={passes.find((p) => p.cle === f.etape)?.libelle ?? f.etape} coche={cochee(f.cle)} ouverte={ouverte(f.cle)}
+            cocher={cocher} ouvrirOffre={ouvrirOffre} ouvrirEntreprise={ouvrirEntreprise} />
+        );
+      })}
+      {derniere < total && <div className="espaceur" aria-hidden="true" style={{ height: (total - derniere) * hauteur }} />}
+      {lue && !total && (
+        <p className="vide-liste">{motif ? 'Aucune offre écartée à cette passe.' : choisie ? 'Aucune offre à cette passe.' : 'Aucune offre : démarrez la veille pour en ramener.'}</p>
+      )}
+    </div>
   );
 }
 
 export default function PageOffres({ compte, recherche }: ProprietesPage) {
+  // Sans minimum sur téléphone : la liste s'efface derrière la fiche ouverte
+  const tel = useSyncExternalStore(suivreTel, () => window.matchMedia(TEL).matches, () => false);
+  const adresse = new URLSearchParams(recherche);
   return (
-    <PageDock id="offres" principal="offres" panneau={compte.admin ? 'admin' : null}>
-      <Offres admin={compte.admin} direct={new URLSearchParams(recherche).get('panneau') === 'direct'} />
+    <PageDock id="offres" principal="offres" arbre={arbreOffres} fenetres={{ offres: { mini: [tel ? 0 : 470, 220] } }} panneau={null}>
+      <Offres admin={compte.admin} direct={adresse.get('panneau') === 'direct'} etape={adresse.get('etape')} />
     </PageDock>
   );
 }
 
-function Offres({ admin, direct }: { admin: boolean; direct: boolean }) {
-  const { onglet, ouvrir, estOuvert, fermer } = usePanneau();
+// `etape` : la tuile demandée par l'adresse (tableau de bord), sinon la dernière
+function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; etape: string | null }) {
+  const { onglet, objet, ouvrir, estOuvert, fermer } = usePanneau();
+  const ouvreur = useOuvreur();
   const { dire, vue: avis } = useAvis();
   // Sélection : `tout` coché, `ids` en sont les exceptions ; sinon les cochées
   const [selection, setSelection] = useState<{ tout: boolean; ids: Set<string> }>(() => ({ tout: false, ids: new Set() }));
@@ -298,7 +289,7 @@ function Offres({ admin, direct }: { admin: boolean; direct: boolean }) {
   const [incomplet, setIncomplet] = useState<Incomplet | null>(null);
   const { occupe, geste } = useGeste((t) => dire(t, true));
   // Ce qui a été lu et choisi reste d'une visite à l'autre, relu en arrière-plan
-  const [passe, setPasse] = useState(() => repris('offres:passe', ''));
+  const [passe, setPasse] = useState(() => etape ?? repris('offres:passe', ''));
   const [filtres, setFiltres] = useState<Filtres>(() => {
     // Seuls les filtres connus se reprennent ; l'ancien « depuis » devient « du »
     const { depuis, source = '', profil = '', entreprise = '', intitule = '', lieu = '', du = depuis ?? '', au = '' } =
@@ -347,13 +338,14 @@ function Offres({ admin, direct }: { admin: boolean; direct: boolean }) {
     return (p.etapes ?? p.cle).split(',').reduce((n, e) => n + (file?.comptes?.[e] ?? 0), 0);
   };
   const n = (e: string) => file?.comptes?.[e] ?? 0;
+  // Seul le nombre des Échecs prend sa couleur ; celui d'À faire reste blanc
   const tuiles: Tuile[] = [
     { passe: TROUVEES, libelle: 'Trouvées', classe: 't-blanc' },
     { passe: base('fenetre'), libelle: 'Hors fenêtre', classe: 't-orange' },
     { passe: base('A_POSTULER'), libelle: 'En file', classe: 't-offres' },
     { passe: base('ECHEC'), libelle: 'Échecs', classe: n('ECHEC') ? 't-rouge urgent' : 't-rouge' },
     { passe: base('ENVOYEE'), libelle: 'Envoyées', classe: 't-envoi' },
-    { passe: base('A_LA_MAIN'), libelle: 'À faire', classe: n('A_LA_MAIN') ? 't-faire urgent' : 't-faire' },
+    { passe: base('A_LA_MAIN'), libelle: 'À faire', classe: 't-faire' },
     { passe: base('ENTRETIEN'), libelle: 'Entretien', classe: 't-entretien' },
     { passe: base('A_REPONDRE'), libelle: 'À répondre', classe: 't-arep' },
     { passe: base('REFUS'), libelle: 'Refus', classe: 't-refus' },
@@ -381,7 +373,7 @@ function Offres({ admin, direct }: { admin: boolean; direct: boolean }) {
   const enVol = useRef(new Set<string>());
   const generation = useRef(0);
 
-  // Tranches à l'écran et hauteur de ligne, tenues à jour par le tableau
+  // Tranches à l'écran et hauteur de ligne, tenues à jour par la liste
   const plage = useRef({ t0: 0, t1: 0 });
   const hauteurVue = useRef(44);
 
@@ -543,14 +535,13 @@ function Offres({ admin, direct }: { admin: boolean; direct: boolean }) {
     <ChoixCherche id={`filtre-${cle}`} libelle={libelle} valeur={filtres[cle]} choisir={(v) => changerFiltres({ [cle]: v })}
       options={[{ valeur: '', nom: tous, n: groupes.totaux?.[menu] ?? 0 }, ...optionsGroupe(groupes[menu], filtres[cle], nom).map((o) => ({ valeur: o.valeur, nom: o.nom, n: o.compte }))]} />
   );
+  // Filtres en dialogue serré : deux champs par rangée si la place le permet
   const ongletFiltres: Onglet = {
     cle: 'filtres', titre: 'Filtres', label: 'Filtres des offres', groupe: 'filtres',
     corps: (
-      <div className="section-f">
-        <div className="grille-2">
-          <ChampSaisie id="filtre-du" libelle="Du" type="date" value={du} max={au || undefined} onChange={(e) => changerFiltres({ du: e.target.value })} />
-          <ChampSaisie id="filtre-au" libelle="Au" type="date" value={au} min={du || undefined} onChange={(e) => changerFiltres({ au: e.target.value })} />
-        </div>
+      <div className="section-f filtres-o">
+        <ChampSaisie id="filtre-du" libelle="Du" type="date" value={du} max={au || undefined} onChange={(e) => changerFiltres({ du: e.target.value })} />
+        <ChampSaisie id="filtre-au" libelle="Au" type="date" value={au} min={du || undefined} onChange={(e) => changerFiltres({ au: e.target.value })} />
         {choixFiltre('entreprise', 'entreprises', 'Entreprise', 'Toutes', (v) => (v === '-' ? 'sans entreprise' : v))}
         {choixFiltre('intitule', 'intitules', 'Intitulé', 'Tous', (v) => (v === '-' ? 'sans intitulé' : v))}
         {choixFiltre('lieu', 'lieux', 'Lieu', 'Tous', (v) => (v === '-' ? 'sans lieu' : v))}
@@ -632,37 +623,46 @@ function Offres({ admin, direct }: { admin: boolean; direct: boolean }) {
     'fiche-offre': (cle: string) => ongletFicheOffre(cle, { ouvrirEntreprise: (s) => ouvrirEntreprise(s) }),
     'fiche-entreprise': (s: string) => ongletFicheEntreprise(s, { ouvrirOffre }),
   };
-  const ouverte = (cle: string) => cle === ligne && (onglet === 'fiche-offre' || onglet === 'fiche-entreprise');
+  // La ligne de la fiche montrée, suivie par Précédente et Suivante
+  const ouverte = (cle: string) => (onglet === 'fiche-offre' ? cle === objet : onglet === 'fiche-entreprise' && cle === ligne);
+  const reglagesOuverts = onglet === 'reglages' || onglet === 'admin';
 
   return (
     <>
       <Fenetre id="offres" as="div" className="tableau" aria-label="Offres" titrePrise="Glisser pour détacher les offres">
-        <div className="outils">
-          <label className="recherche" title="Rechercher dans les offres">
-            {ICONES.loupe}
-            <ChampRecherche section="offres" suggestions={suggestions} valeur={saisie} changer={setSaisie} placeholder="Poste, entreprise, lieu…" aria-label="Rechercher dans les offres" />
-          </label>
-          <span className="espace" />
-          <div className="actions" role="group" aria-label="Actions">
-            <ActionSupprimer n={nChoisies} title={`Supprimer ${nChoisies} offre(s)`} aria-haspopup="dialog" disabled={!nChoisies} onClick={() => setConfirmation('supprimer')} />
-            <ActionOnglet cle="filtres" icone={ICONES.filtres} title="Filtrer les offres : date, entreprise, intitulé, lieu, profil, source">
-              {nFiltres ? `Filtres · ${nFiltres}` : 'Filtres'}
-            </ActionOnglet>
-            <ActionOnglet cle="ajout" plein iconeApres={ICONES.plus_pages} title="Ajouter une offre">
-              Ajouter une offre
-            </ActionOnglet>
-            <ActionOnglet cle="reglages" txt={false} icone={ICONES.reglages} title="Réglages des candidatures" aria-label="Réglages des candidatures" />
-          </div>
-        </div>
+        <BarreOutils recherche={{ section: 'offres', suggestions, valeur: saisie, changer: setSaisie, placeholder: 'Poste, entreprise, lieu…', 'aria-label': 'Rechercher dans les offres' }}
+          ajout={{ libelle: 'Ajouter une offre', title: 'Ajouter une offre', 'aria-haspopup': 'dialog', 'aria-expanded': estOuvert('ajout'), ...ouvreur('ajout') }}>
+          <Action icone={ICONES.filtres} allume={estOuvert('filtres') || nFiltres > 0} aria-haspopup="dialog" aria-expanded={estOuvert('filtres')}
+            title={nFiltres ? `Filtres · ${nFiltres}` : 'Filtres'} aria-label="Filtres" {...ouvreur('filtres')} />
+          <Action icone={ICONES.reglages} allume={reglagesOuverts} aria-pressed={reglagesOuverts} title="Réglages des candidatures" aria-label="Réglages des candidatures"
+            onClick={() => (reglagesOuverts ? fermer() : ouvrir('reglages'))} />
+        </BarreOutils>
         {confirmation === 'supprimer' && (
           <Confirmer question={`Supprimer ${nChoisies} offre${nChoisies > 1 ? 's' : ''} ?`} detail="Leurs dossiers sont effacés, leurs mails détachés." action="Supprimer"
             occupe={occupe} onAnnuler={() => setConfirmation(null)} onConfirmer={() => void supprimer()} />
         )}
         {question && <ConfirmerQuestion question={question} fermer={fermer} />}
-        <Tuiles tuiles={tuiles} label="Parcours des offres : chaque tuile filtre le tableau" passe={choisie.cle} choisir={choisir} groupeActif={groupeActif} compte={compte} />
-        <div className="defile" ref={defile}>
-          <Tableau key={cheminTranche} plage={plage} hauteurVue={hauteurVue} motif={motif} total={total} lue={lue} lues={lues} lireTranche={lireTranche} passes={passes}
-            choisie={choisie.cle} selection={selection} setSelection={setSelection} cocher={cocher} ouverte={ouverte} ouvrirOffre={ouvrirOffre} ouvrirEntreprise={ouvrirEntreprise} />
+        <Tuiles tuiles={tuiles} label="Parcours des offres : chaque tuile filtre la liste" passe={choisie.cle} choisir={choisir} groupeActif={groupeActif} compte={compte} />
+        <div className={`liste-o${motif ? ' ecartees' : ''}`}>
+          {nChoisies > 0 && (
+            <div className="bande-sel" role="group" aria-label="Sélection">
+              <span className="bs-n">{nombre(nChoisies)} sélectionnée{nChoisies > 1 ? 's' : ''}</span>
+              {!tout && <Action className="bs-tout" onClick={() => setSelection({ tout: true, ids: new Set() })}>Tout sélectionner</Action>}
+              <ActionSupprimer n={nChoisies} title={`Supprimer ${nChoisies} offre(s)`} aria-haspopup="dialog" onClick={() => setConfirmation('supprimer')} />
+              <BoutonFermer titre="Tout désélectionner" onClick={() => setSelection({ tout: false, ids: new Set() })} />
+            </div>
+          )}
+          <div className="lignes-tete">
+            {motif ? <span /> : (
+              <button type="button" role="checkbox" aria-checked={tout && !ids.size} className="hexa o-tout" title="Tout sélectionner" aria-label="Tout sélectionner"
+                onClick={() => setSelection({ tout: !(tout && !ids.size), ids: new Set() })}>{ICONES.coche}</button>
+            )}
+            <span>Offre</span><span>Lieu</span>{!motif && <span className="t-profil">Profil</span>}<span>Source</span><span className="col-etat">{motif ? 'Motif' : 'Étape'}</span>
+          </div>
+          <div className="defile" ref={defile}>
+            <Tableau key={cheminTranche} plage={plage} hauteurVue={hauteurVue} motif={motif} total={total} lue={lue} lues={lues} lireTranche={lireTranche} passes={passes}
+              choisie={choisie.cle} selection={selection} cocher={cocher} ouverte={ouverte} ouvrirOffre={ouvrirOffre} ouvrirEntreprise={ouvrirEntreprise} />
+          </div>
         </div>
         {avis}
       </Fenetre>
@@ -671,10 +671,11 @@ function Offres({ admin, direct }: { admin: boolean; direct: boolean }) {
   );
 }
 
-// Une tuile : son nombre filtre le tableau ; son néon dit l'étape
-type Tuile = { passe: Passe; libelle: string; classe?: string };
+// Une tuile : son nombre filtre la liste ; son néon dit l'étape
+export type Tuile = { passe: Passe; libelle: string; classe?: string };
 
-function Tuiles({ tuiles, label, passe, choisir, groupeActif, compte }: {
+// Les tuiles d'Offres, reprises par le tableau de bord
+export function Tuiles({ tuiles, label, passe, choisir, groupeActif, compte }: {
   tuiles: Tuile[]; label: string; passe: string; choisir: (cle: string) => void; groupeActif: boolean; compte: (p: Passe) => number;
 }) {
   return (

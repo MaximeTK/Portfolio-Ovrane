@@ -22,7 +22,7 @@ export default async function BancIllusion({ searchParams }: Recherche) {
   const Composant = page ? PAGES[page] : null;
   return (
     <RacineIllusion compte={compte} page={page ?? 'candidatures'} palette={palette}>
-      <ReglerMatiere matiere={matiere === 'verre' || matiere === 'teinte' ? (matiere as Matiere) : undefined} />
+      <ReglerMatiere matiere={matiere === 'verre' || matiere === 'mat' ? (matiere as Matiere) : undefined} />
       {Composant ? <Composant compte={compte} /> : <Planche />}
     </RacineIllusion>
   );

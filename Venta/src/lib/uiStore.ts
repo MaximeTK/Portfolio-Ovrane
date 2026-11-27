@@ -5,17 +5,8 @@ type ViewMode = 'dashboard' | 'messaging';
 type AppState = 'sleeping' | 'processing' | 'awake';
 type Cote = 'ovrane' | 'illusion';
 
-// Choix « voix coupée », teinte des boîtes et flou, gardés dans ce navigateur
+// Choix « voix coupée », gardé dans ce navigateur
 export const CLE_SON = 'ovrane:son-coupe';
-export const CLE_VERRE = 'ovrane:verre';
-// Flou et opacité du verre des fenêtres d'Illusion, clés de la Bande 16
-export const CLE_FLOU = 'ovrane:flou-verre';
-export const CLE_PLEIN = 'ovrane:plein-verre';
-export const VERRE_DEFAUT = 0.55;
-export const VERRE_MAX = 0.9;
-export const FLOU_DEFAUT = 40;
-export const FLOU_MAX = 40;
-export const PLEIN_DEFAUT = 0.7;
 const MAX_FENETRES = 10;
 
 /** Fenêtre flottante : Markdown d'une réponse, ou image de public/assets */
@@ -43,15 +34,9 @@ interface UIState {
   windows: Fenetre[];
   maxZIndex: number;
   sonCoupe: boolean;
-  verreOpacite: number;
-  verreFlou: number;
-  verrePlein: number;
 
   setViewMode: (mode: ViewMode) => void;
   basculerSon: () => void;
-  reglerVerre: (opacite: number) => void;
-  reglerFlou: (pixels: number) => void;
-  reglerPlein: (part: number) => void;
   setAppState: (state: AppState) => void;
   setPage: (page: string | null) => void;
   setCote: (cote: Cote) => void;
@@ -74,17 +59,10 @@ export function retenirLocal(cle: string, valeur: string) {
   }
 }
 
-// Préférences du navigateur (voix, teinte, flou, opacité), relues à l'arrivée
+// Préférence du navigateur (voix coupée), relue à l'arrivée
 export function reprendrePreferences() {
   try {
-    const ui = useUIStore.getState();
     if (localStorage.getItem(CLE_SON) === '1') useUIStore.setState({ sonCoupe: true });
-    const verre = localStorage.getItem(CLE_VERRE);
-    if (verre !== null && Number(verre) >= 0 && Number(verre) <= VERRE_MAX) ui.reglerVerre(Number(verre));
-    const flou = localStorage.getItem(CLE_FLOU);
-    if (flou !== null && Number(flou) >= 0 && Number(flou) <= FLOU_MAX) ui.reglerFlou(Number(flou));
-    const plein = localStorage.getItem(CLE_PLEIN);
-    if (plein !== null && Number(plein) >= 0 && Number(plein) <= 1) ui.reglerPlein(Number(plein));
   } catch {
     // Stockage bloqué : réglages par défaut
   }
@@ -114,32 +92,9 @@ export const useUIStore = create<UIState>((set) => ({
   windows: [],
   maxZIndex: 100,
   sonCoupe: false,
-  verreOpacite: VERRE_DEFAUT,
-  verreFlou: FLOU_DEFAUT,
-  verrePlein: PLEIN_DEFAUT,
 
   // Le chat est d'Ovrane : l'ouvrir ou le fermer remet ses canaux
   setViewMode: (mode) => set({ viewMode: mode, cote: 'ovrane' }),
-  // --verre-opacite teinte toutes les boîtes en verre (globals.css)
-  reglerVerre: (opacite) => {
-    document.documentElement.style.setProperty('--verre-opacite', String(opacite));
-    retenirLocal(CLE_VERRE, String(opacite));
-    set({ verreOpacite: opacite });
-  },
-  // --verre-flou : le flou du verre des fenêtres d'Illusion (illusion.css)
-  reglerFlou: (pixels) => {
-    document.documentElement.style.setProperty('--verre-flou', `${pixels}px`);
-    retenirLocal(CLE_FLOU, String(pixels));
-    set({ verreFlou: pixels });
-  },
-  // --verre-plein : part du verre opaque de l'ancien Illusion, de 0 à 1
-  reglerPlein: (part) => {
-    const racine = document.documentElement;
-    racine.style.setProperty('--verre-plein', String(part));
-    racine.classList.toggle('verre-opaque', part >= 1);
-    retenirLocal(CLE_PLEIN, String(part));
-    set({ verrePlein: part });
-  },
   basculerSon: () =>
     set((s) => {
       retenirLocal(CLE_SON, s.sonCoupe ? '0' : '1');

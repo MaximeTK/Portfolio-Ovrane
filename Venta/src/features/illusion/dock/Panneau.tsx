@@ -1,11 +1,12 @@
 'use client';
 
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { Verre } from '@/features/fenetres/Verre';
 import { useUIStore } from '@/lib/uiStore';
 import { DUREES, ecrire } from '../partage/glyphes';
-import { Fenetre, usePanneau, useVues, type Vue } from './Dock';
+import { Fenetre, useModeDock, usePanneau, useVues, type Vue } from './Dock';
+import { useReduites, type SousOnglet } from './reduites';
 import { Action } from '../elements/Action';
 import { Case } from '../elements/Case';
 import { ICONES } from '../elements/icones';
@@ -26,6 +27,8 @@ export type Onglet = {
   pied?: React.ReactNode;
   // Fenêtre de l'onglet : seuls ceux du même groupe partagent sa barre
   groupe?: string;
+  // Hexagone de l'élément dans les onglets ouverts : initiales et teinte, ou tout fait
+  pastille?: { initiales: string; classe?: string } | ReactElement;
 };
 
 
@@ -69,7 +72,8 @@ const element = (elements: Elements | undefined, cle: string | null, objets: Rec
 // Le panneau d'une page et ses onglets ; `vue` : une fenêtre du clic droit
 export function Panneau({ onglets = [], elements, label = 'Panneau de la page', vue }: { onglets?: Onglet[]; elements?: Elements; label?: string; vue?: Vue }) {
   const { onglet, ouvrir, fermer: fermerPanneau } = usePanneau();
-  const { vues, focaliser, fermerVue, ailleurs } = useVues();
+  const { vues, focus, focaliser, fermerVue, ailleurs } = useVues();
+  const { fixe, cartes, cleDock, pageDock } = useModeDock();
   const objets = (vue ?? vues[0]).objets;
   // Une fenêtre en plus montre un élément, ou un onglet ouvert par son bouton
   const seul = vue ? element(elements, vue.cle, objets) ?? onglets.find((o) => o.cle === vue.cle && !elements?.[o.cle]) ?? null : null;
@@ -86,7 +90,8 @@ export function Panneau({ onglets = [], elements, label = 'Panneau de la page', 
   const montree = vue ? seul?.cle : ouvert ? onglet : derniere;
   const groupe = liste.find((o) => o.cle === montree)?.groupe;
   // Un onglet déjà montré par une fenêtre en plus n'a pas d'onglet en double ici
-  const ailleursMontre = (cle: string) => vues.slice(1).some((v) => v.cle === cle && !v.ferme);
+  // Mode fixe : les autres fiches attendent dans la barre latérale
+  const ailleursMontre = (cle: string) => vues.slice(1).some((v) => v.cle === cle && !v.ferme) || (fixe && !!elements?.[cle]);
   // Un autre élément ouvert dans une fenêtre du clic droit s'y écrit
   const contenu = useRef<HTMLElement>(null);
   const serie = useRef(vue?.serie);
@@ -96,14 +101,40 @@ export function Panneau({ onglets = [], elements, label = 'Panneau de la page', 
     const c = ecrire(contenu.current, { duree: DUREES.contenu });
     return () => c.annuler();
   }, [vue?.serie]);
+  // Dialogue en focus : Échap le ferme, où que soit le clavier, sauf sous une confirmation
+  const fermerRef = useRef(fermer);
+  useEffect(() => {
+    fermerRef.current = fermer;
+  });
+  const dialogueEnFocus = !!vue?.dialogue && !vue.ferme && focus === id;
+  useEffect(() => {
+    if (!dialogueEnFocus) return;
+    const echap = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog:modal')) return;
+      e.preventDefault();
+      fermerRef.current();
+    };
+    document.addEventListener('keydown', echap, true);
+    return () => document.removeEventListener('keydown', echap, true);
+  }, [dialogueEnFocus]);
+  // Les onglets de la page et leur fenêtre, pour la barre latérale
+  useLayoutEffect(() => {
+    if (vue || !pageDock) return;
+    useReduites.getState().poserSouvenir(pageDock, cleDock, cartes.flatMap((c): SousOnglet[] => {
+      const o = c.objet !== undefined ? elements?.[c.cle]?.(c.objet) : onglets.find((x) => x.cle === c.cle && !elements?.[x.cle]);
+      if (!o) return [];
+      const fen = vues.find((v) => v.cle === c.cle && !v.ferme && v.objets[c.cle] === c.objet)?.id;
+      return [{ k: `${c.cle} ${c.objet ?? ''}`, cle: c.cle, objet: c.objet, titre: o.titre, label: o.label, pastille: o.pastille, fen }];
+    }));
+  });
 
   return (
     <>
-      <Fenetre id={id} as="aside" className="panneau" hidden={vue ? !!vue.ferme : !ouvert} passage={vue ? undefined : 'ecrit'} aria-label={vue ? seul?.label ?? 'Fiche' : label}
-        titrePrise={vue ? undefined : 'Glisser pour détacher le panneau'} onPointerDownCapture={() => focaliser(id)}
+      <Fenetre id={id} as="aside" className="panneau" hidden={vue ? !!vue.ferme : !ouvert} passage={vue ? undefined : 'ecrit'} aria-label={vue ? seul?.label ?? 'Fiche' : label} data-sorte={montree ?? undefined}
+        titrePrise={vue ? undefined : 'Glisser pour détacher le panneau'} onPointerDownCapture={() => focaliser(id)} flottante={vue?.dialogue} onFermer={fermer} titre={false}
         onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) fermer(); }}>
         <header className="p-tete">
-          <Focus id={id} />
+          {!fixe && <Focus id={id} />}
           {vue ? (
             <div className="p-onglets">
               <span className="p-onglet actif">{seul?.titre}{seul?.admin && <MarqueAdmin />}</span>
@@ -120,7 +151,7 @@ export function Panneau({ onglets = [], elements, label = 'Panneau de la page', 
                   onClick={() => ouvrir(o.cle)}
                   // Clic droit sur l'onglet d'un élément : cet élément dans une nouvelle fenêtre
                   onContextMenu={(e) => {
-                    if (!elements?.[o.cle]) return;
+                    if (fixe || !elements?.[o.cle]) return;
                     e.preventDefault();
                     ailleurs(o.cle, objets[o.cle]);
                   }}
@@ -131,7 +162,6 @@ export function Panneau({ onglets = [], elements, label = 'Panneau de la page', 
               ))}
             </div>
           )}
-          <BoutonFermer titre={vue ? 'Fermer la fenêtre' : 'Fermer le panneau'} onClick={fermer} />
         </header>
         {liste.map((o) => (
           <section
@@ -182,7 +212,7 @@ export function Confirmer({ question, detail, action, annuler = 'Annuler', admin
     if (avant.page && !s.page) annulerVue.current();
   }), []);
   // Dans la racine de la page : thème et jetons la suivent
-  useEffect(() => setHote(document.querySelector<HTMLElement>('.ov:not(.ov-barre)') ?? document.body), []);
+  useEffect(() => setHote(document.querySelector<HTMLElement>('.ov') ?? document.body), []);
   // Modale : le reste devient inerte ; fermée, le focus revient où il était
   useLayoutEffect(() => {
     const d = boite.current;

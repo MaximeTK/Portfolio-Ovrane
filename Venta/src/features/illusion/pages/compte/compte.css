@@ -1,0 +1,11 @@
+/* Page Compte : photo, identité, mot de passe et session, en colonnes. */
+.ov [data-fen=compte]{display:flex;flex-direction:column}
+.ov [data-fen=compte] .titre-groupe{cursor:default;color:rgb(var(--encre))}
+.ov [data-fen=compte] .form-colonnes{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px 28px;padding:14px 20px 14px 24px}
+.ov [data-fen=compte] .colonne-f{min-width:0}
+.ov [data-fen=compte] .colonne-f form{display:flex;flex-direction:column;align-items:stretch}
+.ov [data-fen=compte] .section-f .action{align-self:flex-start}
+/* La photo en hexagone, comme celle de la barre latérale. */
+.ov [data-fen=compte] .photo-c{display:flex;align-items:center;gap:18px}
+.ov [data-fen=compte] .photo-c .bl-avatar{width:88px;height:80px;margin:0;font-size:24px}
+.ov [data-fen=compte] .gestes-c{display:flex;flex-direction:column;align-items:flex-start;gap:8px}

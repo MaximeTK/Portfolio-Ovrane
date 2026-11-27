@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useUIStore } from '@/lib/uiStore';
+import { lireApparence, nomTheme } from '@/features/illusion/apparence';
 import { useBackgroundStore, urlPhoto } from './backgroundStore';
+import { COLOR_PALETTES } from './colorPalettes';
 import { baseDe, lancerFond } from './fondVivant';
 
 const FONDU = '2500ms cubic-bezier(0.4, 0, 0.2, 1)';
@@ -23,9 +25,35 @@ export function Background({ children }: { children: React.ReactNode }) {
     const toile = toileRef.current;
     if (!toile) return;
     const lire = () => useBackgroundStore.getState().fond;
-    return lancerFond(toile, () => useBackgroundStore.getState().currentPalette, () => lire() === 'organique' || lire() === 'bokeh',
+    return lancerFond(toile, () => useBackgroundStore.getState().currentPalette,
+      // Sous le noir de Tron, il ne se dessine plus
+      () => (lire() === 'organique' || lire() === 'bokeh') && document.documentElement.dataset.theme !== 'tron',
       () => useUIStore.getState().page !== null, () => useUIStore.getState().appState === 'awake', () => lire() === 'organique');
   }, []);
+
+  // Apparence d'Ovrane posée sur la page entière : teinte, matière et forme
+  const teinte = lireApparence((s) => s.teinte);
+  const matiere = lireApparence((s) => s.matiere);
+  const forme = lireApparence((s) => s.forme);
+  // Sombre mat, « fond seul » : les fenêtres gardent le noir de la palette Défaut
+  const fondSeul = lireApparence((s) => s.fondSeul) && teinte === 'sombre' && matiere === 'mat';
+  const compte = useUIStore((s) => s.compteIllusion);
+  const theme = nomTheme(teinte, matiere);
+  useLayoutEffect(() => lireApparence.getState().relire(), []);
+  useEffect(() => {
+    if (compte) void lireApparence.getState().charger();
+  }, [compte]);
+  useLayoutEffect(() => {
+    const d = document.documentElement.dataset;
+    d.theme = theme;
+    d.matiere = matiere;
+    d.forme = forme;
+    // Mates, les fenêtres sont pleines : le flou dessous ne se calcule plus
+    document.documentElement.classList.toggle('verre-opaque', matiere === 'mat');
+    // Les thèmes sombres ont des néons qui luisent ; les clairs, aucun
+    if (teinte === 'sombre') d.lueur = '';
+    else delete d.lueur;
+  }, [theme, teinte, matiere, forme]);
 
   // Couleurs du fond pour le verre et le dégradé, au rythme du fondu
   const couleurs = {
@@ -34,6 +62,8 @@ export function Background({ children }: { children: React.ReactNode }) {
     '--lumiere': currentPalette.lumiere,
     transition: `--fond-haut ${FONDU}, --fond-bas ${FONDU}, --lumiere ${FONDU}`,
   } as React.CSSProperties;
+  const neutre = COLOR_PALETTES.default;
+  const dessus = fondSeul ? { ...couleurs, '--fond-haut': neutre.topColor, '--fond-bas': neutre.bottomColor, '--lumiere': neutre.lumiere } as React.CSSProperties : couleurs;
 
   return (
     <>
@@ -47,9 +77,11 @@ export function Background({ children }: { children: React.ReactNode }) {
             onTransitionEnd={() => setPosees((l) => (photo === p ? [p] : photo ? l : []))} />
         ))}
         <div className="fond-voile" data-eteint={!photo || undefined} />
+        <div className="fond-theme" data-photo={photo ? '' : undefined} />
       </div>
 
-      <div className="relative z-10" style={couleurs}>
+      {/* `data-arc` : en sombre mat, les fenêtres prennent l'arc-en-ciel */}
+      <div className="relative z-10" style={dessus} data-arc={currentPalette.arc && !fondSeul ? '' : undefined}>
         {children}
       </div>
     </>

@@ -10,7 +10,6 @@ import { PageFiches, useEtatFiches, CorpsAtelier, CorpsDejaBase, CorpsReglages, 
 import { useGeste } from '../commun';
 import { Action } from '../../elements/Action';
 import type { Dire } from '../../elements/Avis';
-import { ActionOnglet } from '../../elements/Groupes';
 import { ChampListe, ChampSaisie, SectionFiche } from '../../elements/Champ';
 import { ICONES } from '../../elements/icones';
 import { message } from '../../elements/format';
@@ -176,16 +175,10 @@ export default function PageEntreprises({ compte }: ProprietesPage) {
     },
   });
 
-  // Filtrer et chercher pour tous ; le reste ne s'ouvre qu'à l'admin
-  const nFiltres = (etat.etape ? 1 : 0) + etat.canaux.length;
+  // Filtrer, chercher et écarter pour tous ; le reste ne s'ouvre qu'à l'admin
   return (
     <PageFiches section="entreprises" admin={compte.admin} etat={etat} arbre={ARBRE} fenetres={{ panneau: { pref: [504, 320], flot: [504, 600] } }} panneau={null}
-      actions={(
-          <>
-            <ActionOnglet cle="filtres" icone={ICONES.filtres}>{nFiltres ? `Filtres · ${nFiltres}` : 'Filtres'}</ActionOnglet>
-            {compte.admin && <ActionOnglet cle="admin" txt={false} icone={ICONES.reglages} aria-label="Administration des entreprises" />}
-          </>
-      )}
+      gestes={compte.admin && <Lots lots={LOTS} actives={briques.actives} selection={selection} dire={dire} relire={briques.lire} demander={setConfirmation} />}
       avant={[
         // Gestes, réglages, import et atelier : tous dans le groupe de l'admin
         { cle: 'admin', titre: 'Admin', label: 'Administration de la page Entreprises', admin: true, groupe: 'admin', corps: (

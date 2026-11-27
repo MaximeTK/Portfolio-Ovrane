@@ -1,0 +1,160 @@
+/* Barre latérale d’Illusion : pages, onglets ouverts, œil, réglages. */
+
+/* Place à gauche de la scène : la barre s'y pose, ou passe par-dessus. */
+.ov .barre-place{position:relative;z-index:3;flex:none;width:232px}
+.ov .barre-place.rail{width:60px}
+.ov .barre-place.tiroir{z-index:45}
+.ov .barre-laterale{position:absolute;top:0;bottom:0;left:0;width:100%;display:flex;flex-direction:column;padding:8px;color:var(--texte-2)}
+/* Ni rayon ni découpe, dans tous les thèmes : les ondes de l'œil débordent. */
+.ov.trame aside.barre-laterale{--verre-rayon:0px;border-radius:0;overflow:visible}
+.ov .bl-voile{position:absolute;inset:0;z-index:44;background:rgb(0 0 0 / .5)}
+
+/* Outils en tête : accueil, barre, écart, puis le choix de la vue à droite. */
+.ov .bl-outils{flex:none;display:flex;align-items:center;gap:2px;min-height:36px;margin-bottom:2px}
+.ov .bl-outil{display:grid;place-items:center;flex:none;width:32px;height:30px;border-radius:8px;color:var(--texte-2);transition:background-color .15s,color .15s}
+.ov .bl-outil svg{width:18px;height:18px}
+.ov .bl-outil:hover{background:var(--surface-moyenne);color:var(--texte)}
+.ov .bl-outil[aria-pressed=true]{background:var(--primaire-doux);color:var(--sur-primaire-doux)}
+.ov .bl-outils .bl-vues button{height:26px}
+/* Logiciel : la rangée reste à sa place dans la bande, barre réduite ou non. */
+.ov.avec-bande .bl-outils{position:absolute;top:0;left:0;z-index:2;width:232px;height:36px;margin:0;padding:0 8px}
+.ov.avec-bande .barre-laterale{padding-top:36px}
+/* En rail, la barre part sous la bande : son trait ne la traverse pas. */
+.ov.avec-bande .rail>.barre-laterale{top:36px;padding-top:0}
+
+/* Tête : le logo et le nom d'Illusion, centrés dans leur ligne. */
+.ov .bl-tete{flex:none;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin-bottom:4px;padding:8px 0;border-bottom:1px solid var(--filet)}
+.ov .barre-laterale .bl-marque{flex:none;display:flex;align-items:center;gap:10px;height:44px;padding:0 10px 0 9px;border-radius:8px;color:var(--texte);transition:background-color .15s}
+.ov .barre-laterale .bl-marque:hover{background:var(--surface-basse)}
+.ov .bl-marque svg{flex:none;width:26px;height:22px}
+.ov .bl-titre{font-size:1rem;font-weight:600;line-height:1.25rem;letter-spacing:.01em;white-space:nowrap}
+.ov .bl-vues{flex:none;display:flex;gap:2px;margin-left:auto;padding:2px;border:1px solid var(--filet);border-radius:10px}
+.ov .bl-vues button{display:grid;place-items:center;width:34px;height:30px;border-radius:8px;color:var(--texte-2);transition:background-color .15s,color .15s}
+.ov .bl-vues svg{width:17px;height:17px}
+.ov .bl-vues button:hover{color:var(--texte)}
+.ov .bl-vues button[aria-pressed=true]{background:var(--primaire-doux);color:var(--sur-primaire-doux)}
+.ov .bl-fermer{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;color:var(--texte-2)}
+.ov .bl-fermer svg{width:18px;height:18px}
+.ov .bl-fermer:hover{background:var(--surface-moyenne);color:var(--texte)}
+/* Flèches de l'historique, après le logo, quand la bande du logiciel manque. */
+.ov .bl-histoire{flex:none;display:flex;gap:2px}
+.ov .bl-histoire button{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;color:var(--texte-2);transition:background-color .15s,color .15s}
+.ov .bl-histoire svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5}
+.ov .bl-histoire button:hover{background:var(--surface-moyenne);color:var(--texte)}
+.ov .bl-histoire button:disabled{opacity:.35;background:none;color:var(--texte-2);cursor:default}
+
+/* Pages et onglets : une ligne par entrée, la courante allumée. */
+.ov .bl-defile{flex:1;min-height:0;display:flex;flex-direction:column;gap:2px;overflow-x:hidden;overflow-y:auto;scrollbar-width:none}
+.ov .barre-laterale .bl-defile::-webkit-scrollbar{display:none}
+.ov .barre-laterale .bl-lien{position:relative;flex:none;display:flex;align-items:center;gap:12px;width:100%;height:38px;padding:0 11px;border-radius:8px;font-size:.875rem;font-weight:500;line-height:1.25rem;text-align:left;white-space:nowrap;color:var(--texte-2);transition:background-color .15s,color .15s}
+.ov .bl-lien svg{flex:none;width:18px;height:18px}
+.ov .bl-lib{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ov .barre-laterale .bl-lien:hover{background:var(--surface-basse);color:var(--texte)}
+.ov .barre-laterale .bl-lien[aria-current=page]{background:var(--primaire-doux);color:var(--sur-primaire-doux)}
+.ov .bl-sep{flex:none;padding:12px 11px 4px;font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
+
+/* Onglets par provenance : la page en tête, ses fiches et ses fenêtres réduites. */
+.ov .bl-groupe{flex:none;display:flex;flex-direction:column;gap:2px}
+.ov .bl-groupe+.bl-groupe{margin-top:4px;padding-top:6px;border-top:1px solid var(--filet)}
+/* Catégorie : son nom seul ; la flèche replie ses fenêtres sans les fermer. */
+.ov .barre-laterale .bl-tete-groupe{flex:none;display:flex;align-items:center;justify-content:space-between;width:100%;height:30px;padding:0 10px 0 11px;font-size:.75rem;font-weight:500;line-height:1rem;text-align:left;color:var(--texte-2)}
+.ov .barre-laterale .bl-tete-groupe:hover{color:var(--texte)}
+.ov .barre-laterale .bl-tete-groupe svg{flex:none;width:14px;height:14px;transition:rotate .2s}
+.ov .barre-laterale .bl-tete-groupe[aria-expanded=false] svg{rotate:-90deg}
+.ov .barre-laterale .cartes-ouvertes{display:flex;flex-direction:column;gap:2px}
+.ov .barre-laterale .carte-ouverte{display:flex;align-items:center;height:38px;border-radius:8px;color:var(--texte-2);transition:background-color .15s,color .15s}
+.ov .barre-laterale .carte-ouverte:hover{background:var(--surface-basse);color:var(--texte)}
+.ov .barre-laterale .carte-ouverte.actif{background:var(--primaire-doux);color:var(--sur-primaire-doux)}
+.ov .barre-laterale .co-ouvrir{flex:1;display:flex;align-items:center;gap:9px;min-width:0;height:100%;padding:0 6px 0 11px;font-size:.875rem;font-weight:500;line-height:1.25rem;text-align:left;white-space:nowrap}
+.ov .barre-laterale .co-nom{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* Onglet montré : éclairé ; enregistré mais pas montré : grisé, un clic le rouvre. */
+.ov .barre-laterale .carte-ouverte.montree{color:var(--texte)}
+.ov .barre-laterale :is(.carte-ouverte,.bl-lien).eteinte{opacity:.5}
+.ov .barre-laterale :is(.carte-ouverte,.bl-lien).eteinte:is(:hover,:focus-within){opacity:.85}
+/* Fiche de la sorte de la page : son nom se passe de celui de la catégorie. */
+.ov .barre-laterale .carte-ouverte.meme-categorie .t-cat{display:none}
+/* L'hexagone d'une fiche, à sa teinte d'état ; l'icône d'une fenêtre réduite. */
+.ov .barre-laterale :is(.co-hexa,.co-ic){display:grid;place-items:center;flex:none;width:24px;height:22px;margin-left:-3px}
+.ov .barre-laterale .co-ic svg{width:18px;height:18px}
+.ov .barre-laterale .co-hexa{clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);background:color-mix(in srgb,var(--t,currentColor) 20%,transparent);color:var(--t,currentColor);font-size:9px;font-weight:600;line-height:1}
+.ov .barre-laterale .co-fermer{display:none;place-items:center;flex:none;width:30px;height:30px;margin-right:4px;border-radius:50%}
+.ov .barre-laterale .co-fermer svg{width:14px;height:14px}
+.ov .barre-laterale .co-fermer:hover{background:var(--surface-moyenne)}
+.ov .barre-laterale .carte-ouverte:is(:hover,:focus-within,.actif) .co-fermer{display:grid}
+@media (hover:none){.ov .barre-laterale .co-fermer{display:grid}}
+
+/* Pied : réglages et compte. */
+.ov .bl-pied{flex:none;display:flex;flex-direction:column;gap:2px;margin-top:4px;padding-top:6px;border-top:1px solid var(--filet)}
+.ov .bl-avatar{display:grid;place-items:center;flex:none;width:22px;height:20px;margin:0 -2px;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);background:color-mix(in srgb,currentColor 20%,transparent);font-size:9px;font-weight:600;line-height:1}
+/* La photo du compte remplit l'hexagone, sans se déformer. */
+.ov img.bl-avatar{object-fit:cover}
+
+/* Rail : les icônes seules ; les noms restent aux lecteurs d'écran. */
+.ov:not(.avec-bande) .rail .bl-outils{flex-direction:column;gap:6px}
+.ov:not(.avec-bande) .rail .bl-outil{width:38px}
+.ov .rail .bl-tete{flex-direction:column;gap:6px}
+.ov .rail .barre-laterale .bl-marque{justify-content:center;width:44px;padding:0}
+.ov .rail .bl-titre{display:none}
+.ov:not(.avec-bande) .rail .bl-vues{flex-direction:column;margin:0}
+.ov:not(.avec-bande) .rail .bl-vues button{width:38px}
+.ov .rail .bl-histoire{flex-direction:column}
+.ov .rail .bl-histoire button{width:38px}
+.ov .rail .bl-defile{gap:0}
+.ov .rail .barre-laterale :is(.bl-lien,.carte-ouverte){justify-content:center;padding:0}
+.ov .rail .bl-lib{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ov .rail .bl-sep{height:1px;margin:8px 6px;padding:0;overflow:hidden;background:var(--filet);font-size:0}
+.ov .rail .bl-reduire svg{transform:scaleX(-1)}
+/* Une fiche du rail : son hexagone seul, une fenêtre réduite son icône. */
+.ov .rail .barre-laterale .co-ouvrir{flex:none;justify-content:center;width:44px;padding:0}
+.ov .rail .barre-laterale .co-nom{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ov .rail .barre-laterale :is(.co-hexa,.co-ic){margin:0}
+.ov .rail .barre-laterale .carte-ouverte .co-fermer{display:none}
+.ov .rail .bl-groupe+.bl-groupe{margin-top:2px;padding-top:2px}
+.ov .rail .barre-laterale .bl-tete-groupe{height:1px;margin:6px;padding:0;overflow:hidden;font-size:0;background:var(--filet)}
+.ov .rail .barre-laterale .bl-tete-groupe svg{display:none}
+
+/* Tablette : toujours le rail ; ouverte, la barre passe par-dessus la page. */
+@media (max-width:1099px){
+  .ov .barre-place{width:60px;--bl-depart:calc(60px - 100%)}
+  .ov :is(.tiroir,[data-tire])>.barre-laterale{width:272px}
+  .ov .barre-place[data-tire]{z-index:45}
+  /* Le tiroir glisse de la gauche à l'ouverture, et y repart à la fermeture. */
+  .ov .tiroir>.barre-laterale{animation:bl-entree .28s cubic-bezier(.2,0,0,1)}
+  .ov .tiroir.au-doigt>.barre-laterale{animation:none;transition:transform .2s cubic-bezier(.2,0,0,1)}
+  .ov .tiroir.fermeture>.barre-laterale{animation:bl-sortie .22s cubic-bezier(.4,0,1,1) forwards}
+  /* Tiré au doigt, il le suit ; lâché trop tôt, il repart. */
+  .ov .barre-place[data-tire]>.barre-laterale{transform:translateX(calc(var(--bl-depart) + var(--tire,0px)));animation:none}
+  .ov .barre-place[data-tire=lache]>.barre-laterale{transition:transform .2s cubic-bezier(.4,0,1,1)}
+  .ov .bl-voile{animation:bl-voile .28s}
+  .ov .bl-voile.fermeture{animation:bl-voile-sortie .22s forwards}
+}
+/* Téléphone : ni rail ni place, la barre en tiroir sur 84 % de l'écran. */
+@media (max-width:599px){
+  .ov .barre-place,.ov .barre-place.rail{width:0}
+  .ov .barre-place{--bl-depart:-100%}
+  .ov .barre-place:not(.tiroir,[data-tire])>.barre-laterale{display:none}
+  .ov :is(.tiroir,[data-tire])>.barre-laterale{width:84vw}
+}
+@keyframes bl-entree{from{transform:translateX(var(--bl-depart))}}
+@keyframes bl-sortie{to{transform:translateX(var(--bl-depart))}}
+@keyframes bl-voile{from{opacity:0}}
+@keyframes bl-voile-sortie{to{opacity:0}}
+@media (prefers-reduced-motion:reduce){.ov .barre-place>.barre-laterale,.ov .bl-voile{animation:none !important;transition:none !important}}
+
+/* Verre : le courant en blanc, un trait à gauche et sa lueur. */
+/* Bords collés à l'écran : le liseré du verre ne garde que son côté droit. */
+.ov.th-verre aside.barre-laterale.verre::after{padding:0 1px 0 0}
+.ov:is(.th-verre,.th-sombre) .bl-logo svg{filter:drop-shadow(0 0 3px rgb(var(--encre) / calc(.55 * var(--lueur))))}
+.ov.th-verre .bl-vues{background:rgb(var(--noir) / .25)}
+.ov.th-verre .barre-laterale :is(.bl-lien[aria-current=page],.carte-ouverte.actif){box-shadow:inset 2px 0 0 rgb(var(--encre));text-shadow:0 0 6px rgb(var(--encre) / calc(.55 * var(--lueur)))}
+.ov:is(.th-verre,.th-sombre) .barre-laterale :is(.bl-lien[aria-current=page],.bl-vues [aria-pressed=true]) svg{filter:drop-shadow(0 0 4px rgb(var(--encre) / calc(.6 * var(--lueur))))}
+.ov.th-verre .barre-laterale :focus-visible{outline:1px solid rgb(var(--encre));outline-offset:-1px}
+/* Sombre plein : la lueur du courant, sans le trait du verre. */
+.ov.th-sombre .barre-laterale :is(.bl-lien[aria-current=page],.carte-ouverte.actif){text-shadow:0 0 6px rgb(var(--encre) / calc(.55 * var(--lueur)))}
+/* Pleins : la barre peinte comme une fenêtre, un filet contre la page. */
+.ov.th-plein aside.barre-laterale{box-shadow:inset -1px 0 0 var(--filet)}
+.ov.th-plein .tiroir>aside.barre-laterale{box-shadow:var(--ombre-3)}
+.ov.th-plein .barre-laterale :focus-visible{outline-offset:-3px}
+.ov.th-plein .bl-voile{background:rgb(0 0 0 / .32)}
+/* Clair : l'œil du logiciel sur un fond sombre, où ses couleurs se lisent. */
+.ov.th-clair .bl-tete .oeil-hote{border-radius:12px;background:var(--texte)}

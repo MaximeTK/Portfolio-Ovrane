@@ -1,35 +1,43 @@
 'use client';
 
 import './fiches.css';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { appeler } from '../../api';
+import { DUREES, ecrire, effacer, mouvementReduit, type Controle } from '../../partage/glyphes';
 import { ecrireBrouillon, lireBrouillon, repris, useGarder } from '../../stockage';
 import { useSondage } from '../../activite/sondage';
-import { Dock, Fenetre, LARGEUR_ACTIVITE, usePanneau, useVues, type ArbreDepart } from '../../dock/Dock';
+import { Dock, Fenetre, usePanneau, useVues, type ArbreDepart } from '../../dock/Dock';
 import { useAvis, type Dire } from '../../elements/Avis';
-import { ECART } from '../../dock/moteur';
-import { Confirmer, MarqueAdmin, Panneau, type Onglet } from '../../dock/Panneau';
-import { CANAUX, ConfirmerQuestion, ETATS, Etape, FLECHE, Marques, libelleEtat, ongletDejaAudite, ongletFicheEntreprise, sansProtocole, useFicheEntreprise, useQuestionsFiche } from '../../partage/FicheEntreprise';
+import { BoutonFermer, Confirmer, MarqueAdmin, Panneau, type Onglet } from '../../dock/Panneau';
+import { CANAUX, ConfirmerQuestion, ETATS, Etape, FLECHE, Marques, initialesDe, libelleEtat, ongletDejaAudite, ongletFicheEntreprise, sansProtocole, useFicheEntreprise, useQuestionsFiche } from '../../partage/FicheEntreprise';
 import { ongletFicheOffre } from '../../partage/FicheOffre';
-import { duree, useEchap } from '../commun';
-import { ChoixCherche, useClicDehors } from '../../elements/Menu';
+import { duree, useEchap, useGeste } from '../commun';
+import { useClicDehors } from '../../elements/Menu';
 import { useCoches } from '../../elements/Case';
 import { Action } from '../../elements/Action';
-import { Case } from '../../elements/Case';
-import { Champ, Interrupteur, ChampSaisie, SectionFiche, LibelleValeur, OptionsModele } from '../../elements/Champ';
+import { BarreOutils } from '../../elements/BarreOutils';
+import { Champ, Interrupteur, ChampSaisie, SectionFiche, LibelleValeur, OptionsModele, LIMITES } from '../../elements/Champ';
 import { ICONES } from '../../elements/icones';
-import { ChampRecherche } from '../../elements/ChampRecherche';
 import { ouvrable } from '../../elements/Case';
 import { lienSur, message, parVirgules, quand } from '../../elements/format';
 import { PageDock } from '../../activite/PageDock';
 
 const BARRES = <span className="barres vivant" aria-hidden="true"><i /><i /><i /><i /></span>;
 
-// Fiches et panneau partagent leur rangée : l'Activité garde sa largeur
-export const arbreFiches = (panneau: (largeurEcran: number) => number | null): ArbreDepart => (zone, style) => {
+const TEL = '(max-width: 599px)';
+const suivreTel = (f: () => void) => {
+  const m = window.matchMedia(TEL);
+  m.addEventListener('change', f);
+  return () => m.removeEventListener('change', f);
+};
+
+// Fiches et panneau partagent leur rangée
+export const arbreFiches = (panneau: (largeurEcran: number) => number | null): ArbreDepart => (zone, style, { ecart, fixe }) => {
   const lp = panneau(window.innerWidth) ?? (parseFloat(style.getPropertyValue('--panneau')) || 440);
-  const reste = zone.w - LARGEUR_ACTIVITE - ECART;
-  return { dir: 'row', enfants: [{ id: 'activite' }, { dir: 'row', enfants: [{ id: 'fiches' }, { id: 'panneau' }], parts: [Math.max(reste - lp - ECART, 470), lp] }], parts: [LARGEUR_ACTIVITE, reste] };
+  // Téléphone : la fiche prend toute la largeur, la liste revient à sa fermeture
+  if (fixe && window.matchMedia(TEL).matches) return { dir: 'row', enfants: [{ id: 'fiches' }, { id: 'panneau' }], parts: [0, zone.w] };
+  return { dir: 'row', enfants: [{ id: 'fiches' }, { id: 'panneau' }], parts: [Math.max(zone.w - lp - ecart, 470), lp] };
 };
 
 // Briques qui tournent au nom du compte, relues toutes les 5 s
@@ -56,49 +64,33 @@ type Ligne = {
 };
 // `adresse` : la demande qui a rendu la tranche, gardée avec elle
 type ReponseFiches = { total_filtre: number; total: number; comptes: Record<string, number>; lignes: Ligne[]; adresse?: string };
-// Décomptes par état que la première tranche rapporte à l'onglet Filtres
-type Decomptes = { total: number; comptes: Record<string, number> };
+// Décomptes que la première tranche rapporte : les onglets d'étapes
+type Decomptes = { total: number; filtre: number; comptes: Record<string, number> };
 // Lignes lues par demande au défilement ; lignes rendues au-delà de l'écran
 const TRANCHE = 50;
 const MARGE = 8;
+// Onglets d'étapes : toutes les fiches, puis une étape chacune
+const ETAPES = [{ code: '', libelle: 'Toutes', classe: '' }, ...ETATS];
+const nombre = (n = 0) => n.toLocaleString('fr-FR');
 
-// Une case vide par colonne : un colspan créerait des colonnes fantômes
-function Cases({ n }: { n: number }) {
-  return <>{Array.from({ length: n }, (_, i) => <td key={i} />)}</>;
-}
-
-type ProprietesTableau = {
-  // La section qui monte le tableau garde ses choix et ses fiches sous son nom
-  section: string;
-  titre: string;
-  // Sans droit d'admin, aucune case : la liste se filtre et se cherche
-  admin: boolean;
-  actions: React.ReactNode;
-  confirmation: Confirmation;
-  annuler: () => void;
-  avis: React.ReactNode;
-  dire: Dire;
-  // Change quand la page a fait bouger des fiches : le tableau se relit
-  version: number;
-  selection: Set<string>;
-  choisir: (selection: Set<string>) => void;
-  etape: string;
-  canaux: string[];
-  poserDecomptes: (decomptes: Decomptes) => void;
-};
-
-// Tableau des fiches entreprises, lu par tranches au défilement
-export function TableauFiches({ section, titre, admin, actions, confirmation, annuler, avis, dire, version, selection, choisir, etape, canaux, poserDecomptes }: ProprietesTableau) {
+// Fiches entreprises par étape, lues par tranches au défilement
+export function ListeFiches({ section, titre, admin, gestes, etat }: {
+  // La section qui monte la liste garde ses choix et ses fiches sous son nom
+  section: string; titre: string; admin: boolean; gestes: React.ReactNode; etat: EtatFiches;
+}) {
+  const { avis, dire, version, relire, selection, setSelection: choisir, etape, setEtape, canaux, basculerCanal, decomptes, poserDecomptes, confirmation, setConfirmation } = etat;
   const { onglet, objet, ouvrir, fermer } = usePanneau();
   const question = useQuestionsFiche();
   const versionFiche = useFicheEntreprise((s) => s.version);
-  // La recherche et la première tranche restent d'une visite à l'autre
+  // Recherche, filtres et première tranche restent d'une visite à l'autre
   const garde = `${section}:fiches`;
   const [saisie, setSaisie] = useState(() => repris(`${garde}:saisie`, ''));
   const [cherche, setCherche] = useState(() => repris(`${garde}:cherche`, ''));
   const [donnees, setDonnees] = useState(() => repris<ReponseFiches | null>(`${garde}:donnees`, null));
-  useGarder(garde, { saisie, cherche, donnees });
+  const [filtres, setFiltres] = useState(() => repris(`${garde}:filtres`, false));
+  useGarder(garde, { saisie, cherche, donnees, filtres });
   const [erreur, setErreur] = useState('');
+  const { occupe, geste } = useGeste((t) => dire(t, true));
   const defile = useRef<HTMLDivElement>(null);
   const rang = useRef(0);
 
@@ -112,7 +104,9 @@ export function TableauFiches({ section, titre, admin, actions, confirmation, an
   // La première tranche vient avec les décomptes ; ce critère nomme la liste
   const critere = new URLSearchParams({ q: cherche, etat: etape, tags: canaux.join(',') }).toString();
   const adresse = `/vues/collecte/fiches?${critere}&page=1&taille=${TRANCHE}`;
-  const lue = donnees?.adresse === adresse ? donnees : null;
+  // Listes déjà lues, par critère : revenir à une étape la montre sans la relire
+  const caches = useRef(new Map<string, { donnees: ReponseFiches; tranches: Record<number, Ligne[]> }>());
+  const lue = donnees?.adresse === adresse ? donnees : caches.current.get(critere)?.donnees ?? null;
   const total = lue?.total_filtre ?? 0;
   // Tranches lues après la première : gardées tant que la liste reste la même
   const [tranches, setTranches] = useState<Record<number, Ligne[]>>({});
@@ -139,7 +133,7 @@ export function TableauFiches({ section, titre, admin, actions, confirmation, an
   }, [mesurer]);
   // Remesurée quand des lignes arrivent
   useLayoutEffect(() => {
-    const h = defile.current?.querySelector('tbody tr[data-rang]')?.getBoundingClientRect().height;
+    const h = defile.current?.querySelector('.ligne[data-rang]')?.getBoundingClientRect().height;
     if (h && Math.abs(h - hauteur) > 0.5) setHauteur(h);
   }, [hauteur, lue, tranches]);
   const premiere = Math.min(total, Math.max(0, ecran.rang - MARGE));
@@ -154,18 +148,27 @@ export function TableauFiches({ section, titre, admin, actions, confirmation, an
     enVol.current.add(k);
     const vague = generation.current;
     appeler<ReponseFiches>(`/vues/collecte/fiches?${critere}&page=${k + 1}&taille=${TRANCHE}`)
-      .then((r) => vague === generation.current && setTranches((t) => ({ ...t, [k]: r.lignes })))
+      .then((r) => {
+        if (vague !== generation.current) return;
+        setTranches((t) => ({ ...t, [k]: r.lignes }));
+        const c = caches.current.get(critere);
+        if (c) c.tranches = { ...c.tranches, [k]: r.lignes };
+      })
       .catch((e) => vague === generation.current && setErreur(message(e)))
       .finally(() => vague === generation.current && enVol.current.delete(k));
   }, [critere]);
-  // Autre liste : vidée et remontée en haut ; liste relue : ses tranches tombent
+  // Autre liste : reprise de la mémoire et remontée en haut ; liste relue : tout tombe
   const listeVue = useRef(critere);
   useEffect(() => {
     generation.current += 1;
     enVol.current.clear();
-    setTranches({});
-    if (listeVue.current === critere) return;
+    if (listeVue.current === critere) {
+      caches.current.clear();
+      setTranches({});
+      return;
+    }
     listeVue.current = critere;
+    setTranches(caches.current.get(critere)?.tranches ?? {});
     defile.current?.scrollTo({ top: 0 });
   }, [critere, version, versionFiche]);
   // Les tranches à l'écran non lues partent ; la première vient des décomptes
@@ -182,12 +185,13 @@ export function TableauFiches({ section, titre, admin, actions, confirmation, an
       const vu = await appeler<ReponseFiches>(adresse);
       if (n !== rang.current) return;
       setDonnees({ ...vu, adresse });
-      poserDecomptes({ total: vu.total, comptes: vu.comptes });
+      caches.current.set(critere, { donnees: { ...vu, adresse }, tranches: caches.current.get(critere)?.tranches ?? {} });
+      poserDecomptes({ total: vu.total, filtre: vu.total_filtre, comptes: vu.comptes });
       setErreur('');
     } catch (e) {
       if (n === rang.current) setErreur(message(e));
     }
-  }, [adresse, t0, t1, lireTranche, poserDecomptes]);
+  }, [adresse, critere, t0, t1, lireTranche, poserDecomptes]);
   useSondage(lire, 8000, true, `${adresse}|${version}|${versionFiche}`);
   // Une liste déjà montrée qui ne se relit plus le dit par un avis
   useEffect(() => {
@@ -199,72 +203,132 @@ export function TableauFiches({ section, titre, admin, actions, confirmation, an
     if (!confirmation && !question && onglet) fermer();
   });
 
+  // Autre étape : la liste s'efface, puis la nouvelle s'écrit dès qu'elle est lue
+  const passage = useRef<{ efface: Controle | null; ecrit: Controle | null; minuteur: number; aEcrire: boolean }>({ efface: null, ecrit: null, minuteur: 0, aEcrire: false });
+  const arreterPassage = useCallback(() => {
+    const p = passage.current;
+    clearTimeout(p.minuteur);
+    p.efface?.annuler();
+    p.ecrit?.annuler();
+    Object.assign(p, { efface: null, ecrit: null, aEcrire: false });
+  }, []);
+  useLayoutEffect(() => arreterPassage, [arreterPassage]);
+  const choisirEtape = (code: string) => {
+    if (code === etape) return;
+    arreterPassage();
+    const p = passage.current;
+    if (!defile.current || mouvementReduit()) return setEtape(code);
+    p.efface = effacer(defile.current, { duree: DUREES.effacer });
+    p.minuteur = window.setTimeout(() => {
+      p.aEcrire = true;
+      setEtape(code);
+    }, DUREES.effacer);
+  };
+  useLayoutEffect(() => {
+    const p = passage.current;
+    if (!p.aEcrire || !lue || !defile.current) return;
+    p.aEcrire = false;
+    p.efface?.annuler();
+    p.efface = null;
+    p.ecrit = ecrire(defile.current, { duree: DUREES.contenu - DUREES.effacer });
+  }, [etape, lue]);
+
   // Suggestions de la recherche : noms, SIREN, lieux et sites des fiches lues
   const suggestions = (lue?.lignes ?? []).flatMap((l) => [l.nom, l.siren, l.localisation ?? '', l.site ?? '']);
   const chargees = [...(lue?.lignes ?? []), ...Object.values(tranches).flat()].map((l) => l.siren);
-  const { toutes, cocher } = useCoches(selection, choisir, chargees);
+  const { cocher } = useCoches(selection, choisir, chargees);
+  const n = selection.size;
+  // Une fiche après l'autre ; celles qui n'ont pas pu l'être restent cochées
+  const ecarter = () => {
+    const reste = new Set(selection);
+    return geste(async () => {
+      for (const s of selection) {
+        await appeler(`/entreprises/${s}/etat`, { methode: 'POST', corps: { nouvel_etat: 'ECARTEE' } });
+        reste.delete(s);
+      }
+      dire(`${n} fiche${n > 1 ? 's' : ''} écartée${n > 1 ? 's' : ''}.`);
+    }, () => {
+      choisir(reste);
+      relire();
+    });
+  };
 
   return (
     <Fenetre id="fiches" as="div" className="tableau" aria-label={titre} titrePrise={`Glisser pour détacher ${titre.toLowerCase()}`}>
-      <div className="outils">
-        <label className="recherche" title="Rechercher dans les fiches">
-          {ICONES.loupe}
-          <ChampRecherche section={garde} suggestions={suggestions} valeur={saisie} changer={setSaisie} placeholder="Nom, SIREN, ville, site…" aria-label="Rechercher dans les fiches" />
-        </label>
-        <span className="espace" />
-        <div className="actions" role="group" aria-label="Actions">{actions}</div>
+      <BarreOutils recherche={{ section: garde, suggestions, valeur: saisie, changer: setSaisie, placeholder: 'Nom, SIREN, ville, site…', 'aria-label': 'Rechercher dans les fiches' }}>
+        <Action icone={ICONES.filtres} allume={filtres || canaux.length > 0} aria-pressed={filtres} title="Filtres" aria-label="Filtres" onClick={() => setFiltres((f) => !f)} />
+        {admin && (
+          <Action icone={ICONES.reglages} allume={onglet === 'admin'} aria-pressed={onglet === 'admin'} title="Administration" aria-label="Administration"
+            onClick={() => (onglet === 'admin' ? fermer() : ouvrir('admin'))} />
+        )}
+      </BarreOutils>
+      <div className="onglets-fe etapes-ong" role="tablist" aria-label="Étapes">
+        {ETAPES.map((e) => (
+          <button key={e.code} type="button" role="tab" aria-selected={etape === e.code} className="onglet-fe" onClick={() => choisirEtape(e.code)}>
+            {e.code && <span className={`trait ${e.classe}`} aria-hidden="true" />}
+            {e.libelle}
+            <b>{nombre(e.code ? decomptes.comptes[e.code] : decomptes.total)}</b>
+          </button>
+        ))}
       </div>
+      {filtres && (
+        <div className="bande-filtres" role="group" aria-label="Canaux">
+          <span className="cap" aria-hidden="true">Canaux</span>
+          <div className="rangee">
+            {CANAUX.map((c) => {
+              const oui = canaux.includes(c.nom);
+              return <button key={c.nom} type="button" className={`choix${oui ? ' actif' : ''}`} aria-pressed={oui} onClick={() => basculerCanal(c.nom, !oui)}>{c.libelle ?? c.nom}</button>;
+            })}
+          </div>
+        </div>
+      )}
+      {n > 0 && (
+        <div className="bande-sel" role="group" aria-label="Sélection">
+          <span className="bs-n">{n} sélectionnée{n > 1 ? 's' : ''}</span>
+          {gestes}
+          <Action icone={ICONES.ecarter} disabled={occupe} onClick={ecarter}>Écarter</Action>
+          <BoutonFermer titre="Tout désélectionner" onClick={() => choisir(new Set())} />
+        </div>
+      )}
       {confirmation ? (
-        <Confirmer question={confirmation.question} detail={confirmation.detail} action={confirmation.action} onAnnuler={annuler}
+        <Confirmer question={confirmation.question} detail={confirmation.detail} action={confirmation.action} onAnnuler={() => setConfirmation(null)}
           onConfirmer={async () => {
             await confirmation.faire();
-            annuler();
+            setConfirmation(null);
           }} />
       ) : question && <ConfirmerQuestion question={question} fermer={fermer} />}
-      <div className="defile" ref={defile} onScroll={mesurer}>
-        <table className={`fiches${admin ? '' : ' sans-coches'}`}>
-          <thead>
-            <tr>
-              <th>{admin && <Case aria-label="Tout sélectionner" checked={toutes} onChange={(e) => cocher(chargees, e.target.checked)} />}</th>
-              <th>Entreprise</th><th>Secteur</th><th>Localisation</th><th>Effectif</th><th>Site</th><th>Email</th><th>Téléphone</th><th>Offres</th><th>Canaux</th><th>État</th>
-            </tr>
-          </thead>
-          <tbody>
-            {premiere > 0 && <tr className="espaceur" aria-hidden="true" style={{ height: premiere * hauteur }}><Cases n={11} /></tr>}
-            {rangs.map((i) => {
-              const l = ligneDe(i);
-              // Une tranche pas encore arrivée : des lignes vides de même hauteur
-              if (!l) return <tr key={`attente-${i}`} className="attente" aria-hidden="true" style={{ height: hauteur }}><Cases n={11} /></tr>;
-              return (
-                <tr key={`${i}|${l.siren}`} data-rang={i} className={[selection.has(l.siren) && 'coche', l.siren === objet && onglet === 'fiche-entreprise' && 'ouverte'].filter(Boolean).join(' ') || undefined} {...ouvrable('fiche-entreprise', l.siren, () => ouvrir('fiche-entreprise', l.siren))}>
-                  <td onClick={(e) => e.stopPropagation()}>
-                    {admin && <Case aria-label={`Sélectionner ${l.nom}`} checked={selection.has(l.siren)} onChange={(e) => cocher([l.siren], e.target.checked)} />}
-                  </td>
-                  <td className="ent2"><a href={`#${l.siren}`} className="ent" title={l.nom} onClick={(e) => e.preventDefault()}>{l.nom}</a><span className="siren">{l.siren}</span></td>
-                  <td className={l.secteur ? 'd' : 'vide'} title={l.secteur ?? undefined}>{l.secteur ?? '—'}</td>
-                  <td className={l.localisation ? undefined : 'vide'}>{l.localisation ?? '—'}</td>
-                  <td className={l.effectif ? 'd' : 'vide'}>{l.effectif ?? '—'}</td>
-                  <td className={l.site ? undefined : 'vide'}>
-                    {lienSur(l.site) ? <a href={lienSur(l.site)} target="_blank" rel="noopener noreferrer" title={l.site ?? ''} onClick={(e) => e.stopPropagation()}>{sansProtocole(l.site)}</a> : l.site ?? '—'}
-                  </td>
-                  <td className={l.email ? 'd' : 'vide'}>{l.email ?? '—'}</td>
-                  <td className={l.telephone ? 'd' : 'vide'}>{l.telephone ?? '—'}</td>
-                  {/* Fiche à peine collectée, pas encore cherchée : un tiret plutôt qu'un zéro */}
-                  <td className={!l.offres && l.etat === 'COLLECTEE' ? 'vide' : undefined}>
-                    {l.offres ? <span className="nb">{l.offres}</span> : l.etat === 'COLLECTEE' ? '—' : <span className="nb zero">0</span>}
-                  </td>
-                  <td><Marques tags={l.tags} /></td>
-                  <td><Etape etat={l.etat} /></td>
-                </tr>
-              );
-            })}
-            {derniere < total && <tr className="espaceur" aria-hidden="true" style={{ height: (total - derniere) * hauteur }}><Cases n={11} /></tr>}
-            {!total && (
-              <tr className="vide-tableau"><td colSpan={11}>{erreur || (!lue ? 'Chargement des fiches…'
-                : admin ? 'Aucune entreprise ne correspond : ajustez les filtres, ou lancez une collecte Sirene.' : 'Aucune entreprise ne correspond à ces filtres.')}</td></tr>
-            )}
-          </tbody>
-        </table>
+      <div className="liste-ent">
+        <div className="lignes-tete" aria-hidden="true"><span /><span>Entreprise</span><span>Ville</span><span>Canaux</span><span>Offres</span><span className="col-etat">État</span></div>
+        <div className="defile" ref={defile} onScroll={mesurer}>
+          {premiere > 0 && <div className="espaceur" aria-hidden="true" style={{ height: premiere * hauteur }} />}
+          {rangs.map((i) => {
+            const l = ligneDe(i);
+            // Une tranche pas encore arrivée : des lignes vides de même hauteur
+            if (!l) return <div key={`attente-${i}`} className="ligne attente" aria-hidden="true" style={{ height: hauteur }} />;
+            const coche = selection.has(l.siren);
+            return (
+              <div key={`${i}|${l.siren}`} data-rang={i} role="button" aria-label={l.nom}
+                className={`ligne${coche ? ' coche' : ''}${l.siren === objet && onglet === 'fiche-entreprise' ? ' ouverte' : ''}`}
+                {...ouvrable('fiche-entreprise', l.siren, () => ouvrir('fiche-entreprise', l.siren))}>
+                <button type="button" role="checkbox" aria-checked={coche} className={`hexa ${ETATS.find((x) => x.code === l.etat)?.classe ?? 'f-col'}`}
+                  title="Sélectionner" aria-label={`Sélectionner ${l.nom}`} onClick={(ev) => {
+                    ev.stopPropagation();
+                    cocher([l.siren], !coche);
+                  }}>
+                  <span className="h-ini">{initialesDe(l.nom)}</span>{ICONES.coche}
+                </button>
+                <span className="l-id"><span className="l-nom" title={l.nom}>{l.nom}</span><span className="l-secteur" title={l.secteur ?? undefined}>{l.secteur ?? '—'}</span></span>
+                <span className="l-lieu">{l.localisation ?? '—'}</span>
+                <Marques tags={l.tags} />
+                {/* Fiche à peine collectée, pas encore cherchée : un tiret plutôt qu'un zéro */}
+                <span className={`nb l-offres${l.offres ? '' : ' zero'}`} title="Offres">{l.offres || (l.etat === 'COLLECTEE' ? '—' : 0)}</span>
+                <Etape etat={l.etat} className="col-etat" />
+              </div>
+            );
+          })}
+          {derniere < total && <div className="espaceur" aria-hidden="true" style={{ height: (total - derniere) * hauteur }} />}
+          {!total && <p className="vide-liste">{erreur || (lue ? 'Aucune entreprise' : 'Chargement des fiches…')}</p>}
+        </div>
       </div>
       {avis}
     </Fenetre>
@@ -279,14 +343,22 @@ export function PanneauFiches({ avant = [], apres = [] }: { avant?: Onglet[]; ap
   const { ouvrir, estOuvert } = usePanneau();
   const objets = useVues().vues[0].objets;
   const deja = useFicheEntreprise((s) => s.deja);
+  // Fiches lues : leur pastille reprend l'hexagone de leur ligne
+  const lues = useFicheEntreprise(useShallow((s) => Object.fromEntries(Object.entries(s.fiches).map(([k, f]) => [k, f.donnees?.e]))));
   const elements = {
-    'fiche-entreprise': (s: string) => ongletFicheEntreprise(s, { ouvrirOffre: (c) => ouvrir('fiche-offre', c), dejaEnOnglet: true }),
+    'fiche-entreprise': (s: string): Onglet => {
+      const e = lues[s];
+      return { ...ongletFicheEntreprise(s, { ouvrirOffre: (c) => ouvrir('fiche-offre', c), dejaEnOnglet: true }),
+        ...(e && { pastille: { initiales: initialesDe(e.nom), classe: ETATS.find((x) => x.code === e.etat)?.classe ?? 'f-col' } }) };
+    },
     'fiche-offre': (c: string) => ongletFicheOffre(c, { ouvrirEntreprise: (s) => ouvrir('fiche-entreprise', s) }),
   };
   // « Voir l'audit » rouvre la fiche sans objet : celle de l'audit passe après
   const onglets = [...avant, ...(deja ? [ongletDejaAudite()] : []), ...apres];
   const parGeste = Object.keys(elements).some((cle) => objets[cle] !== undefined) || onglets.some((o) => OUVERTS_PAR_UN_GESTE.has(o.cle));
-  return <Panneau elements={elements} onglets={onglets.filter((o) => !parGeste || OUVERTS_PAR_UN_GESTE.has(o.cle) || estOuvert(o.cle))} />;
+  // Un onglet ouvert garde les autres de son groupe : Admin et ses réglages
+  const groupes = new Set(onglets.filter((o) => o.groupe && estOuvert(o.cle)).map((o) => o.groupe));
+  return <Panneau elements={elements} onglets={onglets.filter((o) => !parGeste || OUVERTS_PAR_UN_GESTE.has(o.cle) || estOuvert(o.cle) || groupes.has(o.groupe))} />;
 }
 
 // État commun d'une page de fiches : avis, sélection, filtres, relecture
@@ -300,39 +372,27 @@ export function useEtatFiches(section: string) {
   const garde = `${section}:fiches`;
   const [etape, setEtape] = useState(() => repris(`${garde}:etat`, ''));
   const [canaux, setCanaux] = useState(() => repris<string[]>(`${garde}:canaux`, []));
-  const [decomptes, setDecomptes] = useState<Decomptes>(() => repris(`${garde}:decomptes`, { total: 0, comptes: {} }));
+  const [decomptes, setDecomptes] = useState<Decomptes>(() => repris(`${garde}:decomptes`, { total: 0, filtre: 0, comptes: {} }));
   useGarder(garde, { etat: etape, canaux, decomptes });
   const basculerCanal = useCallback((nom: string, oui: boolean) => setCanaux((c) => (oui ? [...c, nom] : c.filter((n) => n !== nom))), []);
   // Les mêmes décomptes relus toutes les 8 s ne refont pas la page
   const poserDecomptes = useCallback((d: Decomptes) => setDecomptes((v) => (JSON.stringify(v) === JSON.stringify(d) ? v : d)), []);
   return { avis: vue, dire, selection, setSelection, confirmation, setConfirmation, version, relire, etape, setEtape, canaux, basculerCanal, decomptes, poserDecomptes };
 }
+type EtatFiches = ReturnType<typeof useEtatFiches>;
 
-// Page de fiches : Activité, tableau, panneau ; la page donne gestes et onglets
-export function PageFiches({ section, admin, etat, arbre, fenetres, panneau, actions, avant = [], apres }: Pick<React.ComponentProps<typeof Dock>, 'arbre' | 'fenetres' | 'panneau'> & Pick<React.ComponentProps<typeof PanneauFiches>, 'avant' | 'apres'> & {
-  section: string; admin: boolean; etat: ReturnType<typeof useEtatFiches>; actions: React.ReactNode;
+// Page de fiches : liste et panneau ; gestes et onglets de la page
+export function PageFiches({ section, admin, etat, arbre, fenetres, panneau, gestes, avant = [], apres }: Pick<React.ComponentProps<typeof Dock>, 'arbre' | 'fenetres' | 'panneau'> & Pick<React.ComponentProps<typeof PanneauFiches>, 'avant' | 'apres'> & {
+  section: string; admin: boolean; etat: EtatFiches;
+  // `gestes` : sur la sélection
+  gestes?: React.ReactNode;
 }) {
-  const { decomptes, etape, setEtape, canaux, basculerCanal } = etat;
-  // Les filtres de la liste, dans leur onglet ; un interrupteur par canal
-  const filtres: Onglet = {
-    cle: 'filtres', titre: 'Filtres', label: 'Filtres des fiches', groupe: 'filtres', corps: (
-      <>
-        <div className="section-f">
-          <ChoixCherche id={`${section}-etat`} libelle="État" valeur={etape} choisir={setEtape}
-            options={[{ valeur: '', nom: 'Tous', n: decomptes.total }, ...ETATS.map((e) => ({ valeur: e.code, nom: e.libelle, n: decomptes.comptes[e.code] ?? 0 }))]} />
-        </div>
-        <SectionFiche titre="Canaux">
-          {CANAUX.map((c) => <Interrupteur key={c.nom} libelle={c.nom} checked={canaux.includes(c.nom)} onChange={(e) => basculerCanal(c.nom, e.target.checked)} />)}
-        </SectionFiche>
-      </>
-    ),
-  };
+  // Sans minimum sur téléphone : la liste s'efface derrière la fiche ouverte
+  const tel = useSyncExternalStore(suivreTel, () => window.matchMedia(TEL).matches, () => false);
   return (
-    <PageDock id={section} principal="fiches" arbre={arbre} fenetres={{ fiches: { mini: [470, 220] }, ...fenetres }} panneau={panneau}>
-      <TableauFiches section={section} titre="Fiches entreprises" admin={admin} avis={etat.avis} dire={etat.dire} version={etat.version}
-        selection={etat.selection} choisir={etat.setSelection} etape={etape} canaux={canaux} poserDecomptes={etat.poserDecomptes}
-        confirmation={etat.confirmation} annuler={() => etat.setConfirmation(null)} actions={actions} />
-      <PanneauFiches avant={[filtres, ...avant]} apres={apres} />
+    <PageDock id={section} principal="fiches" arbre={arbre} fenetres={{ fiches: { mini: [tel ? 0 : 470, 220] }, ...fenetres }} panneau={panneau}>
+      <ListeFiches section={section} titre="Fiches entreprises" admin={admin} gestes={gestes} etat={etat} />
+      <PanneauFiches avant={avant} apres={apres} />
     </PageDock>
   );
 }
@@ -415,21 +475,24 @@ export function useReglages(section: string, champs: ChampReglage[], dire: Dire,
     }).catch((e) => dire(message(e), true));
   }, [depuis, dire]);
   const change = !!parametres && JSON.stringify(champs.map((c) => versReglage(c, valeurs[c.cle]))) !== JSON.stringify(champs.map((c) => parametres[c.cle]));
+  // `discret` : enregistrement de lui-même, sans avis quand tout va
+  const enregistrer = useCallback(async (discret = false) => {
+    const envoye = valeurs;
+    try {
+      const p = await appeler<Parametres>('/parametres', { methode: 'PUT', corps: Object.fromEntries(champs.map((c) => [c.cle, versReglage(c, envoye[c.cle])])) });
+      setParametres(p);
+      // Ce qui a changé pendant l'envoi reste ; le reste prend la forme du serveur
+      setValeurs((v) => ({ ...depuis(p), ...Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== envoye[k])) }));
+      if (!discret) dire('Réglages enregistrés — les lots les reprennent aussitôt.');
+      apres?.();
+    } catch (e) {
+      dire(`Enregistrement refusé : ${message(e)}`, true);
+    }
+  }, [valeurs, champs, depuis, dire, apres]);
   return {
-    parametres, valeurs, change,
+    parametres, valeurs, change, enregistrer,
     poser: (cle: string, valeur: unknown) => setValeurs((v) => ({ ...v, [cle]: valeur })),
     annuler: () => parametres && setValeurs(depuis(parametres)),
-    enregistrer: async () => {
-      try {
-        const p = await appeler<Parametres>('/parametres', { methode: 'PUT', corps: Object.fromEntries(champs.map((c) => [c.cle, versReglage(c, valeurs[c.cle])])) });
-        setParametres(p);
-        setValeurs(depuis(p));
-        dire('Réglages enregistrés — les lots les reprennent aussitôt.');
-        apres?.();
-      } catch (e) {
-        dire(`Enregistrement refusé : ${message(e)}`, true);
-      }
-    },
   };
 }
 type Reglages = ReturnType<typeof useReglages>;
@@ -477,7 +540,7 @@ function Catalogue({ id, nom, codes, poser }: { id: string; nom: string; codes: 
           <button type="button" aria-label={`Retirer ${libelles[c] || c}`} onClick={() => poser(codes.filter((x) => x !== c))}>{ICONES.croix}</button>
         </span>
       ))}
-      <input id={id} type="search" placeholder="Ajouter…" autoComplete="off" value={question} onChange={(e) => proposer(e.target.value)}
+      <input id={id} type="search" placeholder="Ajouter…" autoComplete="off" maxLength={LIMITES.ligne} value={question} onChange={(e) => proposer(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Escape' && trouves.length) {
             e.preventDefault();
@@ -502,17 +565,17 @@ function ChampReglageVue({ champ, r }: { champ: ChampReglage; r: Reglages }) {
   const v = r.valeurs[champ.cle];
   const libelle = <>{champ.libelle}{champ.admin && <MarqueAdmin />}</>;
   if (champ.type === 'booleen') {
-    return <Interrupteur libelle={libelle} title={champ.aide} checked={!!v} onChange={(e) => r.poser(champ.cle, e.target.checked)} />;
+    return <Interrupteur libelle={libelle} aide={champ.aide} checked={!!v} onChange={(e) => r.poser(champ.cle, e.target.checked)} />;
   }
   return (
-    <Champ pour={id} titre={champ.aide} libelle={libelle}>
+    <Champ pour={id} aide={champ.aide} libelle={libelle}>
       {champ.type === 'catalogue' ? <Catalogue id={id} nom={champ.catalogue!} codes={(v as string[] | undefined) ?? []} poser={(codes) => r.poser(champ.cle, codes)} />
         : champ.type === 'modele' ? (
           <select id={id} className="saisie" value={String(v ?? '')} onChange={(e) => r.poser(champ.cle, e.target.value)}>
             <OptionsModele modeles={r.parametres?.modeles ?? []} vide="Aucun" valeur={String(v ?? '')} detail={false} />
           </select>
         ) : (
-          <input id={id} className="saisie" type={champ.type === 'nombre' ? 'number' : 'text'} placeholder={champ.exemple} value={String(v ?? '')}
+          <input id={id} className="saisie" type={champ.type === 'nombre' ? 'number' : 'text'} maxLength={LIMITES.adresse} placeholder={champ.exemple} value={String(v ?? '')}
             onChange={(e) => r.poser(champ.cle, champ.type === 'nombre' ? parseInt(e.target.value, 10) || 0 : e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && r.change && r.enregistrer()} />
         )}
@@ -546,7 +609,8 @@ export function PiedReglages({ r }: { r: Reglages }) {
         r.annuler();
         fermer();
       }}>Annuler</Action>
-      <Action plein disabled={!r.change} title={r.change ? 'Écrit ces valeurs dans les réglages du pipeline : les lots les reprendront.' : 'Rien n’a changé.'} onClick={r.enregistrer}>Enregistrer{FLECHE}</Action>
+      <Action plein className="enregistrer" disabled={!r.change} title={r.change ? 'Écrit ces valeurs dans les réglages du pipeline : les lots les reprendront.' : 'Rien n’a changé.'}
+        onClick={() => void r.enregistrer()}>Enregistrer</Action>
     </>
   );
 }

@@ -5,8 +5,8 @@
 /* Résumé sur deux lignes à la place des filtres */
 .ov .docs-constructeur .resume{display:flex;flex-direction:column;justify-content:center;min-width:0;font-size:var(--t-corps,12px);line-height:1.3;white-space:nowrap}
 .ov .docs-constructeur .resume b{font-weight:600}
-.ov .docs-constructeur .resume span{font-size:var(--t-petit,11px);color:rgb(var(--encre) / .62)}
-.ov .docs-constructeur .action:disabled:hover{color:rgb(var(--encre) / .88)}
+.ov .docs-constructeur .resume span{font-size:var(--t-petit,11px);color:rgb(var(--encre) / var(--opaque, .62))}
+.ov .docs-constructeur .action:disabled:hover{color:rgb(var(--encre) / var(--opaque, .88))}
 .ov .docs-constructeur .action.plein:disabled:hover .ico{box-shadow:none}
 
 /* Trois gestionnaires côte à côte, chaque liste défile seule, barre masquée */
@@ -15,7 +15,7 @@
 .ov .docs-constructeur .gest{display:flex;flex-direction:column;min-width:0;min-height:0;padding:0 24px}
 .ov .docs-constructeur .gest:first-child{padding-left:0}
 .ov .docs-constructeur .gest:last-child{padding-right:0}
-.ov .docs-constructeur .gest+.gest{border-left:1px solid rgb(var(--encre) / .08)}
+.ov .docs-constructeur .gest+.gest{border-left:1px solid rgb(var(--encre) / var(--opaque, .08))}
 .ov .docs-constructeur .gest-tete{display:flex;align-items:center;gap:8px;height:28px;font-size:var(--t-petit,10px);font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:rgb(var(--encre));white-space:nowrap}
 .ov .docs-constructeur .gest-tete .marque-admin{margin-left:0}
 .ov .docs-constructeur .gest-tete .compteur{margin-left:auto;letter-spacing:0}
@@ -31,7 +31,7 @@
 }
 
 /* Réglages imposés à tous les CV : fond et palette en deux colonnes */
-.ov .docs-constructeur .imposes{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;margin-top:22px !important;padding-top:18px;border-top:1px solid rgb(var(--encre) / .12)}
+.ov .docs-constructeur .imposes{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;margin-top:22px !important;padding-top:18px;border-top:1px solid rgb(var(--encre) / var(--opaque, .12))}
 .ov .docs-constructeur .imposes .champ{margin:0}
 .ov .docs-constructeur .imposes select.saisie{width:220px;max-width:100%}
 

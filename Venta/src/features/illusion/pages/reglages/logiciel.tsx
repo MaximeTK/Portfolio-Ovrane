@@ -52,38 +52,34 @@ export function ReglagesLogiciel({ dire }: { dire: Dire }) {
   const version = [vu.version || '—', vu.recherche === 'trouvee' ? trouvee : RECHERCHE[vu.recherche]].filter(Boolean).join(' · ');
 
   return (
-    <div className="form-colonnes logiciel">
-      <div className="colonne-f">
-        <SectionFiche titre="Navigateur">
-          <Champ pour="lg-navigateur" libelle="Navigateur">
-            <select id="lg-navigateur" className="saisie" value={r.navigateur} onChange={(e) => regler('navigateur', e.target.value)}>
-              {/* Un navigateur réglé mais absent du PC reste affiché, sans être choisi */}
-              {!r.navigateurs.some(([valeur]) => valeur === r.navigateur) && <option value={r.navigateur} disabled>{p.navigateur}</option>}
-              {r.navigateurs.map(([valeur, nom]) => (
-                <option key={valeur} value={valeur}>{nom}</option>
-              ))}
-            </select>
-          </Champ>
-          <Champ pour="lg-profil" libelle="Profil du navigateur" titre={occupe ? "Arrêtez d'abord les candidatures" : contenu}>
-            <select id="lg-profil" className="saisie" value={profilVoulu ?? (p.mode || 'securise')} disabled={occupe || profilVoulu !== null}
-              onChange={(e) => choisirProfil(e.target.value)}>
-              <option value="securise">Sécurisé</option>
-              <option value="identique">Identique</option>
-            </select>
-          </Champ>
-          <Champ groupe libelle="Mots de passe des sites" titre="Gardés sur ce PC, jamais envoyés">
-            <Action onClick={() => void agir((api) => api.ouvrir_coffre())}>Gérer</Action>
-          </Champ>
-        </SectionFiche>
-      </div>
-      <div className="colonne-f">
-        <SectionFiche titre="Ce PC">
-          <Interrupteur libelle="Lancer avec Windows" checked={r.lancement} onChange={(e) => regler('lancement', e.target.checked)} />
-          <Interrupteur libelle="Me prévenir à chaque envoi" checked={r.alertes} onChange={(e) => regler('alertes', e.target.checked)} />
-        </SectionFiche>
-      </div>
-      <div className="colonne-f">
-        <SectionFiche titre={<>Version<span className="val">{version}</span></>} classeTitre="h3-val">
+    <div className="logiciel">
+      <SectionFiche titre="Navigateur">
+        <Champ pour="lg-navigateur" libelle="Navigateur">
+          <select id="lg-navigateur" className="saisie" value={r.navigateur} onChange={(e) => regler('navigateur', e.target.value)}>
+            {/* Un navigateur réglé mais absent du PC reste affiché, sans être choisi */}
+            {!r.navigateurs.some(([valeur]) => valeur === r.navigateur) && <option value={r.navigateur} disabled>{p.navigateur}</option>}
+            {r.navigateurs.map(([valeur, nom]) => (
+              <option key={valeur} value={valeur}>{nom}</option>
+            ))}
+          </select>
+        </Champ>
+        <Champ pour="lg-profil" libelle="Profil du navigateur" aide={occupe ? "Arrêtez d'abord les candidatures" : contenu}>
+          <select id="lg-profil" className="saisie" value={profilVoulu ?? (p.mode || 'securise')} disabled={occupe || profilVoulu !== null}
+            onChange={(e) => choisirProfil(e.target.value)}>
+            <option value="securise">Sécurisé</option>
+            <option value="identique">Identique</option>
+          </select>
+        </Champ>
+        <Champ groupe libelle="Mots de passe des sites" aide="Gardés sur ce PC, jamais envoyés">
+          <Action onClick={() => void agir((api) => api.ouvrir_coffre())}>Gérer</Action>
+        </Champ>
+      </SectionFiche>
+      <SectionFiche titre="Ce PC">
+        <Interrupteur libelle="Lancer avec Windows" checked={r.lancement} onChange={(e) => regler('lancement', e.target.checked)} />
+        <Interrupteur libelle="Me prévenir à chaque envoi" checked={r.alertes} onChange={(e) => regler('alertes', e.target.checked)} />
+      </SectionFiche>
+      <SectionFiche titre={<>Version<span className="val">{version}</span></>}>
+        <div className="champ seul">
           <Action disabled={vu.recherche === 'en_cours' || !!vu.maj}
             onClick={() => void agir(async (api) => {
               const vu = await api.chercher_mise_a_jour();
@@ -91,15 +87,13 @@ export function ReglagesLogiciel({ dire }: { dire: Dire }) {
             })}>
             Chercher une mise à jour
           </Action>
-          <Interrupteur libelle="Détails techniques" checked={details} onChange={(e) => setDetails(e.target.checked)} />
-          {details && <pre className="mono lg-details">{vu.lignes.join('\n')}</pre>}
-        </SectionFiche>
-      </div>
-      <div className="colonne-f">
-        <SectionFiche titre="Compte">
-          <Action rouge onClick={() => void agir(() => deconnecterTout())}>Se déconnecter</Action>
-        </SectionFiche>
-      </div>
+        </div>
+        <Interrupteur libelle="Détails techniques" checked={details} onChange={(e) => setDetails(e.target.checked)} />
+        {details && <pre className="mono lg-details">{vu.lignes.join('\n')}</pre>}
+      </SectionFiche>
+      <SectionFiche titre="Compte">
+        <div className="champ seul"><Action rouge onClick={() => void agir(() => deconnecterTout())}>Se déconnecter</Action></div>
+      </SectionFiche>
     </div>
   );
 }

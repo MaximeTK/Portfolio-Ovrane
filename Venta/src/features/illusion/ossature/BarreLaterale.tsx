@@ -1,0 +1,403 @@
+'use client';
+
+import { isValidElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { partiesIllusion, useUIStore } from '@/lib/uiStore';
+import { Verre } from '@/features/fenetres/Verre';
+import { revenirAuHub, useHub, useModeLogiciel } from '@/features/logiciel/contexte';
+import { FlechesHistoire, useBandeActive } from '@/features/logiciel/BandeLogiciel';
+import { lireApparence, useApparence } from '../apparence';
+import type { Compte } from '../api';
+import { useBarre } from '../dock/barre';
+import { retirerGarde } from '../dock/Dock';
+import { usePC } from '../dock/mode';
+import { useReduites, type Reduite, type SousOnglet } from '../dock/reduites';
+import { ICONES, ICONES_ADMIN } from '../elements/icones';
+import { ADMINISTRATION, SLUG_LAPIS, titreDe } from '../pages/liste';
+import { initialesDe, useCompteOvrane } from '../pages/compte';
+import { DUREES, ecrire, mouvementReduit } from '../partage/glyphes';
+import { LienIllusion, ouvrirIllusion } from '../partage/LienIllusion';
+
+// Le tableau de bord, puis les pages dans l'ordre des anciens canaux de l'en-tête
+const PAGES: [string, ReactNode][] = [
+  ['accueil', ICONES.tableau],
+  ['entreprises', ICONES.immeuble],
+  ['offres', ICONES.offre],
+  [SLUG_LAPIS, ICONES.radar],
+  ['documents', ICONES.dossier],
+  ['appels', ICONES.telephone],
+  ['profil', ICONES.compte],
+  ['jobboards', ICONES.fiche],
+  ['recherche', ICONES.recherche],
+  ['mails', ICONES.enveloppe],
+  ['statistiques', ICONES.barres],
+];
+
+// Icône de chaque page, en tête de ses onglets ouverts
+const ICONE_PAGE: Record<string, ReactNode> = { activite: ICONES.veilles, reglages: ICONES.curseurs, compte: ICONES.compte, ...Object.fromEntries(PAGES), ...ICONES_ADMIN };
+// Icône d'une fenêtre selon l'onglet qu'elle montre ; une fiche garde l'icône de base
+const ICONE_SORTE: [RegExp, ReactNode][] = [[/^filtre/, ICONES.filtres], [/^admin/, ICONES.bouclier], [/^reglage/, ICONES.reglages],
+  [/^ecrire/, ICONES.crayon], [/^(nouve|creer|ajout)/, ICONES.plus]];
+const iconeDe = (sorte = '') => ICONE_SORTE.find(([m]) => m.test(sorte))?.[1] ?? ICONES.onglets;
+// Le nom d'un onglet sans celui de sa catégorie : « Entreprise · ALTEN » devient « ALTEN »
+const sansCategorie = (titre: string, page: string) => {
+  const prefixe = `${titreDe(page).replace(/s$/, '')} · `;
+  return titre.startsWith(prefixe) ? titre.slice(prefixe.length) : titre;
+};
+
+// Le logo d'Illusion, celui de l'emblème du site : gauche, droite, milieu
+export const LOGO = (
+  <svg viewBox="0 0 325.934 274.525" fill="none" stroke="currentColor" aria-hidden="true" data-protege="logo">
+    <path d="M9.4632 262.426L112.954 181.479V19.5844" strokeWidth="30.72" pathLength={1} />
+    <path d="M316.471 262.426L212.98 181.479V19.5844" strokeWidth="30.72" pathLength={1} />
+    <path d="M163.063 262.272V161.894V0" strokeWidth="30.72" pathLength={1} />
+  </svg>
+);
+
+// Tablette et téléphone : le rail, ou la barre en tiroir par-dessus la page
+const ETROIT = '(max-width: 1099px)';
+const suivreEtroit = (f: () => void) => {
+  const m = window.matchMedia(ETROIT);
+  m.addEventListener('change', f);
+  return () => m.removeEventListener('change', f);
+};
+// Un doigt parti à moins de 32 px du bord gauche tire le tiroir
+const BORD = 32;
+
+// Barre latérale d'Illusion : pages ou onglets, puis mode, réglages, compte
+export function BarreLaterale({ compte }: { compte: Compte }) {
+  const ici = useUIStore((s) => partiesIllusion(s.page)?.slug);
+  const logiciel = useModeLogiciel();
+  // Sans la bande du logiciel, les flèches de l'historique passent ici
+  const bande = useBandeActive();
+  const { vue, repliee, tiroir, fermeture, auDoigt, voir, replier, ouvrirTiroir, fermerTiroir } = useBarre();
+  const reduites = useReduites((s) => s.liste);
+  const fermees = useReduites((s) => s.fermees);
+  const souvenirs = useReduites((s) => s.souvenirs);
+  const { reduire, restaurer, oublier, rouvrirPage, fermerPrincipale, retirerSouvenir, demander } = useReduites.getState();
+  const pc = usePC();
+  const disposition = lireApparence((s) => s.disposition);
+  const etroit = useSyncExternalStore(suivreEtroit, () => window.matchMedia(ETROIT).matches, () => false);
+  // Tiré au doigt depuis le bord : le tiroir le suit, puis s'ouvre ou repart
+  const [tire, setTire] = useState<'' | 'suit' | 'lache'>('');
+  const place = useRef<HTMLDivElement>(null);
+  const ouvert = etroit && tiroir;
+  const rail = etroit ? !tiroir && !tire : repliee;
+  // Le tiroir repart à gauche avant de se fermer, sauf mouvement réduit
+  const fermer = () => (ouvert && !mouvementReduit() ? fermerTiroir() : ouvrirTiroir(false));
+  // La maison mène à l'accueil d'Ovrane : le hub du logiciel, sinon celui du site
+  const accueil = () => {
+    fermer();
+    if (logiciel) revenirAuHub();
+    else useUIStore.getState().setPage(null);
+  };
+  // Pseudo et photo du compte Ovrane, relus quand la page Compte les change
+  const lu = useCompteOvrane((s) => s.compte);
+  useEffect(() => {
+    void useCompteOvrane.getState().relire();
+  }, []);
+  const nom = lu?.pseudo || compte.pseudo || compte.email;
+  // Le logo et le nom mènent au tableau de bord ; de là, dans le logiciel, au hub
+  const versHub = logiciel && ici === 'accueil';
+  // Entrée par le hub : le logo et le nom s'écrivent, celui du centre parti
+  const arrivee = useHub((s) => s.phase === 'brique');
+  // Barre montée déjà arrivée, à un changement de page : rien ne se rejoue
+  const joue = useRef(arrivee);
+  useLayoutEffect(() => {
+    const marque = place.current?.querySelector<HTMLElement>('.bl-marque');
+    if (!arrivee) joue.current = false;
+    if (!arrivee || joue.current || !marque) return;
+    joue.current = true;
+    const glitch = ecrire(marque, { duree: DUREES.ouvrir });
+    // Les traits du logo se tracent, comme au hub
+    const traits = mouvementReduit() ? [] : [...marque.querySelectorAll('svg path')].map((p) => p.animate(
+      [{ strokeDasharray: '1', strokeDashoffset: '1' }, { strokeDasharray: '1', strokeDashoffset: '0' }],
+      { duration: 450, easing: 'cubic-bezier(.45,0,.2,1)' }));
+    return () => {
+      glitch.annuler();
+      for (const t of traits) t.cancel();
+    };
+  }, [arrivee]);
+
+  // Tiroir ouvert : Échap le referme
+  useEffect(() => {
+    if (!ouvert) return;
+    const echap = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (mouvementReduit()) ouvrirTiroir(false);
+      else fermerTiroir();
+    };
+    window.addEventListener('keydown', echap);
+    return () => window.removeEventListener('keydown', echap);
+  }, [ouvert, ouvrirTiroir, fermerTiroir]);
+
+  // Sortie sans fin d'animation (écran élargi entre-temps) : fermé quand même
+  useEffect(() => {
+    if (!fermeture) return;
+    const t = window.setTimeout(() => ouvrirTiroir(false), 400);
+    return () => clearTimeout(t);
+  }, [fermeture, ouvrirTiroir]);
+  useEffect(() => {
+    if (tire !== 'lache') return;
+    const t = window.setTimeout(() => setTire(''), 300);
+    return () => clearTimeout(t);
+  }, [tire]);
+
+  // Tiroir fermé : un doigt parti du bord gauche vers la droite l'ouvre en le tirant
+  useEffect(() => {
+    if (!etroit || tiroir) return;
+    let depart: { x: number; y: number; t: number } | null = null;
+    let suit = false, course = 0, fait = 0;
+    // À découvrir : tout le tiroir au téléphone, au-delà du rail en tablette
+    const largeur = () => {
+      const p = place.current, a = p?.firstElementChild;
+      return p && a ? a.getBoundingClientRect().width - p.getBoundingClientRect().width : 0;
+    };
+    const toucher = (e: TouchEvent) => {
+      const t = e.touches[0];
+      depart = e.touches.length === 1 && t.clientX <= BORD && !document.querySelector('dialog[open]') ? { x: t.clientX, y: t.clientY, t: e.timeStamp } : null;
+      suit = false;
+      course = 0;
+    };
+    const glisser = (e: TouchEvent) => {
+      if (!depart) return;
+      const t = e.touches[0], dx = t.clientX - depart.x, dy = t.clientY - depart.y;
+      if (!suit) {
+        // Vertical, le geste reste à la page ; vers la droite, il tire le tiroir
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) depart = null;
+        if (!depart || dx < 12 || dx < Math.abs(dy) * 1.2) return;
+        suit = true;
+        setTire('suit');
+      }
+      course ||= largeur();
+      fait = Math.max(0, course ? Math.min(dx, course) : dx);
+      place.current?.style.setProperty('--tire', `${fait}px`);
+    };
+    const lacher = (e: TouchEvent) => {
+      if (!depart || !suit) {
+        depart = null;
+        return;
+      }
+      const vite = fait / Math.max(e.timeStamp - depart.t, 1) > 0.5;
+      depart = null;
+      if (vite || fait > (course || largeur()) * 0.35) {
+        ouvrirTiroir(true, true);
+        setTire('');
+      } else {
+        place.current?.style.setProperty('--tire', '0px');
+        setTire('lache');
+      }
+    };
+    window.addEventListener('touchstart', toucher, { passive: true });
+    window.addEventListener('touchmove', glisser, { passive: true });
+    window.addEventListener('touchend', lacher);
+    window.addEventListener('touchcancel', lacher);
+    return () => {
+      window.removeEventListener('touchstart', toucher);
+      window.removeEventListener('touchmove', glisser);
+      window.removeEventListener('touchend', lacher);
+      window.removeEventListener('touchcancel', lacher);
+    };
+  }, [etroit, tiroir, ouvrirTiroir]);
+
+  // Une page rappelée rouvre ses fenêtres réduites ; le tiroir se referme
+  const lien = (slug: string, icone: ReactNode, titre = titreDe(slug), classe = 'bl-lien') => (
+    <LienIllusion key={slug} vers={slug} className={classe} title={rail ? titre : undefined} aria-current={ici === slug ? 'page' : undefined}
+      onClick={() => { rouvrirPage(slug); fermer(); }}>
+      {icone}
+      <span className="bl-lib">{titre}</span>
+    </LienIllusion>
+  );
+  // Montrée ici : chez elle sans être réduite, ou invitée sur cette page
+  const montreeIci = (page: string, fen: string) => {
+    const e = reduites.find((x) => x.cle === `${page}/${fen}`);
+    return page === ici ? !e?.reduite : !!e && e.hote === ici && !e.reduite;
+  };
+  // Tablette et téléphone : une page à la fois, la principale d'une autre y mène
+  const ouvrirPrincipale = (page: string, r: Reduite | undefined, allumee: boolean) => {
+    if (!ici) return;
+    const fen = r?.fen ?? document.querySelector<HTMLElement>('.coquille.dock > [data-principal]')?.dataset.fen;
+    if (allumee) {
+      if (fen) reduire({ cle: `${page}/${fen}`, page, fen, titre: titreDe(page), principal: true });
+    } else if (page === ici || pc) {
+      if (r?.reduite) restaurer(r.cle, ici);
+      else demander({ page, cle: null });
+    } else {
+      rouvrirPage(page);
+      ouvrirIllusion(page);
+    }
+    fermer();
+  };
+  // Éclairé, un clic le réduit ; grisé, il s'ouvre ici, seul (sur PC)
+  const ouvrirSous = (page: string, s: SousOnglet, allume: boolean) => {
+    if (allume && s.fen) reduire({ cle: `${page}/${s.fen}`, page, fen: s.fen, titre: s.label ?? s.fen });
+    else {
+      demander({ page, cle: s.cle, objet: s.objet });
+      if (page !== ici && !pc) ouvrirIllusion(page);
+    }
+    fermer();
+  };
+  // Page montée : elle ferme l'onglet ; sinon il quitte ce qu'elle garde
+  const fermerSous = (page: string, s: SousOnglet) => {
+    if (page === ici || reduites.some((e) => e.page === page && e.hote === ici)) return demander({ page, cle: s.cle, objet: s.objet, fermer: true });
+    const sv = souvenirs[page];
+    if (sv) retirerGarde(sv.dock, s.cle, s.objet);
+    if (s.fen) oublier(`${page}/${s.fen}`);
+    retirerSouvenir(page, s.k);
+  };
+  // Une autre fenêtre réduite (le détail d'un appel) : rouverte chez elle
+  const ouvrirAutre = (r: Reduite) => {
+    restaurer(r.cle, r.page);
+    if (r.page !== ici) ouvrirIllusion(r.page);
+    fermer();
+  };
+  const fermerAutre = (r: Reduite) => {
+    if (r.page === ici) document.querySelector<HTMLElement>(`.coquille.dock > [data-fen="${r.fen}"]:not([data-cle]) > .f-ctrl [title="Fermer"]`)?.click();
+    oublier(r.cle);
+  };
+  // Onglets par provenance : la page affichée d'abord, puis les autres
+  const groupes = [...new Set([...(ici ? [ici] : []), ...reduites.map((r) => r.page), ...Object.keys(souvenirs)])];
+  // Catégories repliées : leurs fenêtres restent ouvertes, seule la liste se cache
+  const [repliees, setRepliees] = useState<string[]>([]);
+  // Outils : accueil, barre, écart, vue ; dans le logiciel, posés dans la bande
+  const outils = (
+    <div className="bl-outils">
+      <button type="button" className="bl-outil" title="Accueil" aria-label="Revenir à l'accueil d'Ovrane" onClick={accueil}>
+        {ICONES.maison}
+      </button>
+      <button type="button" className="bl-outil bl-reduire" title={rail ? 'Déplier' : 'Réduire'} aria-label={rail ? 'Déplier la barre' : 'Réduire la barre'}
+        onClick={() => (etroit ? (tiroir ? fermer() : ouvrirTiroir(true)) : replier(!repliee))}>
+        {ICONES.panneau}
+      </button>
+      {pc && (
+        <button type="button" className="bl-outil" title="Fenêtres écartées" aria-label="Fenêtres écartées" aria-pressed={disposition === 'ecart'}
+          onClick={() => useApparence.getState().choisirDisposition(disposition === 'ecart' ? 'fixe' : 'ecart')}>
+          {ICONES.ecart}
+        </button>
+      )}
+      <div className="bl-vues" role="group" aria-label="Contenu de la barre">
+        <button type="button" title="Pages" aria-label="Pages" aria-pressed={vue === 'pages'} onClick={() => voir('pages')}>
+          {ICONES.liste}
+        </button>
+        <button type="button" title="Onglets ouverts" aria-label="Onglets ouverts" aria-pressed={vue === 'onglets'} onClick={() => voir('onglets')}>
+          {ICONES.onglets}
+        </button>
+      </div>
+      {/* Dans la bande, Réduire ferme déjà le tiroir : les outils ne bougent pas */}
+      {ouvert && !bande && (
+        <button type="button" className="bl-fermer" title="Fermer" aria-label="Fermer la barre" onClick={fermer}>
+          {ICONES.croix}
+        </button>
+      )}
+    </div>
+  );
+
+  return (
+    <>
+      <div ref={place} data-tire={tire || undefined}
+        className={`barre-place${rail ? ' rail' : ''}${ouvert ? ' tiroir' : ''}${ouvert && auDoigt ? ' au-doigt' : ''}${ouvert && fermeture ? ' fermeture' : ''}`}>
+        {bande && outils}
+        <Verre as="aside" className="barre-laterale" aria-label="Illusion"
+          onAnimationEnd={(e: React.AnimationEvent) => e.target === e.currentTarget && e.animationName === 'bl-sortie' && ouvrirTiroir(false)}>
+          {!bande && outils}
+          <div className="bl-tete">
+            {versHub ? (
+              <button type="button" className="bl-marque" title="Ovrane" aria-label="Illusion : revenir à Ovrane" onClick={() => { fermer(); revenirAuHub(); }}>
+                {LOGO}<span className="bl-titre">Illusion</span>
+              </button>
+            ) : (
+              <LienIllusion vers="accueil" className="bl-marque" title="Tableau de bord" aria-label="Illusion : tableau de bord" onClick={fermer}>
+                {LOGO}<span className="bl-titre">Illusion</span>
+              </LienIllusion>
+            )}
+            {!bande && <FlechesHistoire className="bl-histoire" />}
+          </div>
+          {vue === 'pages' ? (
+            <nav className="bl-defile" aria-label="Pages d'Illusion">
+              {/* Le tableau de bord d'abord, puis l'Activité, puis les pages */}
+              {lien(...PAGES[0])}
+              {lien('activite', ICONES.veilles)}
+              {PAGES.slice(1).map(([slug, icone]) => lien(slug, icone))}
+              {compte.admin && <span className="bl-sep">Administration</span>}
+              {compte.admin && ADMINISTRATION.map((p) => lien(p.slug, ICONES_ADMIN[p.slug], p.titre))}
+            </nav>
+          ) : (
+            <div className="bl-defile">
+              {groupes.map((page) => {
+                const principale = reduites.find((r) => r.page === page && r.principal);
+                // Fermée par sa croix, la principale quitte la liste jusqu'au retour
+                const avecPrincipale = !fermees.includes(page);
+                const allumee = page === ici ? !principale?.reduite : !!principale && principale.hote === ici && !principale.reduite;
+                const sous = souvenirs[page]?.liste ?? [];
+                const autres = reduites.filter((r) => r.page === page && !r.principal && !r.fen.startsWith('panneau'));
+                if (!avecPrincipale && !sous.length && !autres.length) return null;
+                const repliee = repliees.includes(page);
+                return (
+                  <section key={page} className="bl-groupe" aria-label={titreDe(page)}>
+                    <button type="button" className="bl-tete-groupe" aria-expanded={!repliee} title={repliee ? 'Déplier' : 'Replier'}
+                      onClick={() => setRepliees((l) => (repliee ? l.filter((x) => x !== page) : [...l, page]))}>
+                      <span className="bl-lib">{titreDe(page)}</span>
+                      {ICONES.chevron}
+                    </button>
+                    {!repliee && (
+                      <ul className="cartes-ouvertes" aria-label="Onglets ouverts">
+                        {avecPrincipale && (
+                          <li className={`carte-ouverte principale ${allumee ? 'montree' : 'eteinte'}`}>
+                            <button type="button" className="co-ouvrir" title={rail ? titreDe(page) : undefined} onClick={() => ouvrirPrincipale(page, principale, allumee)}>
+                              <span className="co-ic" aria-hidden="true">{ICONE_PAGE[page] ?? ICONES.onglets}</span>
+                              <span className="co-nom">{titreDe(page)}</span>
+                            </button>
+                            <button type="button" className="co-fermer" title="Fermer l'onglet" aria-label={`Fermer ${titreDe(page)}`} onClick={() => fermerPrincipale(page)}>
+                              {ICONES.croix_dock}
+                            </button>
+                          </li>
+                        )}
+                        {sous.map((s) => {
+                          const allume = !!s.fen && montreeIci(page, s.fen);
+                          return (
+                            <li key={s.k} className={`carte-ouverte ${allume ? 'montree' : 'eteinte'}${s.cle === `fiche-${page.replace(/s$/, '')}` ? ' meme-categorie' : ''}`}>
+                              <button type="button" className="co-ouvrir" title={rail ? s.label : undefined} onClick={() => ouvrirSous(page, s, allume)}>
+                                {s.objet === undefined ? <span className="co-ic" aria-hidden="true">{iconeDe(s.cle)}</span> : isValidElement(s.pastille) ? s.pastille : (
+                                  <span className={`co-hexa ${s.pastille?.classe ?? ''}`} aria-hidden="true">
+                                    {s.pastille?.initiales ?? (s.label ?? '').split(/[\s·]+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join('').toUpperCase()}
+                                  </span>
+                                )}
+                                <span className="co-nom">{typeof s.titre === 'string' ? sansCategorie(s.titre, page) : s.titre}</span>
+                              </button>
+                              <button type="button" className="co-fermer" title="Fermer l'onglet" aria-label={`Fermer ${s.label ?? "l'onglet"}`} onClick={() => fermerSous(page, s)}>
+                                {ICONES.croix_dock}
+                              </button>
+                            </li>
+                          );
+                        })}
+                        {autres.map((r) => (
+                          <li key={r.cle} className="carte-ouverte eteinte">
+                            <button type="button" className="co-ouvrir" title={rail ? r.titre : undefined} onClick={() => ouvrirAutre(r)}>
+                              <span className="co-ic" aria-hidden="true">{iconeDe(r.sorte)}</span>
+                              <span className="co-nom">{sansCategorie(r.titre, page)}</span>
+                            </button>
+                            <button type="button" className="co-fermer" title="Fermer l'onglet" aria-label={`Fermer ${r.titre}`} onClick={() => fermerAutre(r)}>
+                              {ICONES.croix_dock}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          )}
+          <div className="bl-pied">
+            {lien('reglages', ICONES.curseurs)}
+            <LienIllusion vers="compte" className="bl-lien" title={rail ? nom : undefined} aria-current={ici === 'compte' ? 'page' : undefined} onClick={fermer}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {lu?.photo ? <img className="bl-avatar" src={lu.photo} alt="" /> : <span className="bl-avatar" aria-hidden="true">{initialesDe(nom)}</span>}
+              <span className="bl-lib">{nom}</span>
+            </LienIllusion>
+          </div>
+        </Verre>
+      </div>
+      {ouvert && <div className={`bl-voile${fermeture ? ' fermeture' : ''}`} aria-hidden="true" onClick={fermer} />}
+    </>
+  );
+}

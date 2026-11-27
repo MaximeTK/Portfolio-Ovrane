@@ -1,79 +1,160 @@
 /* Fiche d'une offre partagée par les pages qui en montrent une. */
-.ov .avis-fiche{margin:0 0 12px !important;padding:6px 10px;border-left:2px solid rgb(var(--encre) / .6);background:rgb(var(--encre) / .06);font-size:var(--t-corps,12px);line-height:1.4;color:rgb(var(--encre));overflow-wrap:anywhere}
+.ov .avis-fiche{margin:0 0 12px !important;padding:6px 10px;border-left:2px solid rgb(var(--encre) / var(--opaque, .6));background:rgb(var(--encre) / .06);font-size:var(--t-corps,12px);line-height:1.4;color:rgb(var(--encre));overflow-wrap:anywhere}
 .ov .avis-fiche.erreur{border-left-color:rgb(var(--rouge-3));background:rgb(var(--rouge-3) / .08);color:rgb(var(--rouge-2))}
 .ov .fiche-offre .refus,.ov .saisies-f .refus{color:rgb(var(--rouge))}
-.ov .fiche-offre .def .d{font-size:var(--t-corps,12px)}
 .ov .fiche-offre .lien{font:inherit;cursor:pointer;overflow-wrap:anywhere}
-/* Fiche à onglets : tête et onglets fixes, seule la vue choisie défile. */
+/* Tête, résumé et onglets fixes ; seule la vue choisie défile. */
 .ov .p-vue>.f-corps:has(>.fiche-offre){display:flex;flex-direction:column;padding:0}
-.ov .fiche-offre{flex:1;min-height:0;display:flex;flex-direction:column}
-.ov .fiche-offre>.f-tete{flex:none;margin:0;padding:16px 16px 0}
-.ov .fiche-offre .ent-fo{font-weight:500;color:var(--texte)}
-/* Statut : pastille teintée de la couleur du suivi, son point en tête. */
-.ov .statut-fo{display:inline-flex;align-items:center;gap:8px;min-height:28px;padding:0 12px;background:color-mix(in srgb,var(--c,var(--texte-2)) 14%,transparent);font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--c,var(--texte-2));white-space:nowrap}
-.ov .statut-fo::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:currentColor}
-.ov:not(.th-plein) .statut-fo::before{box-shadow:0 0 6px currentColor}
-.ov.th-plein .statut-fo{border-radius:8px}
-.ov .statut-fo.s-vert{--c:var(--c-envoi)}.ov .statut-fo.s-jaune{--c:var(--c-afaire)}.ov .statut-fo.s-orange{--c:var(--c-relance)}
-.ov .statut-fo.s-bleu{--c:var(--c-reponse)}.ov .statut-fo.s-rouge{--c:var(--c-refus)}
-/* Onglets : soulignés comme ceux du panneau, posés sur un filet. */
-.ov .onglets-fo{flex:none;display:flex;flex-wrap:wrap;margin-top:8px;padding:0 4px;border-bottom:1px solid var(--filet)}
-.ov .onglet-fo{position:relative;min-height:48px;padding:0 12px;border-radius:24px;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte-2);white-space:nowrap;transition:background-color .15s var(--courbe)}
-.ov .onglet-fo:hover{background:var(--surface-moyenne)}
-.ov .onglet-fo[aria-selected=true]{color:var(--primaire)}
-.ov .onglet-fo[aria-selected=true]::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--primaire)}
-/* Vue d'un onglet : sections empilées à 20 px, sans marge propre. */
-.ov .vue-fo{flex:1;min-height:0;display:flex;flex-direction:column;gap:20px;overflow-x:hidden;overflow-y:auto;padding:16px}
-.ov .vue-fo[hidden]{display:none}
-@supports not selector(::-webkit-scrollbar){.ov.trame .vue-fo{scrollbar-width:thin;scrollbar-color:rgb(var(--encre) / .28) transparent}}
-.ov.trame .fiche-offre .vue-fo>.section-f+.section-f{margin-top:0}
-.ov .fiche-offre .vue-fo>.texte-f{margin-bottom:0 !important}
+.ov .fiche-offre{flex:1;min-height:0;display:flex;flex-direction:column;container-type:inline-size}
+.ov .fiche-offre>.avis-fiche{margin:0 16px 12px !important}
+/* Teinte d'une étape : hexagones, néon, parcours, fiches ouvertes. */
+.ov .o-file{--t:var(--c-offres)}.ov .o-env{--t:var(--c-envoi)}.ov .o-main{--t:var(--c-afaire)}.ov .o-ech{--t:var(--c-echec)}
+.ov :is(.o-inad,.o-eca,.o-neutre){--t:var(--neutre)}.ov .o-entretien{--t:var(--c-entretien)}.ov .o-arep{--t:var(--c-reponse)}
+.ov .o-refus{--t:var(--c-refus)}.ov .o-relancee{--t:var(--c-relance)}
+/* Tête : l'intitulé sur deux lignes, l'entreprise, le néon. */
+.ov .fo-tete .fe-titre h3{display:-webkit-box;white-space:normal;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.ov .fo-tete .ent-fo{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:.8125rem;line-height:1.125rem;color:var(--texte-2)}
+.ov.trame .fo-tete button.ent-fo{display:inline;min-height:0;min-width:0;padding:0;color:var(--texte-2);text-decoration:underline;text-underline-offset:2px}
+.ov .fiche-offre .fo-tete .eo{flex:none;color:var(--t)}
+
+/* Résumé : lieu, contrat, source, date ; le parcours ; le geste. */
+.ov .cote-fo{flex:none;display:flex;flex-direction:column;gap:14px;padding:4px 16px 16px}
+.ov .faits-fo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0}
+.ov .faits-fo>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ov .faits-fo dd{margin:0;font-size:.875rem;line-height:1.25rem;color:var(--texte);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container (min-width:560px){.ov .faits-fo{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ov .pas-fo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none}
+.ov .pas-fo>li{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov .pas-fo>li::before{content:"";flex:none;height:3px;background:var(--filet)}
+.ov .pas-fo>li:is(.fait,.ici)::before{background:var(--t)}
+.ov .pas-fo>li.ici{color:var(--t)}
+.ov .pas-fo>li.clos::before{background:repeating-linear-gradient(90deg,var(--contour) 0 4px,transparent 4px 8px)}
+.ov:is(.th-verre,.th-sombre) .pas-fo>li.ici::before{box-shadow:0 0 8px var(--t)}
+.ov.th-plein .pas-fo>li::before{border-radius:2px}
+.ov.sans-lueur .pas-fo>li.ici::before{box-shadow:none}
+/* Le geste de l'étape en plein, puis son voisin ; seul, il prend tout. */
+.ov .gestes-fo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.ov .gestes-fo>:only-child{grid-column:1 / -1}
+.ov.trame .fiche-offre .fo-geste{justify-content:center;gap:8px;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--contour);font-size:.875rem;font-weight:500;color:var(--texte);text-decoration:none}
+.ov.trame .fiche-offre .fo-geste:hover{background:var(--surface-moyenne);color:var(--texte)}
+.ov.trame .fiche-offre .fo-geste.fort{border-color:var(--primaire);background:var(--primaire);color:var(--sur-primaire)}
+.ov.trame .fiche-offre .fo-geste.fort:hover{background:color-mix(in srgb,var(--primaire) 86%,var(--surface));color:var(--sur-primaire)}
+.ov.trame .fiche-offre .fo-geste.ecarter{border-style:dashed}
+.ov.th-verre .fiche-offre .fo-geste{border-color:rgb(var(--encre) / var(--opaque, .3));border-radius:0;background:rgb(var(--noir) / .25)}
+.ov.th-verre .fiche-offre .fo-geste.fort{border-color:var(--primaire);background:var(--primaire);box-shadow:0 0 14px rgb(var(--encre) / .35)}
+.ov.th-sombre .fiche-offre .fo-geste.fort{box-shadow:0 0 14px rgb(var(--encre) / .35)}
+.ov.th-verre .fiche-offre .fo-geste .ico{background:none;color:inherit}
+.ov.sans-lueur .fiche-offre .fo-geste.fort{box-shadow:none}
+.ov.trame .fiche-offre .fo-geste:disabled,.ov.trame .fiche-offre .fo-geste.fort:disabled{border-color:var(--filet);background:none;color:var(--contour);box-shadow:none}
+
+/* Onglets de la fiche entreprise, resserrés si la fiche est étroite. */
+@container (max-width:479px){.ov .fiche-offre .onglet-fe{padding:0 8px}.ov .fiche-offre .onglet-fe[aria-selected=true]::after{left:8px;right:8px}}
+@container (max-width:379px){.ov .fiche-offre .onglet-fe{gap:5px;padding:0 6px;font-size:.8125rem}.ov .fiche-offre .onglet-fe[aria-selected=true]::after{left:6px;right:6px}}
+.ov.trame .fiche-offre .vue-fe>.section-f+.section-f{margin-top:0}
+.ov .fiche-offre .vue-fe>.texte-f{margin-bottom:0 !important}
 .ov .fiche-offre .section-f>h3{display:flex;align-items:center;gap:8px}
-.ov .fiche-offre .reponse-fo{margin-left:auto;font-size:.875rem;font-weight:400}
 .ov .fiche-offre .section-f>.action{margin:4px 0 0 -8px}
-.ov .actions-fo{display:flex;flex-wrap:wrap;gap:4px;margin:0 -8px}
-/* Aperçu en deux colonnes ; les compétences sur une seule. */
-.ov.trame .fiche-offre .grille-fiche{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.ov.trame .fiche-offre .competences-fo .grille-fiche{grid-template-columns:minmax(0,1fr)}
-.ov.trame .fiche-offre .def .lien{min-height:0}
-/* Documents envoyés : un en-tête, puis une ligne par pièce et son geste. */
-.ov.trame .fiche-offre .docs-fo>h3{min-height:48px;margin:0;border-top:1px solid var(--filet)}
-.ov .pieces-fo>li{display:flex;align-items:center;gap:12px;min-height:52px}
-.ov .pieces-fo>li>svg{flex:none;width:20px;height:20px;color:var(--texte-2)}
-.ov .nom-fo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.ov.trame .fiche-offre .nom-fo .lien{display:block;align-self:flex-start;max-width:100%;min-height:0;overflow:hidden;text-align:left;text-overflow:ellipsis;white-space:nowrap}
-/* Compétence manquante : lilas, la coche dit qu'elle est ajoutée. */
-.ov .puce.ajoutee{border-color:rgb(var(--violet) / .55);color:rgb(var(--violet))}
+.ov .fiche-offre .rangs-fo .lib-champ{flex:none}
+.ov .fiche-offre .rangs-fo .d{min-width:0;text-align:right;overflow-wrap:anywhere;color:var(--texte)}
+.ov .fiche-offre .rangs-fo .lien.d{color:var(--primaire)}
+/* Liens fléchés vers le profil de CV ou la recherche. */
+.ov .fiche-offre .vers-fo{gap:6px}
+.ov .fiche-offre .vers-fo svg{flex:none;width:12px;height:12px;color:var(--texte-2)}
+.ov .fiche-offre .vers-fo:hover svg{color:inherit}
+.ov .fiche-offre label>.vers-fo{display:inline-flex;min-height:0;min-width:0;margin-left:8px;vertical-align:-1px}
+
+/* Annonce : le texte, puis la page de l'offre et la fiche entreprise. */
+.ov .annonce-f{white-space:pre-wrap}
+.ov .fiche-offre .note-fo{margin:-12px 0 0;font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov .liens-fo{display:flex;flex-wrap:wrap;gap:8px}
+.ov.trame .fiche-offre .liens-fo .action{padding:0 14px;border:1px solid var(--contour);text-decoration:none}
+.ov.th-verre .fiche-offre .liens-fo .action{border-color:rgb(var(--encre) / var(--opaque, .3));border-radius:0;background:rgb(var(--noir) / .25)}
+
+/* Candidature : pièces jointes en cadres, profil, champs remplis. */
+.ov .pieces-fo{display:flex;flex-direction:column;gap:8px}
+.ov .pieces-fo>li{display:flex;align-items:center;gap:12px;min-height:58px;padding:0 4px 0 12px;border:1px solid var(--contour)}
+.ov.th-plein .pieces-fo>li{border-radius:8px}
+.ov.th-verre .pieces-fo>li{border-color:rgb(var(--encre) / var(--opaque, .3));background:rgb(var(--noir) / .25)}
+.ov .pieces-fo>li.attente{border-style:dashed;border-color:var(--filet);background:none;color:var(--texte-2)}
+.ov .pieces-fo .ico-fo{display:grid;place-items:center;flex:none;width:32px;height:38px;border:1px solid var(--filet)}
+.ov.th-plein .pieces-fo .ico-fo{border-radius:6px}
+.ov .pieces-fo .ico-fo svg{width:16px;height:16px}
+.ov .nom-fo{flex:1;display:flex;flex-direction:column;min-width:0}
+.ov .nom-fo>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov .nom-fo .p-nom{font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte)}
+.ov .pieces-fo>li.attente .p-nom{color:var(--texte-2)}
+.ov .nom-fo .p-det{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov .fiche-offre .comp-fo{margin-top:12px}
 .ov .fiche-offre .liste-f>li{flex-wrap:wrap;row-gap:0;padding:4px 0}
 .ov .fiche-offre .liste-f .lien-d{margin-left:12px}
-.ov .annonce-f{white-space:pre-wrap}
 /* Ce qui a été saisi : question, valeur, origine et signalement. */
-.ov .saisies-f .q{flex:1 1 100%;color:rgb(var(--encre) / .7);font-size:var(--t-petit,11.5px)}
+.ov .saisies-f .q{flex:1 1 100%;color:rgb(var(--encre) / var(--opaque, .7));font-size:var(--t-petit,11.5px)}
 .ov .saisies-f .v{flex:1;min-width:0;overflow-wrap:anywhere}
 .ov .saisies-f .d{margin-left:0}
+
+/* Suivi : l'historique de la fiche entreprise, le mail sous son évènement. */
+.ov .fiche-offre .histo-fe>li>span{overflow-wrap:anywhere}
+.ov .mail-fo{display:flex;align-items:center;gap:8px;min-width:0;margin-top:4px;padding:2px 2px 2px 10px;border:1px solid var(--filet);font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov.th-plein .mail-fo{border-radius:8px}
+.ov .mail-fo>svg{flex:none;width:14px;height:14px}
+.ov .mail-fo>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Les trois points du mail : détacher, ou rattacher par une recherche. */
+.ov .mail-fo .mail-menu{flex:none}
+.ov .mail-menu .menu{min-width:260px;max-width:min(340px,80vw)}
+.ov .mail-menu .menu-liste{max-height:264px}
+.ov .mail-menu .menu-option>svg{flex:none;width:16px;height:16px}
+.ov .mm-recherche{display:flex;align-items:center;gap:8px;min-height:40px;margin:0 8px 6px;padding:0 12px;border:1px solid var(--filet);color:var(--texte-2)}
+.ov.th-plein .mm-recherche{border-color:transparent;border-radius:20px;background:var(--recherche)}
+.ov.th-verre .mm-recherche{background:rgb(var(--noir) / .25)}
+.ov .mm-recherche svg{flex:none;width:16px;height:16px}
+.ov .mm-recherche input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:.875rem;color:var(--texte)}
+.ov .mm-recherche input:focus{outline:none}
+.ov .mail-menu .mm-offre{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;height:auto;min-height:48px;padding-top:4px;padding-bottom:4px}
+.ov .mm-offre>*{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov .mm-offre small{font-size:.75rem;color:var(--texte-2)}
+.ov .mm-vide{margin:6px 16px;font-size:.8125rem;color:var(--texte-2)}
+
+/* Détails : les rangs, puis les contacts et leur recherche à droite. */
+.ov .tete-fo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.ov .fiche-offre .tete-fo>h3{margin:0}
+.ov.trame .fiche-offre .chercher-fo{flex:none;min-height:40px;padding:0 12px;border:1px solid var(--contour);font-size:.8125rem}
+.ov.th-verre .fiche-offre .chercher-fo{border-color:rgb(var(--encre) / var(--opaque, .3));border-radius:0;background:rgb(var(--noir) / .25)}
+.ov .contacts-l{display:flex;flex-direction:column}
+.ov .contacts-l>li{display:flex;align-items:center;gap:12px;min-height:52px;border-top:1px solid var(--filet)}
+.ov .contacts-l>li:first-child{border-top:0}
+.ov .contacts-l .c-txt{flex:1;display:flex;flex-direction:column;min-width:0}
+.ov .contacts-l .c-nom{font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte)}
+.ov .contacts-l .c-titre{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+
+/* Admin : les mesures en tuiles, puis les coûts par poste. */
+.ov .mesures-fo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.ov .mesures-fo>div{display:flex;flex-direction:column;min-width:0;padding:8px 10px;border:1px solid var(--filet)}
+.ov.th-plein .mesures-fo>div{border-radius:8px}
+.ov .mesures-fo b{font-size:.9375rem;font-weight:500;line-height:1.375rem;color:var(--texte);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov .mesures-fo span{font-size:.75rem;line-height:1rem;color:var(--texte-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:379px){.ov .mesures-fo{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 /* Préparation : un onglet par interlocuteur, questions cochées. */
 .ov .onglets-q{display:flex;flex-wrap:wrap;gap:0 18px;margin-bottom:6px}
 .ov .onglets-q .filtre+.filtre{margin-left:0}
 .ov .onglets-q .compteur{margin-left:4px}
 .ov .questions-q{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
 .ov .questions-q ul{display:flex;flex-direction:column;gap:4px;margin:4px 0 0 18px}
-.ov .noeud-q{display:flex;gap:8px;width:100%;padding:4px 0;text-align:left;font-size:var(--t-corps,12px);line-height:1.35;color:rgb(var(--encre) / .9)}
-.ov .noeud-q small{display:block;font-size:var(--t-petit,10.5px);color:rgb(var(--encre) / .55)}
+.ov .noeud-q{display:flex;gap:8px;width:100%;padding:4px 0;text-align:left;font-size:var(--t-corps,12px);line-height:1.35;color:rgb(var(--encre) / var(--opaque, .9))}
+.ov .noeud-q small{display:block;font-size:var(--t-petit,10.5px);color:rgb(var(--encre) / var(--opaque, .55))}
 .ov .marque-q{flex:none;width:14px;text-align:center}
 .ov .noeud-q.etat-parcouru .marque-q{color:rgb(var(--vert))}.ov .noeud-q.etat-non .marque-q{color:rgb(var(--rouge))}
-.ov .reponse-q{margin-left:22px;font-size:var(--t-petit,11.5px);color:rgb(var(--encre) / .75)}
+.ov .reponse-q{margin-left:22px;font-size:var(--t-petit,11.5px);color:rgb(var(--encre) / var(--opaque, .75))}
 .ov .reponse-q>summary{cursor:pointer}
 .ov .reponse-q>p{margin-top:4px !important}
 .ov .liste-q{margin:4px 0 10px;padding-left:14px;list-style:square;font-size:var(--t-corps,12px);line-height:1.45}
-/* Ajout d'une compétence au profil : titre, profil visé, champs et gestes. */
-.ov .titre-ajout{margin-bottom:8px;font-size:14px;font-weight:600;line-height:1.3}
-.ov .actions-ajout{display:flex;justify-content:flex-end;gap:22px;margin-top:6px}
 
 /* Thèmes plats : avis teintés, textes seconds lisibles, annonce à l'encre. */
 .ov.trame .fiche-offre .refus,.ov.trame .saisies-f .refus{color:var(--erreur)}
-.ov.trame .fiche-offre .def .d{font-size:.875rem}
 .ov.trame .fiche-offre .annonce-f{color:var(--texte)}
-.ov.trame .puce.ajoutee{border-color:var(--primaire);background:var(--primaire-doux);color:var(--sur-primaire-doux)}
+/* Manquante à l'envoi, ajoutée au profil depuis : bleue. */
+.ov.trame .puce.ajoutee{background:var(--info-doux);border-color:var(--info-doux);color:var(--info)}
+.ov.th-verre .puce.ajoutee{background:rgb(var(--bleu) / .12);border-color:rgb(var(--bleu) / .3);color:rgb(var(--bleu))}
 .ov.trame .saisies-f .q{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
 /* Préparation : questions en 14 px, réponses et notes en texte second. */
 .ov.trame .onglets-q{gap:0 4px;margin-bottom:8px}
@@ -83,5 +164,3 @@
 .ov.trame .noeud-q.etat-non .marque-q{color:var(--erreur)}
 .ov.trame .reponse-q{font-size:.875rem;line-height:1.25rem;color:var(--texte-2)}
 .ov.trame .liste-q{font-size:.875rem;line-height:1.25rem}
-.ov.trame .titre-ajout{font-size:1rem;font-weight:500;line-height:1.5rem}
-.ov.trame .actions-ajout{gap:4px}

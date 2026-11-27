@@ -8,7 +8,7 @@ import {
   type Champ, type ChampSchema, type Forme, type Rubrique,
 } from './champs';
 import { Action } from '../../elements/Action';
-import { Champ as ChampFormulaire, ChampSaisie, LibelleValeur, Puces } from '../../elements/Champ';
+import { Champ as ChampFormulaire, ChampSaisie, Puces, LIMITES } from '../../elements/Champ';
 import { Poignee, deplacer, moitieAvant } from '../../elements/glisser';
 import { ICONES } from '../../elements/icones';
 import { sansJson } from '../../elements/format';
@@ -33,6 +33,8 @@ const neuf = () => ++uid;
 const texte = (v: unknown) => (v === undefined || v === null ? '' : String(v));
 const decouper = (v: string, sep: string) => v.split(sep).map((x) => x.trim()).filter(Boolean);
 const estObjet = (v: unknown): v is Profil => typeof v === 'object' && v !== null && !Array.isArray(v);
+// Ce que JADE a fait d'une donnée, en attendant la vraie
+const SORTES: Record<string, string> = { deduite: 'Déduite', inventee: 'Inventée' };
 
 /* ------------------------------------------------- rédiger, pas remplir */
 
@@ -253,7 +255,10 @@ function Riche({ id, initiale, exemple, libelle, changer }: { id: string; initia
         </label>
       </div>
       <div ref={zone} id={id} className="zone-r" contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true"
-        aria-label={libelle} data-exemple={exemple} onInput={(e) => changer(e.currentTarget.innerHTML)} />
+        aria-label={libelle} data-exemple={exemple} data-max={LIMITES.texte} onInput={(e) => changer(e.currentTarget.innerHTML)}
+        // Une zone rédigée tient en un texte borné : frappe et collage s'y arrêtent
+        onBeforeInput={(e) => (e.currentTarget.textContent ?? '').length >= LIMITES.texte && e.preventDefault()}
+        onPaste={(e) => (e.currentTarget.textContent ?? '').length + e.clipboardData.getData('text').length > LIMITES.texte && e.preventDefault()} />
     </div>
   );
 }
@@ -293,7 +298,7 @@ function ChampLieu({ id, valeur, portee, exemple, changer, choisir }: { id: stri
   };
   return (
     <div className="champ-lieu">
-      <input id={id} className="saisie" type="text" value={valeur} placeholder={exemple} autoComplete="off" role="combobox" aria-autocomplete="list"
+      <input id={id} className="saisie" type="text" maxLength={LIMITES.ligne} value={valeur} placeholder={exemple} autoComplete="off" role="combobox" aria-autocomplete="list"
         aria-expanded={lieux.length > 0} aria-controls={`${id}-lieux`} onChange={(e) => saisir(e.target.value)} onBlur={() => setTimeout(() => setLieux([]), 150)}
         onKeyDown={(e) => {
           if (e.key === 'Escape' && lieux.length) {
@@ -328,7 +333,7 @@ function Controle({ id, champ, valeur, changer, choisirLieu, gen }: { id: string
     return <Puces id={id} libelle={champ.libelle} valeurs={decouper(valeur, t === 'lignes' ? '\n' : ',')} invite={champ.exemple ?? 'Ajouter'}
       changer={(v) => changer(v.join(t === 'lignes' ? '\n' : ', '))} />;
   }
-  if (t === 'texte_long') return <textarea id={id} className="saisie" rows={3} value={valeur} placeholder={champ.exemple} onChange={(e) => changer(e.target.value)} />;
+  if (t === 'texte_long') return <textarea id={id} className="saisie" rows={3} maxLength={LIMITES.texte} value={valeur} placeholder={champ.exemple} onChange={(e) => changer(e.target.value)} />;
   if (t === 'choix') {
     return (
       <select id={id} className="saisie" value={valeur} onChange={(e) => changer(e.target.value)}>
@@ -338,7 +343,7 @@ function Controle({ id, champ, valeur, changer, choisirLieu, gen }: { id: string
     );
   }
   if (t === 'lieu') return <ChampLieu id={id} valeur={valeur} portee={champ.portee ?? 'commune'} exemple={champ.exemple} changer={changer} choisir={choisirLieu} />;
-  return <input id={id} className="saisie" type={t === 'nombre' ? 'number' : t === 'email' ? 'email' : 'text'} value={valeur} placeholder={champ.exemple} onChange={(e) => changer(e.target.value)} />;
+  return <input id={id} className="saisie" type={t === 'nombre' ? 'number' : t === 'email' ? 'email' : 'text'} maxLength={LIMITES.ligne} value={valeur} placeholder={champ.exemple} onChange={(e) => changer(e.target.value)} />;
 }
 
 // Le titre d'une entrée : son premier champ, et le deuxième s'il est court
@@ -556,29 +561,31 @@ export function EditeurProfil({ e, nom, nomNeuf, setNomNeuf, etat, completer, ou
   const encarts = (
     <>
       {etat.manquants.length > 0 && (
-        <section className="encart rouge" aria-label="Profil inutilisable">
-          <h3>Ce profil ne peut servir à aucune candidature</h3>
-          <p>Tant que ces champs obligatoires sont vides, aucune candidature ne part avec lui ; la veille continue de récolter ses offres.</p>
+        <section className="encart rouge" aria-label="Profil inutilisable : aucune candidature ne part avec lui">
+          <h3>Champs obligatoires vides<b>{etat.manquants.length}</b></h3>
           <p className="liens">{etat.manquants.map((m) => <button key={m.cle} type="button" className="lien" onClick={() => aller(m.cle)}>{m.libelle}</button>)}</p>
         </section>
       )}
       {etat.a_completer.length > 0 && completer && (
-        <section className="encart" aria-label="À compléter">
-          <h3>À compléter</h3>
-          <p>JADE les a déduites ou inventées en attendant. La vraie valeur servira partout.</p>
+        <section className="encart" aria-label="À compléter : JADE les a déduites ou inventées en attendant">
+          <h3>À compléter<b>{etat.a_completer.length}</b></h3>
+          {/* La valeur de JADE attend dans son champ : la garder, ou la corriger */}
           {etat.a_completer.map((d) => {
             const id = idDe('completer', d.cle);
-            const garder = async () => {
-              if (await completer(d.cle, (completions[d.cle] ?? '').trim())) setCompletions((c) => ({ ...c, [d.cle]: '' }));
-            };
+            const libelle = libelleDonnee(d.cle, schema);
+            const saisi = completions[d.cle] ?? texte(d.valeur);
+            const garder = () => void completer(d.cle, saisi.trim());
             return (
-              <ChampFormulaire pour={id} libelle={libelleDonnee(d.cle, schema)} aide={<>En attendant : « {texte(d.valeur)} », {d.sorte === 'deduite' ? 'déduite' : d.sorte === 'inventee' ? 'inventée' : d.sorte}{d.sites.length ? ` — ${d.sites.join(', ')}` : ''}</>} key={d.cle}>
+              <div key={d.cle} className="ac-i">
+                <label htmlFor={id} className="ac-lib">{libelle}</label>
+                <span className="eo main">{SORTES[d.sorte] ?? d.sorte}</span>
                 <div className="ligne-saisie">
-                  <input id={id} className="saisie" type="text" value={completions[d.cle] ?? ''} onChange={(ev) => setCompletions((c) => ({ ...c, [d.cle]: ev.target.value }))}
+                  <input id={id} className="saisie" type="text" maxLength={LIMITES.ligne} value={saisi} onChange={(ev) => setCompletions((c) => ({ ...c, [d.cle]: ev.target.value }))}
                     onKeyDown={(ev) => ev.key === 'Enter' && garder()} />
-                  <Action onClick={garder}>Enregistrer</Action>
+                  <Action icone={ICONES.coche} title={`Garder cette valeur : ${libelle}`} aria-label={`Garder ${libelle}`} onClick={garder} />
                 </div>
-              </ChampFormulaire>
+                {d.sites.length > 0 && <span className="ac-sites mono">{d.sites.join(' · ')}</span>}
+              </div>
             );
           })}
         </section>
@@ -589,10 +596,9 @@ export function EditeurProfil({ e, nom, nomNeuf, setNomNeuf, etat, completer, ou
   return (
     <section className="editeur ed-profil" aria-label={nom ? `Profil · ${sansJson(nom)}` : 'Nouveau profil de candidature'}>
       <div className="f-corps">
-        {nom ? (
-          <ul className="liste-f nom-profil"><LibelleValeur as="li" libelle="Nom du profil"><span className="d mono">{sansJson(nom)}</span></LibelleValeur></ul>
-        ) : (
-          <ChampSaisie id={`${base}-nom`} libelle="Nom du profil" aide="Un identifiant sera ajouté : « Dev » donne « Dev-1561 »." classeChamp="nom-profil" type="text" placeholder="Dev" value={nomNeuf ?? ''} onChange={(ev) => setNomNeuf?.(ev.target.value)} />
+        {/* Un profil enregistré porte son nom dans l'en-tête de sa fiche */}
+        {!nom && (
+          <ChampSaisie id={`${base}-nom`} libelle="Nom du profil" titre="Un identifiant sera ajouté : « Dev » donne « Dev-1561 »." classeChamp="nom-profil" type="text" placeholder="Dev" value={nomNeuf ?? ''} onChange={(ev) => setNomNeuf?.(ev.target.value)} />
         )}
         {encarts}
         <div className="secs">{saisie.ordre.map(section)}</div>

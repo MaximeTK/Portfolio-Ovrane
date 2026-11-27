@@ -1,0 +1,22 @@
+/* Néons : trait à droite du texte, halos coupés dans les thèmes clairs. */
+
+/* État : le texte puis son trait, sans fond, à la même place partout. */
+.ov .eo{background:none !important}
+.ov.trame:is(.th-verre,.th-plein) .eo{position:relative}
+.ov.trame:is(.th-verre,.th-plein) .eo::before{content:"";position:absolute;top:calc(50% - 6.5px);right:0;left:auto;width:3px;height:13px}
+.ov.trame.th-plein .eo::before{opacity:1}
+.ov.trame.th-clair .eo::before{box-shadow:none}
+
+/* Onglets d'étapes : le texte, son trait, puis le nombre. */
+.ov .trait{order:1;flex:none;width:3px;height:13px;background:var(--t,currentColor)}
+.ov .trait~b{order:2}
+.ov .trait.eca{background:repeating-linear-gradient(var(--t,currentColor) 0 2px,transparent 2px 4px)}
+.ov:is(.th-verre,.th-sombre) .trait:not(.eca){box-shadow:0 0 6px var(--t,currentColor)}
+
+/* Colonne d'état : les néons collés à droite, leurs traits alignés. */
+.ov .col-etat{justify-self:end;text-align:right}
+
+/* Sans lueur : chaque néon garde sa couleur, sans halo coloré. */
+.ov.sans-lueur :is(.eo,.histo-fe>li,.statut-fo,.direct-c)::before,.ov.sans-lueur .fil-actions .encours .phrase::after,
+.ov.sans-lueur :is(.trait,.carre,.voyant,.voyant-ecoute,.voyant-live,.tuile-sorte){box-shadow:none !important}
+.ov.sans-lueur .hexa{text-shadow:none !important}

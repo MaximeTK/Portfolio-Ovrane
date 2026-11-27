@@ -1,271 +1,222 @@
-/* Page Mails : la boîte, sa recherche, ses colonnes et son panneau. */
+/* Page Mails : la boîte, ses natures, ses filtres ; le fil au panneau. */
 
-/* Recherche libre en tête de rangée, comme Offres : elle ne se replie pas. */
-.ov [data-fen=boite] .recherche{display:inline-flex;align-items:center;gap:8px;flex:0 1 340px;min-width:220px;height:34px;margin-right:18px;color:rgb(var(--encre) / .6);cursor:text}
-.ov [data-fen=boite] .recherche svg{flex:none;width:13px;height:13px}
-.ov [data-fen=boite] .recherche input{flex:1;width:auto;min-width:0;height:28px;padding:0;border:0;background:none;font:inherit;font-size:var(--t-corps,12.5px);color:rgb(var(--encre))}
-.ov [data-fen=boite] .recherche input::placeholder{color:rgb(var(--encre) / .6)}
-.ov [data-fen=boite] .recherche input:focus{outline:none}
-.ov [data-fen=boite] .recherche:focus-within{color:rgb(var(--encre))}
+/* Boîte : la barre, puis les natures, les bandes et les mails par jour. */
+.ov [data-page=mails]>[data-fen=boite]{display:flex;flex-direction:column}
+.ov [data-page=mails]>[data-fen=boite] .corps-m{flex:1;min-height:0;display:flex;flex-direction:column;container:boite / inline-size}
+/* Natures : « Toutes », puis une puce par nature, sur une rangée qui défile. */
+.ov [data-page=mails]>[data-fen=boite] .puces-m{flex:none;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 12px 12px;border-bottom:1px solid var(--filet)}
+.ov [data-page=mails]>[data-fen=boite] .puces-m::-webkit-scrollbar{display:none}
+.ov [data-page=mails]>[data-fen=boite] :is(.puces-m,.bande-filtres) .choix{flex:none;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte-2);white-space:nowrap;cursor:pointer}
+.ov [data-page=mails]>[data-fen=boite] .puces-m .choix>b{font-size:.75rem;font-weight:500;opacity:.75}
+.ov [data-page=mails]>[data-fen=boite] :is(.puces-m,.bande-filtres) .choix.actif{color:var(--sur-primaire-doux)}
+.ov [data-page=mails]>[data-fen=boite] :is(.puces-m,.bande-filtres) .choix:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* Filtres : chaque groupe sous son nom, en colonnes qui se suivent. */
+.ov [data-page=mails]>[data-fen=boite] .bande-filtres{flex:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,232px),1fr));align-items:start;gap:14px 20px;max-height:45%;overflow-y:auto;scrollbar-width:none;padding:12px 16px 16px;border-bottom:1px solid var(--filet)}
+.ov [data-page=mails]>[data-fen=boite] .bande-filtres::-webkit-scrollbar{display:none}
+.ov [data-page=mails]>[data-fen=boite] .groupe-m{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ov [data-page=mails]>[data-fen=boite] .groupe-m .rangee{display:flex;flex-wrap:wrap;gap:6px}
+.ov [data-page=mails]>[data-fen=boite] .bande-filtres .champ{min-width:0;margin:0;gap:8px}
+.ov [data-page=mails]>[data-fen=boite] :is(.groupe-m>.cap,.bande-filtres .champ>label){font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
+.ov.trame [data-page=mails]>[data-fen=boite] .bande-filtres .saisie{min-height:40px}
+/* Sélection : le nombre, les gestes, puis la croix à droite. */
+.ov [data-page=mails]>[data-fen=boite] .bande-sel{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:52px;padding:4px 6px 4px 16px;border-bottom:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--primaire);font-size:.875rem;color:var(--texte)}
+.ov [data-page=mails]>[data-fen=boite] .bande-sel .bs-n{margin-right:12px}
+.ov [data-page=mails]>[data-fen=boite] .bande-sel>.f-btn{margin-left:auto}
 
-/* Écoute active : voyant cyan qui bat ; arrêtée, un carré éteint. */
-.ov [data-fen=boite]~[data-fen^=panneau] .voyant-ecoute{flex:none;width:6px;height:6px;margin:0 4px 0 2px;background:var(--accent);box-shadow:0 0 6px var(--accent);animation:ov-pouls 1.4s infinite}
-.ov [data-fen=boite]~[data-fen^=panneau] .voyant-ecoute.arrete{background:none;box-shadow:none;border:1px solid rgb(var(--encre) / .55);animation:none}
-
-/* Colonnes : case et Brouillon fixes, les autres prennent leur contenu. */
-.ov [data-fen=boite] thead th:nth-child(1){width:57px}
-.ov [data-fen=boite] thead th:nth-child(2){width:calc(24px + (100cqw - 931px) / 7)}
-.ov [data-fen=boite] thead th:nth-child(3){width:calc(80px + (100cqw - 931px) / 7)}
-.ov [data-fen=boite] thead th:nth-child(4){width:calc(138px + (100cqw - 931px) / 7)}
-.ov [data-fen=boite] thead th:nth-child(5){width:calc(240px + (100cqw - 931px) / 7)}
-.ov [data-fen=boite] thead th:nth-child(6){width:calc(34px + (100cqw - 931px) / 7)}
-.ov [data-fen=boite] thead th:nth-child(7){width:calc(170px + (100cqw - 931px) / 7)}
-.ov [data-fen=boite] thead th:nth-child(8){width:calc(108px + (100cqw - 931px) / 7)}
-.ov [data-fen=boite] thead th:nth-child(9){width:80px}
-/* Panneau ouvert : PJ, Nature, Sur et Brouillon se retirent, puis la date. */
-@container (max-width:930px){
-  .ov [data-fen=boite] :is(th,td):is(:nth-child(6),:nth-child(7),:nth-child(8),:nth-child(9)){display:none}
-  .ov [data-fen=boite] :is(th,td):nth-child(5){padding-right:12px}
-  .ov [data-fen=boite] thead th:nth-child(2){width:calc(24px + (100cqw - 551px) / 4)}
-  .ov [data-fen=boite] thead th:nth-child(3){width:calc(80px + (100cqw - 551px) / 4)}
-  .ov [data-fen=boite] thead th:nth-child(4){width:calc(138px + (100cqw - 551px) / 4)}
-  .ov [data-fen=boite] thead th:nth-child(5){width:calc(252px + (100cqw - 551px) / 4)}
+/* Un mail par rangée : qui, objet, nature ; date et marques à droite. */
+.ov [data-page=mails]>[data-fen=boite] .defile{overflow-anchor:none}
+.ov [data-page=mails]>[data-fen=boite] .jour-m{padding:16px 16px 6px;font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
+.ov [data-page=mails]>[data-fen=boite] .ligne-m{position:relative;display:grid;grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"h qui date" "h objet marques" "h pied pied";align-items:center;gap:2px 12px;padding:10px 16px;border-bottom:1px solid var(--filet);cursor:pointer}
+.ov [data-page=mails]>[data-fen=boite] .ligne-m:hover{background:var(--surface-basse)}
+.ov [data-page=mails]>[data-fen=boite] .ligne-m.coche{background:var(--selection)}
+.ov [data-page=mails]>[data-fen=boite] .ligne-m.ouverte{background:var(--surface-moyenne);box-shadow:inset 2px 0 0 var(--primaire)}
+.ov [data-page=mails]>[data-fen=boite] .ligne-m:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.ov [data-page=mails]>[data-fen=boite] .ligne-m.attente{cursor:default}
+.ov [data-page=mails]>[data-fen=boite] .ligne-m.attente:hover{background:none}
+/* Non lu : un point allumé devant l'hexagone, le nom et l'objet en gras. */
+.ov [data-page=mails]>[data-fen=boite] .ligne-m.non-lu::before{content:"";position:absolute;left:5px;top:24px;width:6px;height:6px;border-radius:50%;background:var(--primaire)}
+.ov:is(.th-verre,.th-sombre) [data-page=mails]>[data-fen=boite] .ligne-m.non-lu::before{box-shadow:0 0 8px rgb(var(--encre))}
+.ov.sans-lueur [data-page=mails]>[data-fen=boite] .ligne-m.non-lu::before{box-shadow:none}
+.ov [data-page=mails]>[data-fen=boite] .ligne-m.non-lu :is(.m-de,.m-objet){font-weight:700;color:var(--texte)}
+.ov [data-page=mails]>[data-fen=boite] .ligne-m.non-lu .m-date{color:var(--texte)}
+/* L'hexagone coche la rangée : plein de sa teinte, la coche à sa place. */
+.ov [data-page=mails]>[data-fen=boite] .ligne-m>.hexa{grid-area:h;align-self:start;margin-top:2px}
+.ov [data-page=mails]>[data-fen=boite] .m-qui{grid-area:qui;display:flex;align-items:baseline;gap:8px;min-width:0}
+.ov [data-page=mails]>[data-fen=boite] .m-de{flex:none;max-width:70%;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-page=mails]>[data-fen=boite] .m-de .vers{font-weight:400;color:var(--texte-2)}
+.ov [data-page=mails]>[data-fen=boite] .m-ent{min-width:0;font-size:.8125rem;line-height:1.125rem;text-align:left;color:var(--texte-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-page=mails]>[data-fen=boite] button.m-ent:hover{color:var(--texte);text-decoration:underline;text-underline-offset:2px}
+.ov [data-page=mails]>[data-fen=boite] .m-objet{grid-area:objet;min-width:0;font-size:.875rem;line-height:1.25rem;color:var(--texte-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-page=mails]>[data-fen=boite] .m-date{grid-area:date;justify-self:end;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:.75rem;line-height:1rem;color:var(--texte-2);white-space:nowrap}
+.ov [data-page=mails]>[data-fen=boite] .m-marques{grid-area:marques;justify-self:end;display:inline-flex;align-items:center;gap:8px;color:var(--texte-2)}
+.ov [data-page=mails]>[data-fen=boite] .m-pj{display:inline-flex;align-items:center;gap:3px;font-size:.75rem;line-height:1rem}
+.ov [data-page=mails]>[data-fen=boite] .m-pj svg{width:14px;height:14px}
+.ov [data-page=mails]>[data-fen=boite] .m-pj b{font-weight:500}
+.ov [data-page=mails]>[data-fen=boite] .brouillon{display:inline-flex;align-items:center;height:20px;padding:0 6px;border:1px solid var(--contour);font-size:.6875rem;font-weight:500;line-height:1rem;color:var(--texte);white-space:nowrap}
+.ov [data-page=mails]>[data-fen=boite] .brouillon.echec{border-style:dashed;border-color:var(--erreur);color:var(--erreur)}
+.ov [data-page=mails]>[data-fen=boite] .m-pied{grid-area:pied;display:flex;align-items:center;gap:12px;min-width:0;height:20px;overflow:hidden}
+.ov [data-page=mails]>[data-fen=boite] :is(.m-nat,.m-sous){display:inline-flex;align-items:center;gap:12px;min-width:0}
+.ov [data-page=mails]>[data-fen=boite] .m-nat:empty{display:none}
+.ov [data-page=mails]>[data-fen=boite] .vide-m{padding:32px 16px;text-align:center;font-size:.875rem;color:var(--texte-2)}
+/* Boîte large : qui à gauche sur deux lignes, l'objet et la nature à côté. */
+@container boite (min-width:640px){
+  .ov [data-page=mails]>[data-fen=boite] .ligne-m{grid-template-columns:32px minmax(130px,180px) minmax(0,1fr) auto;grid-template-areas:"h qui objet date" "h qui pied marques";column-gap:14px}
+  .ov [data-page=mails]>[data-fen=boite] .ligne-m>.hexa{align-self:center;margin:0}
+  .ov [data-page=mails]>[data-fen=boite] .ligne-m.non-lu::before{top:50%;margin-top:-3px}
+  .ov [data-page=mails]>[data-fen=boite] .m-qui{flex-direction:column;align-items:stretch;gap:2px;align-self:center}
+  .ov [data-page=mails]>[data-fen=boite] .m-de{max-width:none}
 }
-@container (max-width:550px){
-  .ov [data-fen=boite] :is(th,td):nth-child(3){display:none}
-  .ov [data-fen=boite] thead th:nth-child(2){width:30px}
-  .ov [data-fen=boite] thead th:nth-child(4){width:38%}
-  .ov [data-fen=boite] thead th:nth-child(5){width:auto}
+/* Boîte très large : la nature en colonne, collée à droite, traits alignés. */
+@container boite (min-width:1000px){
+  .ov [data-page=mails]>[data-fen=boite] .ligne-m{grid-template-columns:32px minmax(160px,210px) minmax(0,1fr) auto 190px 52px;grid-template-areas:"h qui objet marques nat date" "h qui sous marques nat date";column-gap:16px}
+  .ov [data-page=mails]>[data-fen=boite] .m-pied{display:contents}
+  .ov [data-page=mails]>[data-fen=boite] .m-nat{grid-area:nat;justify-self:end;flex-direction:column;align-items:flex-end;gap:2px}
+  .ov [data-page=mails]>[data-fen=boite] .m-sous{grid-area:sous;height:20px;overflow:hidden}
+  .ov [data-page=mails]>[data-fen=boite] .m-date{align-self:center}
 }
-/* Liste étroite, fil ouvert : chaque mail tient sur trois lignes. */
-.ov [data-fen=boite] :is(th,td):nth-child(10){display:none}
-@container (max-width:640px){
-  .ov [data-fen=boite] :is(th,td):nth-child(n+2):nth-child(-n+9){display:none}
-  .ov [data-fen=boite] :is(th,td):nth-child(10){display:table-cell}
-}
-.ov [data-fen=boite] td.compacte{height:auto;padding:8px 12px 8px 0;white-space:normal}
-.ov [data-fen=boite] .compacte>span{display:flex;align-items:center;gap:8px;height:20px;overflow:hidden;white-space:nowrap}
-.ov [data-fen=boite] .compacte>span:nth-child(2){display:block;line-height:20px;text-overflow:ellipsis}
-.ov [data-fen=boite] .compacte b{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600}
-.ov [data-fen=boite] .compacte time{flex:none;margin-left:auto;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:.6875rem;color:rgb(var(--encre) / .6)}
-.ov [data-fen=boite] .compacte .non-lu{font-weight:600;color:rgb(var(--encre))}
 
-/* Cellules : sens en flèche, objet en gras tant que non lu, « à » à l'envoi. */
-.ov [data-fen=boite] .sens{font-size:14px;line-height:1}
-.ov [data-fen=boite] .sens.recu{color:var(--accent)}
-.ov [data-fen=boite] .sens.envoye{color:rgb(var(--vert))}
-.ov [data-fen=boite] td.non-lu{font-weight:600;color:rgb(var(--encre))}
-.ov [data-fen=boite] .vers{margin-right:5px;color:rgb(var(--encre) / .45)}
-.ov [data-fen=boite] .pj{display:inline-flex;align-items:center;gap:4px;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);color:rgb(var(--encre) / .75)}
-.ov [data-fen=boite] .pj svg{width:12px;height:12px}
-.ov [data-fen=boite] .nat+.nat{margin-left:12px}
-.ov [data-fen=boite] .sur button{font:inherit;color:rgb(var(--encre) / .85);text-decoration:underline;text-decoration-color:rgb(var(--encre) / .25);text-underline-offset:3px}
-.ov [data-fen=boite] .sur button:hover{color:rgb(var(--encre));text-decoration-color:rgb(var(--encre))}
-.ov [data-fen=boite] .vide-c{color:rgb(var(--encre) / .28)}
-.ov [data-fen=boite] .brouillon.redige{color:rgb(var(--encre) / .88)}
-.ov [data-fen=boite] .brouillon.echec{color:rgb(var(--rouge))}
-.ov [data-fen=boite] tbody tr:focus-visible{outline:1px solid rgb(var(--encre));outline-offset:-1px}
-.ov [data-fen=boite] tr.vide-f td{height:auto;padding:16px 20px;white-space:normal;color:rgb(var(--encre) / .6);cursor:default}
-.ov [data-fen=boite] tr.vide-f:hover td{background:none}
-/* Défilement : espaceurs nus, lignes d'une tranche attendue sans survol. */
-.ov [data-fen=boite] tr.espaceur td{height:auto;padding:0;border:0}
-.ov [data-fen=boite] tr:is(.espaceur,.attente) td{cursor:default}
-.ov [data-fen=boite] tr:is(.espaceur,.attente):hover td{background:none}
-/* L'avis d'un geste, en bas à droite ; un clic le ferme. */
+/* Nature : son nom puis son trait, à sa couleur ; sous-tag : plus discret. */
+.ov [data-page=mails]>[data-fen] .nat{display:inline-flex;align-items:center;gap:7px;font-size:.75rem;font-weight:500;line-height:1rem;color:var(--n);white-space:nowrap}
+.ov [data-page=mails]>[data-fen] .nat::after{content:"";flex:none;width:3px;height:13px;background:var(--n)}
+.ov:is(.th-verre,.th-sombre) [data-page=mails]>[data-fen] .nat::after{box-shadow:0 0 6px var(--n)}
+.ov.sans-lueur [data-page=mails]>[data-fen] .nat::after{box-shadow:none}
+.ov [data-page=mails]>[data-fen] .sous-tag{display:inline-flex;align-items:center;padding-right:6px;border-right:2px solid var(--n);font-size:.75rem;line-height:1rem;color:var(--texte-2);white-space:nowrap}
 
-/* Nature : pastille carrée de la couleur du libellé, puis son nom. */
-.ov [data-page=mails] .nat{display:inline-flex;align-items:center;gap:7px;font-size:var(--t-corps,12px);color:rgb(var(--encre) / .88);white-space:nowrap}
-.ov [data-page=mails] .nat::before{content:"";flex:none;width:7px;height:7px;background:var(--n);box-shadow:0 0 6px var(--n)}
-/* Sous-tag : plus petit, sa teinte en liseré à gauche, sur la même ligne. */
-.ov [data-page=mails] .sous-tag{display:inline-flex;align-items:center;margin-left:10px;padding-left:6px;border-left:2px solid var(--n);font-size:var(--t-petit,11px);line-height:1.2;color:rgb(var(--encre) / .7);white-space:nowrap}
-.ov.trame [data-page=mails] .sous-tag{font-size:.75rem;color:var(--texte-2)}
+/* Écoute active : voyant qui bat ; arrêtée, un carré éteint. */
+.ov [data-page=mails]>[data-fen^=panneau] .voyant-ecoute{flex:none;width:6px;height:6px;margin:0 4px 0 2px;background:var(--accent);box-shadow:0 0 6px var(--accent);animation:ov-pouls 1.4s infinite}
+.ov [data-page=mails]>[data-fen^=panneau] .voyant-ecoute.arrete{background:none;box-shadow:none;border:1px solid rgb(var(--encre) / var(--opaque, .55));animation:none}
+.ov.trame [data-page=mails]>[data-fen^=panneau] .voyant-ecoute{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:none}
+.ov.trame [data-page=mails]>[data-fen^=panneau] .voyant-ecoute.arrete{background:none;box-shadow:none;border:1px solid var(--contour)}
 
 /* Panneau : ses onglets passent à la ligne plutôt que de se couper. */
-.ov [data-page=mails] [data-fen^=panneau] .p-tete{height:auto;min-height:44px;align-items:flex-start}
-.ov [data-page=mails] [data-fen^=panneau] .p-onglets{flex-wrap:wrap;column-gap:16px;row-gap:0}
-.ov [data-page=mails] [data-fen^=panneau] .p-onglet{flex:none;height:42px}
-.ov [data-page=mails] [data-fen^=panneau] .p-tete .f-btn{margin-top:7px}
-.ov [data-page=mails] [data-fen^=panneau] .erreur-f{color:rgb(var(--rouge))}
+.ov [data-page=mails]>[data-fen^=panneau] .p-onglets{flex-wrap:wrap;column-gap:16px;row-gap:0}
+.ov [data-page=mails]>[data-fen^=panneau] .p-onglet{flex:none}
+.ov [data-page=mails]>[data-fen^=panneau] .erreur-f{color:rgb(var(--rouge))}
 /* Panneau large : les autres onglets gardent la largeur d'un panneau. */
-.ov [data-page=mails] [data-fen^=panneau] .f-corps>:not(.fil-f){max-width:600px}
-/* Une ligne de méta sous la barre, puis les gestes du fil. */
-.ov [data-page=mails] [data-fen^=panneau] .meta-f{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:10px;font-size:var(--t-corps,12px);color:rgb(var(--encre) / .7)}
-.ov [data-page=mails] [data-fen^=panneau] .actions-f{display:flex;flex-wrap:wrap;gap:6px 20px;margin-bottom:14px}
-/* Fil : tête, colonne des messages, volet du mail lu ou de la réponse. */
-.ov [data-page=mails] [data-fen^=panneau] .f-corps:has(>.fil-f){display:flex;flex-direction:column;padding:0;overflow:hidden}
-.ov [data-page=mails] [data-fen^=panneau] .fil-f{flex:1;min-height:0;display:flex;flex-direction:column;container:fil/inline-size}
-.ov [data-page=mails] [data-fen^=panneau] .tete-fil{flex:none;display:flex;align-items:flex-start;gap:10px 20px;padding:14px 16px 12px;border-bottom:1px solid rgb(var(--encre) / .1)}
-.ov [data-page=mails] [data-fen^=panneau] .tete-fil>div:first-child{flex:1;min-width:0}
-.ov [data-page=mails] [data-fen^=panneau] .tete-fil h3{margin:0 0 6px;font-size:1.0625rem;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
-.ov [data-page=mails] [data-fen^=panneau] .tete-fil :is(.meta-f,.actions-f){margin:0}
-.ov [data-page=mails] [data-fen^=panneau] .corps-fil{flex:1;min-height:0;display:flex}
-.ov [data-page=mails] [data-fen^=panneau] .messages-fil{flex:none;width:280px;margin:0;padding:8px;list-style:none;display:flex;flex-direction:column;gap:2px;overflow:auto;border-right:1px solid rgb(var(--encre) / .1);scrollbar-width:none}
-.ov [data-page=mails] [data-fen^=panneau] .msg-court{display:flex;flex-direction:column;gap:3px;width:100%;padding:10px 12px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
-.ov [data-page=mails] [data-fen^=panneau] li.msg-court{cursor:default}
-.ov [data-page=mails] [data-fen^=panneau] .msg-court:hover{background:rgb(var(--encre) / .05)}
-.ov [data-page=mails] [data-fen^=panneau] .msg-court[aria-current]{background:rgb(var(--encre) / .12)}
-.ov [data-page=mails] [data-fen^=panneau] .msg-court>span{display:flex;align-items:center;gap:8px;min-width:0;font-size:.75rem;line-height:1.35;color:rgb(var(--encre) / .7);white-space:nowrap;overflow:hidden}
-.ov [data-page=mails] [data-fen^=panneau] .msg-court>span:first-child{font-size:.8125rem;color:rgb(var(--encre))}
-.ov [data-page=mails] [data-fen^=panneau] .msg-court>span:nth-child(2){display:block;text-overflow:ellipsis}
-.ov [data-page=mails] [data-fen^=panneau] .msg-court b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600}
-.ov [data-page=mails] [data-fen^=panneau] :is(.msg-court,.lecture-tete) time{flex:none;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:.6875rem;color:rgb(var(--encre) / .6)}
-.ov [data-page=mails] [data-fen^=panneau] .msg-court svg{flex:none;width:12px;height:12px}
-.ov [data-page=mails] [data-fen^=panneau] .msg-court .sens.recu{color:var(--accent)}
-.ov [data-page=mails] [data-fen^=panneau] .msg-court .sens.envoye{color:rgb(var(--vert))}
-.ov [data-page=mails] [data-fen^=panneau] .volet-fil{flex:1;min-width:0;overflow:auto;padding:18px 24px;scrollbar-width:none}
-/* Le mail lu : en-tête, objet, corps sur 68 signes au plus, pièces. */
-.ov [data-page=mails] [data-fen^=panneau] .lecture-fil{display:flex;flex-direction:column;gap:14px;min-height:100%}
-.ov [data-page=mails] [data-fen^=panneau] .lecture-tete{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-.ov [data-page=mails] [data-fen^=panneau] .initiales{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:rgb(var(--encre) / .14);font-size:.8125rem;font-weight:700}
-.ov [data-page=mails] [data-fen^=panneau] .qui-fil{flex:1 1 180px;min-width:0;margin:0;display:flex;flex-direction:column;gap:2px;font-size:.875rem}
-.ov [data-page=mails] [data-fen^=panneau] .qui-fil b{font-weight:600}
-.ov [data-page=mails] [data-fen^=panneau] .qui-fil .d{font-size:.75rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ov [data-page=mails] [data-fen^=panneau] .bascule-fil{display:flex;flex:none;border:1px solid rgb(var(--encre) / .3)}
-.ov [data-page=mails] [data-fen^=panneau] .bascule-fil button{min-height:36px;padding:0 12px;border:0;background:none;font:inherit;font-size:.75rem;color:rgb(var(--encre) / .75);cursor:pointer}
-.ov [data-page=mails] [data-fen^=panneau] .bascule-fil [aria-pressed=true]{background:rgb(var(--encre) / .16);font-weight:600;color:rgb(var(--encre))}
-.ov [data-page=mails] [data-fen^=panneau] .objet-fil{margin:0;font-size:.875rem;font-weight:600;overflow-wrap:anywhere}
-.ov [data-page=mails] [data-fen^=panneau] .lecture-fil .msg-corps{max-width:68ch;margin:0;font-size:.9375rem;line-height:1.65;color:rgb(var(--encre) / .92);white-space:pre-wrap;overflow-wrap:anywhere}
-.ov [data-page=mails] [data-fen^=panneau] .lecture-fil .corps-html{flex:1;min-height:420px;margin:0;resize:none}
-/* La réponse : en-tête, champs, message sur toute la hauteur du volet. */
-.ov [data-page=mails] [data-fen^=panneau] .reponse-fil{display:flex;flex-direction:column;gap:12px;min-height:100%}
-.ov [data-page=mails] [data-fen^=panneau] .reponse-tete{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.ov [data-page=mails] [data-fen^=panneau] .reponse-tete h4{flex:1;min-width:0;margin:0;font-size:.9375rem;font-weight:700}
-.ov [data-page=mails] [data-fen^=panneau] .puce-fil{display:inline-flex;align-items:center;height:24px;padding:0 10px;background:rgb(var(--encre) / .1);font-size:.75rem;font-weight:500}
-.ov [data-page=mails] [data-fen^=panneau] .puce-fil.echec{color:rgb(var(--rouge))}
-.ov [data-page=mails] [data-fen^=panneau] .reponse-fil>form{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
-.ov [data-page=mails] [data-fen^=panneau] .reponse-fil .champ:has(>textarea){flex:1;display:flex;flex-direction:column}
-.ov [data-page=mails] [data-fen^=panneau] .reponse-fil textarea.saisie{flex:1;min-height:240px;resize:none;font-size:.9375rem;line-height:1.6}
-/* Au pied : l'offre du fil sur une ligne, à gauche des gestes. */
-.ov [data-page=mails] [data-fen^=panneau] .offre-pied{display:flex;flex-direction:row;align-items:center;gap:10px;min-width:0;margin:0 auto 0 0}
-.ov [data-page=mails] [data-fen^=panneau] .offre-pied label{flex:none;white-space:nowrap}
-.ov [data-page=mails] [data-fen^=panneau] .offre-pied select{min-width:0;max-width:320px}
-/* Fenêtre étroite : les messages passent au-dessus du volet. */
-@container fil (max-width:760px){
-  .ov [data-page=mails] [data-fen^=panneau] .tete-fil{flex-wrap:wrap}
-  .ov [data-page=mails] [data-fen^=panneau] .corps-fil{flex-direction:column}
-  .ov [data-page=mails] [data-fen^=panneau] .messages-fil{width:auto;max-height:32%;border-right:0;border-bottom:1px solid rgb(var(--encre) / .1)}
-}
-/* Le mail mis en page sur fond blanc, dans un cadre qui s'étire en hauteur. */
-.ov [data-page=mails] [data-fen^=panneau] .corps-html{display:block;width:100%;height:320px;margin-top:6px;border:0;background:rgb(var(--encre));resize:vertical}
-.ov [data-page=mails] [data-fen^=panneau] .pieces{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 0}
-.ov [data-page=mails] [data-fen^=panneau] .piece{display:inline-flex;align-items:center;gap:6px;max-width:100%;font-size:var(--t-petit,11.5px);color:rgb(var(--encre) / .82)}
-.ov [data-page=mails] [data-fen^=panneau] button.piece:hover{color:rgb(var(--encre));text-decoration:underline;text-underline-offset:3px}
-.ov [data-page=mails] [data-fen^=panneau] .piece svg{flex:none;width:12px;height:12px;color:rgb(var(--encre) / .6)}
-.ov [data-page=mails] [data-fen^=panneau] .piece small{font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,10px);color:rgb(var(--encre) / .5)}
-.ov [data-page=mails] [data-fen^=panneau] .piece .retirer{display:grid;place-items:center;width:16px;height:16px;color:rgb(var(--encre) / .6)}
-.ov [data-page=mails] [data-fen^=panneau] .piece .retirer:hover{color:rgb(var(--encre))}
-/* Formulaires du panneau : aide sous le titre, champs d'envoi. */
-.ov [data-page=mails] [data-fen^=panneau] .section-f h3+.aide-champ{margin:-4px 0 10px}
-.ov [data-page=mails] [data-fen^=panneau] .dest-objet{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
-.ov [data-page=mails] [data-fen^=panneau] textarea.saisie{scrollbar-width:none}
-@media (max-width:1366px){.ov [data-page=mails] [data-fen^=panneau] .dest-objet{grid-template-columns:minmax(0,1fr)}}
-/* Étiqueter : tags en grille de boutons, le choix s'allume ; trois modes. */
-.ov [data-page=mails] [data-fen^=panneau] .tags-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0 14px}
-.ov [data-page=mails] [data-fen^=panneau] :is(.tag-f,.mode-f){display:flex;align-items:center;height:32px;padding:0 10px;cursor:pointer}
-.ov [data-page=mails] [data-fen^=panneau] .modes-f{display:flex;gap:6px}
-.ov [data-page=mails] [data-fen^=panneau] .mode-f{flex:1 0 auto;justify-content:center;padding:0 12px;font-size:var(--t-corps,12.5px);color:rgb(var(--encre) / .85);white-space:nowrap}
-/* Exécuter : un choix par commande, puis la sortie du lancement. */
-.ov [data-page=mails] [data-fen^=panneau] .commandes-f{display:flex;flex-direction:column;gap:4px}
-.ov [data-page=mails] [data-fen^=panneau] .commande-f{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:baseline;padding:6px 10px;cursor:pointer}
-.ov [data-page=mails] [data-fen^=panneau] .commande-f code{font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-corps,12px);color:rgb(var(--encre))}
-.ov [data-page=mails] [data-fen^=panneau] .commande-f span{font-size:var(--t-petit,11.5px);line-height:1.4;color:rgb(var(--encre) / .7)}
-.ov [data-page=mails] [data-fen^=panneau] .commande-f:has(:checked) span{text-shadow:none;color:rgb(var(--encre) / .85)}
-.ov [data-page=mails] [data-fen^=panneau] .inter>span{display:inline-flex;align-items:center}
-.ov [data-page=mails] [data-fen^=panneau] .lancement{color:rgb(var(--encre) / .75)}
-.ov [data-page=mails] [data-fen^=panneau] .lancement.en-cours{color:var(--accent)}
-.ov [data-page=mails] [data-fen^=panneau] .lancement.echec{color:rgb(var(--rouge))}
-.ov [data-page=mails] [data-fen^=panneau] .sortie-f{max-height:260px;margin:0;overflow:auto;scrollbar-width:none;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);line-height:1.45;color:rgb(var(--encre) / .75);white-space:pre-wrap;overflow-wrap:anywhere}
+.ov [data-page=mails]>[data-fen^=panneau] .f-corps>:not(.fil-m){max-width:600px}
+.ov [data-page=mails]>[data-fen^=panneau] .meta-f{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:10px;font-size:var(--t-corps,12px);color:rgb(var(--encre) / var(--opaque, .7))}
 
-/* Thèmes plats : boîte et panneau aux valeurs de la planche, verre intact. */
-.ov.trame [data-fen=boite] .recherche{min-height:44px;height:auto;margin-right:8px;padding:0 12px;border:1px solid var(--contour);border-radius:22px;color:var(--texte-2)}
-.ov.trame [data-fen=boite] .recherche svg{width:18px;height:18px}
-.ov.trame [data-fen=boite] .recherche input{height:auto;min-height:40px;font-size:.875rem;color:var(--texte)}
-.ov.trame [data-fen=boite] .recherche input::placeholder{color:var(--texte-2);opacity:1}
-.ov.trame [data-fen=boite] .recherche:focus-within{color:var(--texte)}
-.ov.trame [data-fen=boite] .recherche:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
-.ov.trame [data-fen=boite] .recherche input:focus-visible{outline:none}
-/* Écoute : voyant rond et plein, sans lueur. */
-.ov.trame [data-fen=boite]~[data-fen^=panneau] .voyant-ecoute{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:none}
-.ov.trame [data-fen=boite]~[data-fen^=panneau] .voyant-ecoute.arrete{background:none;box-shadow:none;border:1px solid var(--contour)}
-/* Colonnes reprises pour 14 px : l'objet prend ce qui reste. */
-.ov.trame [data-fen=boite] thead{--e:max(0px,calc((100cqw - 1074px) / 8))}
-@container (max-width:930px){.ov.trame [data-fen=boite] thead{--e:max(0px,calc((100cqw - 648px) / 4))}}
-.ov.trame [data-fen=boite] thead th:nth-child(1){width:52px}
-.ov.trame [data-fen=boite] thead th:nth-child(2){width:calc(36px + var(--e))}
-.ov.trame [data-fen=boite] thead th:nth-child(3){width:calc(96px + var(--e))}
-.ov.trame [data-fen=boite] thead th:nth-child(4){width:calc(164px + var(--e))}
-.ov.trame [data-fen=boite] thead th:nth-child(5){width:auto}
-.ov.trame [data-fen=boite] thead th:nth-child(6){width:calc(48px + var(--e))}
-.ov.trame [data-fen=boite] thead th:nth-child(7){width:calc(190px + var(--e))}
-.ov.trame [data-fen=boite] thead th:nth-child(8){width:calc(116px + var(--e))}
-.ov.trame [data-fen=boite] thead th:nth-child(9){width:calc(84px + var(--e))}
-/* Cellules : teintes de la planche, tiret et « à » lisibles. */
-.ov.trame [data-fen=boite] .sens{font-size:1.125rem}
-.ov.trame [data-fen=boite] .sens.recu{color:var(--info)}
-.ov.trame [data-fen=boite] .sens.envoye{color:var(--ok)}
-.ov.trame [data-fen=boite] td.non-lu{font-weight:700;color:var(--texte)}
-.ov.trame [data-fen=boite] .vers{color:var(--texte-2)}
-.ov.trame [data-fen=boite] .pj{font-size:.75rem;color:var(--texte-2)}
-.ov.trame [data-fen=boite] .pj svg{width:14px;height:14px}
-.ov.trame [data-fen=boite] .sur button{display:inline-flex;align-items:center;min-height:44px;color:var(--primaire);text-decoration-color:currentColor;text-underline-offset:2px}
-.ov.trame [data-fen=boite] .sur button:hover{color:var(--primaire);text-decoration-color:currentColor}
-.ov.trame [data-fen=boite] .vide-c{color:var(--texte-2)}
-.ov.trame [data-fen=boite] .brouillon.redige{color:var(--texte)}
-.ov.trame [data-fen=boite] .brouillon.echec{color:var(--erreur)}
-.ov.trame [data-fen=boite] tbody tr:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
-.ov.trame [data-fen=boite] tr.vide-f td{color:var(--texte-2)}
-.ov.trame [data-fen=boite] .compacte time{color:var(--texte-2)}
-.ov.trame [data-fen=boite] .compacte .non-lu{font-weight:700;color:var(--texte)}
-/* La nature garde sa couleur, en pastille ronde et sans lueur. */
-.ov.trame [data-page=mails] .nat{gap:8px;font-size:.875rem;color:var(--texte)}
-.ov.trame [data-page=mails] .nat::before{width:10px;height:10px;border-radius:50%;box-shadow:none}
-/* Panneau : gestes sur la première rangée, fil en cartes pleines. */
-.ov.trame [data-page=mails] [data-fen^=panneau] .p-onglets{column-gap:0}
-.ov.trame [data-page=mails] [data-fen^=panneau] .p-onglet{height:auto}
-.ov.trame [data-page=mails] [data-fen^=panneau] .p-tete :is(.f-btn,.case){margin-top:2px}
-.ov.trame [data-page=mails] [data-fen^=panneau] .erreur-f{color:var(--erreur)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .meta-f{font-size:.875rem;color:var(--texte-2)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .actions-f{gap:8px}
-.ov.trame [data-page=mails] [data-fen^=panneau] :is(.tete-fil,.messages-fil){border-color:var(--filet)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .msg-court:hover{background:var(--surface-basse)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .msg-court[aria-current]{background:var(--selection)}
-.ov.trame [data-page=mails] [data-fen^=panneau] :is(.msg-court>span,.msg-court time,.lecture-tete time,.qui-fil .d){color:var(--texte-2)}
-.ov.trame [data-page=mails] [data-fen^=panneau] :is(.msg-court>span:first-child,.tete-fil h3,.objet-fil,.lecture-fil .msg-corps,.reponse-tete h4){color:var(--texte)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .msg-court .sens.recu{color:var(--info)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .msg-court .sens.envoye{color:var(--ok)}
-.ov.trame [data-page=mails] [data-fen^=panneau] :is(.initiales,.puce-fil){background:var(--surface-moyenne);color:var(--texte)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .puce-fil.echec{color:var(--erreur)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .bascule-fil{border-color:var(--contour)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .bascule-fil button{color:var(--texte-2)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .bascule-fil [aria-pressed=true]{background:var(--selection);color:var(--texte)}
-/* Le mail mis en page reste sur fond blanc, quel que soit le thème. */
-.ov.trame [data-page=mails] [data-fen^=panneau] .corps-html{border-radius:8px;background:#fff}
-.ov.trame [data-page=mails] [data-fen^=panneau] .piece{min-height:44px;font-size:.875rem;color:var(--primaire)}
-.ov.trame [data-page=mails] [data-fen^=panneau] span.piece{color:var(--texte)}
-.ov.trame [data-page=mails] [data-fen^=panneau] button.piece:hover{color:var(--primaire)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .piece svg{width:16px;height:16px;color:inherit}
-.ov.trame [data-page=mails] [data-fen^=panneau] .piece small{font-size:.75rem;color:var(--texte-2)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .piece .retirer{width:44px;height:44px;border-radius:50%;font-size:1.125rem;color:var(--texte-2)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .piece .retirer:hover{background:var(--surface-moyenne);color:var(--texte-2)}
+/* Fil : sa tête, ses messages dépliables, son brouillon et son offre. */
+.ov [data-page=mails]>[data-fen^=panneau] .f-corps:has(>.fil-m){display:flex;flex-direction:column;padding:0;overflow:hidden}
+.ov [data-page=mails]>[data-fen^=panneau] .fil-m{flex:1;min-height:0;display:flex;flex-direction:column;container:fil / inline-size}
+.ov [data-page=mails]>[data-fen^=panneau] .fil-m>.fe-tete{align-items:flex-start}
+.ov [data-page=mails]>[data-fen^=panneau] .fil-m .fe-titre h3{display:-webkit-box;white-space:normal;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.ov [data-page=mails]>[data-fen^=panneau] .fil-m .fe-meta{gap:2px 12px;margin-top:4px;font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov [data-page=mails]>[data-fen^=panneau] .fm-nom{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ov [data-page=mails]>[data-fen^=panneau] .fm-nb{font-family:var(--font-geist-mono),ui-monospace,monospace}
+@container fil (max-width:419px){.ov [data-page=mails]>[data-fen^=panneau] .fm-nb{display:none}}
+.ov [data-page=mails]>[data-fen^=panneau] .fil-corps{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;display:grid;align-content:start;gap:20px;padding:4px 16px 16px}
+.ov [data-page=mails]>[data-fen^=panneau] .fil-corps.seul{display:flex;flex-direction:column}
+@container fil (min-width:760px){
+  .ov [data-page=mails]>[data-fen^=panneau] .fil-corps:not(.seul){grid-template-columns:minmax(0,1fr) minmax(260px,320px);align-items:start;gap:28px;padding:4px 24px 24px}
+}
+/* Messages : un liseré autour, chacun sa tête ; ouvert, son corps. */
+.ov [data-page=mails]>[data-fen^=panneau] .fil-msgs{display:flex;flex-direction:column;min-width:0;border:1px solid var(--filet);background:var(--surface-basse)}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-m+.msg-m{border-top:1px solid var(--filet)}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-m.ouvert{background:var(--surface-basse)}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-tete{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;grid-template-areas:"av de sens date" "av sous sous sous";align-items:center;gap:1px 8px;width:100%;padding:10px 12px;text-align:left;cursor:pointer}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-tete:hover{background:var(--surface-basse)}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-tete:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-av{grid-area:av;width:28px;height:24px;font-size:.5625rem;--t:var(--info)}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-m.sortant .msg-av{--t:var(--ok)}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-de{grid-area:de;min-width:0;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-m:not(.ouvert) .msg-de{color:var(--texte-2)}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-sens{grid-area:sens;display:grid;color:var(--ok)}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-sens.recu{color:var(--info)}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-sens svg{width:13px;height:13px}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-sens.recu svg{transform:rotate(90deg)}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-date{grid-area:date;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:.75rem;line-height:1rem;color:var(--texte-2);white-space:nowrap}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-sous{grid-area:sous;min-width:0;font-size:.75rem;line-height:1rem;color:var(--texte-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-ouvert{display:flex;flex-direction:column;gap:12px;padding:4px 16px 16px 48px}
+@container fil (max-width:419px){.ov [data-page=mails]>[data-fen^=panneau] .msg-ouvert{padding-left:14px}}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-objet{display:flex;align-items:center;gap:10px}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-objet>p{flex:1;min-width:0;font-size:.875rem;font-weight:600;line-height:1.25rem;color:var(--texte);overflow-wrap:anywhere}
+.ov [data-page=mails]>[data-fen^=panneau] .msg-texte{max-width:68ch;font-size:.875rem;line-height:1.35rem;color:var(--texte);white-space:pre-wrap;overflow-wrap:anywhere}
+/* Texte ou original : deux boutons collés, le choisi allumé. */
+.ov [data-page=mails]>[data-fen^=panneau] .bascule-fil{display:flex;flex:none;border:1px solid var(--contour)}
+.ov [data-page=mails]>[data-fen^=panneau] .bascule-fil button{min-height:32px;padding:0 12px;font-size:.75rem;color:var(--texte-2);cursor:pointer}
+.ov [data-page=mails]>[data-fen^=panneau] .bascule-fil [aria-pressed=true]{background:var(--selection);font-weight:600;color:var(--texte)}
+/* Le mail mis en page reste sur fond blanc, dans un cadre qui s'étire. */
+.ov [data-page=mails]>[data-fen^=panneau] .corps-html{display:block;width:100%;height:320px;min-height:320px;border:0;background:#fff;resize:vertical}
+.ov.th-plein [data-page=mails]>[data-fen^=panneau] .corps-html{border-radius:8px}
+/* Pièces : leur nom et leur poids ; un clic les télécharge. */
+.ov [data-page=mails]>[data-fen^=panneau] .pieces{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0}
+.ov [data-page=mails]>[data-fen^=panneau] .piece{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:36px;font-size:.875rem;color:var(--primaire)}
+.ov [data-page=mails]>[data-fen^=panneau] span.piece{color:var(--texte)}
+.ov [data-page=mails]>[data-fen^=panneau] button.piece:hover{text-decoration:underline;text-underline-offset:2px}
+.ov [data-page=mails]>[data-fen^=panneau] .piece svg{flex:none;width:16px;height:16px}
+.ov [data-page=mails]>[data-fen^=panneau] .piece small{font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:.75rem;color:var(--texte-2)}
+.ov [data-page=mails]>[data-fen^=panneau] .piece .retirer{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;font-size:1.125rem;color:var(--texte-2)}
+.ov [data-page=mails]>[data-fen^=panneau] .piece .retirer:hover{background:var(--surface-moyenne)}
+/* À côté : le brouillon s'il y en a un, puis l'offre où le fil est rangé. */
+.ov [data-page=mails]>[data-fen^=panneau] .fil-cote{display:flex;flex-direction:column;gap:20px;min-width:0}
+.ov [data-page=mails]>[data-fen^=panneau] .bloc-tete{display:flex;align-items:center;gap:10px;min-height:44px}
+.ov [data-page=mails]>[data-fen^=panneau] .bloc-tete>.cap{font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
+.ov [data-page=mails]>[data-fen^=panneau] .bloc-tete>.f-btn{margin-left:auto}
+.ov [data-page=mails]>[data-fen^=panneau] .badge-m{display:inline-flex;align-items:center;height:20px;padding:0 6px;border:1px solid var(--contour);font-size:.6875rem;font-weight:500;line-height:1rem;color:var(--texte);white-space:nowrap}
+.ov [data-page=mails]>[data-fen^=panneau] .badge-m.echec{border-style:dashed;border-color:var(--erreur);color:var(--erreur)}
+.ov [data-page=mails]>[data-fen^=panneau] .brouillon-m{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:2px 8px 14px 16px;border:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--primaire)}
+.ov [data-page=mails]>[data-fen^=panneau] .brouillon-m>.bloc-tete{align-self:stretch}
+.ov [data-page=mails]>[data-fen^=panneau] .brouillon-m.rate{border-style:dashed;border-color:var(--erreur);box-shadow:inset 2px 0 0 var(--erreur)}
+.ov [data-page=mails]>[data-fen^=panneau] .bb-texte{font-size:.875rem;line-height:1.25rem;color:var(--texte-2);white-space:pre-wrap;overflow-wrap:anywhere}
+.ov [data-page=mails]>[data-fen^=panneau] .bb-erreur{font-size:.875rem;line-height:1.25rem;color:var(--erreur);overflow-wrap:anywhere}
+.ov [data-page=mails]>[data-fen^=panneau] .offre-m{display:flex;align-items:center;gap:12px;padding:0 0 10px}
+.ov [data-page=mails]>[data-fen^=panneau] .om-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.ov [data-page=mails]>[data-fen^=panneau] .om-poste{font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-page=mails]>[data-fen^=panneau] .om-ent{font-size:.75rem;line-height:1rem;color:var(--texte-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-page=mails]>[data-fen^=panneau] .bloc-m>select.saisie{margin-bottom:6px;white-space:normal;text-align:left}
+.ov [data-page=mails]>[data-fen^=panneau] .bloc-m .liste-f .d{margin-left:auto;text-align:right;color:var(--texte)}
+/* La réponse : sa tête, puis les champs ; le message prend la hauteur. */
+.ov [data-page=mails]>[data-fen^=panneau] .reponse-m{flex:1;display:flex;flex-direction:column;gap:12px;min-height:100%}
+.ov [data-page=mails]>[data-fen^=panneau] .reponse-tete{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.ov [data-page=mails]>[data-fen^=panneau] .reponse-tete h4{flex:1;min-width:0;margin:0;font-size:1rem;font-weight:500;line-height:1.5rem;color:var(--texte)}
+.ov [data-page=mails]>[data-fen^=panneau] .reponse-m>form{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
+.ov [data-page=mails]>[data-fen^=panneau] .reponse-m .champ:has(>textarea){flex:1;display:flex;flex-direction:column}
+.ov [data-page=mails]>[data-fen^=panneau] .reponse-m textarea.saisie{flex:1;min-height:240px;resize:none;font-size:.9375rem;line-height:1.6}
+/* Formulaires du panneau : aide sous le titre, champs d'envoi. */
+.ov [data-page=mails]>[data-fen^=panneau] .section-f h3+.aide-champ{margin:-4px 0 10px}
+.ov [data-page=mails]>[data-fen^=panneau] .dest-objet{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.ov [data-page=mails]>[data-fen^=panneau] textarea.saisie{scrollbar-width:none}
+@media (max-width:1366px){.ov [data-page=mails]>[data-fen^=panneau] .dest-objet{grid-template-columns:minmax(0,1fr)}}
+/* Étiqueter : tags en grille de boutons, le choix s'allume ; trois modes. */
+.ov [data-page=mails]>[data-fen^=panneau] .tags-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 14px}
+.ov [data-page=mails]>[data-fen^=panneau] :is(.tag-f,.mode-f){display:flex;align-items:center;height:32px;padding:0 10px;cursor:pointer}
+.ov [data-page=mails]>[data-fen^=panneau] .modes-f{display:flex;gap:6px}
+.ov [data-page=mails]>[data-fen^=panneau] .mode-f{flex:1 0 auto;justify-content:center;padding:0 12px;font-size:var(--t-corps,12.5px);color:rgb(var(--encre) / var(--opaque, .85));white-space:nowrap}
+/* Exécuter : un choix par commande, puis la sortie du lancement. */
+.ov [data-page=mails]>[data-fen^=panneau] .commandes-f{display:flex;flex-direction:column;gap:4px}
+.ov [data-page=mails]>[data-fen^=panneau] .commande-f{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:baseline;padding:6px 10px;cursor:pointer}
+.ov [data-page=mails]>[data-fen^=panneau] .commande-f code{font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-corps,12px);color:rgb(var(--encre))}
+.ov [data-page=mails]>[data-fen^=panneau] .commande-f span{font-size:var(--t-petit,11.5px);line-height:1.4;color:rgb(var(--encre) / var(--opaque, .7))}
+.ov [data-page=mails]>[data-fen^=panneau] .commande-f:has(:checked) span{text-shadow:none;color:rgb(var(--encre) / var(--opaque, .85))}
+.ov [data-page=mails]>[data-fen^=panneau] .inter>span{display:inline-flex;align-items:center}
+.ov [data-page=mails]>[data-fen^=panneau] .lancement{color:rgb(var(--encre) / var(--opaque, .75))}
+.ov [data-page=mails]>[data-fen^=panneau] .lancement.en-cours{color:var(--accent)}
+.ov [data-page=mails]>[data-fen^=panneau] .lancement.echec{color:rgb(var(--rouge))}
+.ov [data-page=mails]>[data-fen^=panneau] .sortie-f{max-height:260px;margin:0;overflow:auto;scrollbar-width:none;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);line-height:1.45;color:rgb(var(--encre) / var(--opaque, .75));white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Thèmes plats : panneau aux valeurs de la planche, verre intact. */
+.ov.trame [data-page=mails]>[data-fen^=panneau] .p-onglets{column-gap:0}
+.ov.trame [data-page=mails]>[data-fen^=panneau] .erreur-f{color:var(--erreur)}
+.ov.trame [data-page=mails]>[data-fen^=panneau] .meta-f{font-size:.875rem;color:var(--texte-2)}
 /* Étiqueter et Exécuter : choix de 44 px, lueurs retirées. */
-.ov.trame [data-page=mails] [data-fen^=panneau] :is(.tag-f,.mode-f){height:auto;min-height:44px;padding:0 12px}
-.ov.trame [data-page=mails] [data-fen^=panneau] .tag-f .nat{white-space:normal}
-.ov.trame [data-page=mails] [data-fen^=panneau] .tag-f:has(:checked) .nat{color:var(--sur-primaire-doux)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .modes-f{flex-wrap:wrap}
-.ov.trame [data-page=mails] [data-fen^=panneau] .mode-f{font-size:.875rem;color:var(--texte)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .mode-f:is(.actif,:has(:checked)){color:var(--sur-primaire-doux)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .commandes-f{gap:6px}
-.ov.trame [data-page=mails] [data-fen^=panneau] .commande-f{grid-template-columns:64px 1fr;min-height:44px;padding:10px 12px}
-.ov.trame [data-page=mails] [data-fen^=panneau] .commande-f code{font-size:.875rem;color:var(--texte)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .commande-f span{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .commande-f:has(:checked) :is(code,span){color:var(--sur-primaire-doux)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .lancement{color:var(--texte-2)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .lancement.en-cours{color:var(--primaire)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .lancement.echec{color:var(--erreur)}
-.ov.trame [data-page=mails] [data-fen^=panneau] .sortie-f{padding:12px;border-radius:8px;background:var(--surface-basse);font-size:.75rem;line-height:1rem;color:var(--texte)}
+.ov.trame [data-page=mails]>[data-fen^=panneau] :is(.tag-f,.mode-f){height:auto;min-height:44px;padding:0 12px}
+.ov.trame [data-page=mails]>[data-fen^=panneau] .tag-f .nat{white-space:normal}
+.ov.trame [data-page=mails]>[data-fen^=panneau] .modes-f{flex-wrap:wrap}
+.ov.trame [data-page=mails]>[data-fen^=panneau] .mode-f{font-size:.875rem;color:var(--texte)}
+.ov.trame [data-page=mails]>[data-fen^=panneau] .mode-f:is(.actif,:has(:checked)){color:var(--sur-primaire-doux)}
+.ov.trame [data-page=mails]>[data-fen^=panneau] .commandes-f{gap:6px}
+.ov.trame [data-page=mails]>[data-fen^=panneau] .commande-f{grid-template-columns:64px 1fr;min-height:44px;padding:10px 12px}
+.ov.trame [data-page=mails]>[data-fen^=panneau] .commande-f code{font-size:.875rem;color:var(--texte)}
+.ov.trame [data-page=mails]>[data-fen^=panneau] .commande-f span{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov.trame [data-page=mails]>[data-fen^=panneau] .commande-f:has(:checked) :is(code,span){color:var(--sur-primaire-doux)}
+.ov.trame [data-page=mails]>[data-fen^=panneau] .lancement{color:var(--texte-2)}
+.ov.trame [data-page=mails]>[data-fen^=panneau] .lancement.en-cours{color:var(--primaire)}
+.ov.trame [data-page=mails]>[data-fen^=panneau] .lancement.echec{color:var(--erreur)}
+.ov.trame [data-page=mails]>[data-fen^=panneau] .sortie-f{padding:12px;border-radius:8px;background:var(--surface-basse);font-size:.75rem;line-height:1rem;color:var(--texte)}
 
 /* Générer les règles : étapes numérotées, valeurs longues à sélectionner. */
-.ov .regles-f .etapes{margin:10px 0;padding-left:18px;list-style:decimal;font-size:var(--t-corps,12.5px);line-height:1.45;color:rgb(var(--encre) / .82)}
+.ov .regles-f .etapes{margin:10px 0;padding-left:18px;list-style:decimal;font-size:var(--t-corps,12.5px);line-height:1.45;color:rgb(var(--encre) / var(--opaque, .82))}
 .ov .regles-f .etapes li+li{margin-top:6px}
 .ov .regles-f .liste-f>li{min-width:0}
 .ov .regles-f .d{min-width:0;text-align:right;overflow-wrap:anywhere}

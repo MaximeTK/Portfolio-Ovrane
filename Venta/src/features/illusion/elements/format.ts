@@ -77,6 +77,7 @@ export const parVirgules = (texte: string) => texte.split(',').map((v) => v.trim
 export const MOTIFS: Record<string, string> = {
   offre_fermee: 'offre retirée', hors_profil: 'hors profil', captcha: 'vérification humaine', compte: 'compte / connexion',
   depot: 'pièce refusée', page_sourde: 'page muette', boucle: 'tourne en rond', plafond_tours: 'plafond de tours', brique: 'brique muette',
+  page_lourde: "page lourde, attend l'admin",
 };
 
 // Le catalogue en options ; `detail` montre le vrai modèle derrière le nom

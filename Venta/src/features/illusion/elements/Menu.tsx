@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ComponentPropsWithRef, type ReactNode, type RefObject } from 'react';
 import { Verre } from '@/features/fenetres/Verre';
-import { Champ } from './Champ';
+import { Champ, LIMITES } from './Champ';
 import { ICONES } from './icones';
 
 // Tant que le menu est ouvert, un clic hors de son hôte le ferme
@@ -149,7 +149,7 @@ export function ChoixCherche({ id, libelle, valeur, options, choisir, disabled, 
     <Champ pour={id} libelle={libelle}>
       <div className="choix-hote">
         <input
-          id={id} className={`saisie${ouvert ? ' ouvert' : ''}`} type="text" role="combobox" autoComplete="off" disabled={disabled} title={courant}
+          id={id} className={`saisie${ouvert ? ' ouvert' : ''}`} type="text" role="combobox" autoComplete="off" maxLength={LIMITES.ligne} disabled={disabled} title={courant}
           placeholder={courant || 'Chercher…'} value={main ? q : courant} aria-autocomplete="list" aria-expanded={ouvert && trouves.length > 0}
           aria-controls={`${id}-liste`} aria-activedescendant={ouvert && trouves[vise] ? `${id}-o${vise}` : undefined}
           onFocus={() => {

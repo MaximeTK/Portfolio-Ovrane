@@ -16,7 +16,7 @@ import { useEchap } from '../commun';
 import { useFormParametres } from '../reglages/useFormParametres';
 import { Action } from '../../elements/Action';
 import { Case, ouvrable, useCoches } from '../../elements/Case';
-import { Champ, ChampListe } from '../../elements/Champ';
+import { Champ, ChampListe, LIMITES } from '../../elements/Champ';
 import { ICONES } from '../../elements/icones';
 import { ActionSupprimer } from '../../elements/Action';
 import { SaisieSecrete } from '../../elements/Champ';
@@ -241,7 +241,7 @@ function Serveur() {
           {(c.choix ?? []).map((o) => <option key={o} value={o}>{o}</option>)}
         </select>
       ) : (
-        <input id={`ps-${c.cle}`} className="saisie" type={c.sorte === 'nombre' ? 'number' : 'text'} min={c.min} inputMode={c.sorte === 'nombre' ? 'numeric' : undefined}
+        <input id={`ps-${c.cle}`} className="saisie" type={c.sorte === 'nombre' ? 'number' : 'text'} maxLength={LIMITES.adresse} min={c.min} inputMode={c.sorte === 'nombre' ? 'numeric' : undefined}
           value={String(valeurs[c.cle] ?? '')} onChange={(e) => poser(c.cle, c.sorte === 'nombre' && e.target.value !== '' ? Number(e.target.value) : e.target.value)} />
       )}
       {c.aide && <p className="aide-champ">{c.aide}</p>}
@@ -379,7 +379,8 @@ function EditionModele({ ancien, depart, essai: essaiLu, modeles, fournisseurs, 
       <AuPied>
           <Action className="gauche tester-f" disabled={essai?.etat === 'encours'} title="Un appel minuscule avec ce qui est saisi : seul un modèle qui appelle les outils a sa place dans Illusion." onClick={() => tester(versEnvoi(brouillon), setEssai)}><Voyant essai={essai} />Tester</Action>
           <Action onClick={fermer}>Annuler</Action>
-          <Action iconeApres={ancien === null ? ICONES.plus_pages : ICONES.valider_metriques} plein type="submit" form={id} disabled={occupe}>{ancien === null ? 'Ajouter' : 'Enregistrer'}</Action>
+          <Action iconeApres={ancien === null ? ICONES.plus_pages : undefined} plein className={ancien === null ? undefined : 'enregistrer'} type="submit" form={id}
+            disabled={occupe || (ancien !== null && JSON.stringify(brouillon) === JSON.stringify(depart))}>{ancien === null ? 'Ajouter' : 'Enregistrer'}</Action>
       </AuPied>
     </div>
   );

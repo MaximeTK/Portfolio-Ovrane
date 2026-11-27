@@ -1,0 +1,97 @@
+/* Hub d'Ovrane : l'œil de la page locale, au même endroit, puis les briques */
+@property --hub-ms{syntax:'<length>';inherits:false;initial-value:0px}
+.hub,.hub-panne{--h0:min(19.5vmin,225px)}
+.hub{--ow:calc(var(--h0) * 100 / 120.6);--ap:calc(var(--h0) * .97);--ib:42px;--hub-haut:0px;
+  position:fixed;inset:0;z-index:25;color:var(--color-white,#fff);font-family:inherit;user-select:none}
+.hub.avec-bande{--hub-haut:36px}
+.hub-defs{position:absolute;width:0;height:0;overflow:hidden}
+.hub :is(.hub-b,.hub-apercu,.hub-menu-l) path{stroke-dasharray:1;stroke-dashoffset:0}
+@keyframes hub-trace{from{stroke-dashoffset:1}}
+
+/* Sur du noir tant que la version se confirme ; puis le fond s'ouvre depuis l'œil */
+.hub-nuit{position:absolute;inset:0;background:#030304;pointer-events:none}
+.hub.ph-fond .hub-nuit{mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-70 -84 140 168'%3E%3Cfilter id='f'%3E%3CfeGaussianBlur stdDeviation='5'/%3E%3C/filter%3E%3Cpolygon points='0,-60.3 37.8,-31.6 37.8,31.6 0,60.3 -37.8,31.6 -37.8,-31.6' filter='url(%23f)'/%3E%3C/svg%3E") 50% 50% / var(--hub-ms) auto no-repeat,linear-gradient(#000 0 0);
+  mask-composite:exclude;animation:hub-revele 1.9s cubic-bezier(.35,.05,.25,1) forwards}
+@keyframes hub-revele{to{--hub-ms:var(--ms-fin)}}
+.hub:is(.ph-hub,.ph-illusion,.ph-retour) .hub-nuit{visibility:hidden}
+
+/* L'œil : gris sous la comète, puis la couleur de son état ; la pupille bat une fois */
+.hub-oeil{position:absolute;left:50%;top:50%;z-index:4;width:var(--ow);height:var(--h0);margin:calc(var(--h0) / -2) 0 0 calc(var(--ow) / -2);transition:opacity .22s,scale .3s cubic-bezier(.3,.7,.2,1)}
+.hub-oeil .oeil-hote{width:100%;height:100%;margin:0}
+.hub-oeil .oeil-l,.hub-oeil .oeil-l svg{width:100%;height:100%}
+:root[data-lueur] .hub-oeil .oeil-l .o-lueur{filter:url(#oeil-lueur)}
+.hub-oeil .oeil-l .o-onde{stroke-width:4}
+.hub.gris .oeil-l :is([data-o=exterieur],[data-o=interieur]){stroke:#2a2a2e !important;animation:none !important;filter:none !important}
+.hub.gris .oeil-l [data-o=corps]{animation:none !important}
+.hub.bat .oeil-l [data-o=pupille]{animation:hub-battement .7s cubic-bezier(.3,0,.2,1)}
+@keyframes hub-battement{0%,100%{transform:scale(.25)}30%{transform:scale(.36)}}
+.hub.survol .hub-oeil{opacity:0;scale:.9;pointer-events:none}.hub-comete{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.hub-comete polygon{fill:none;stroke:#fff;stroke-width:13;stroke-dasharray:.13 .87;opacity:0}
+.hub.ph-ok:not(.ph-fond) .hub-comete polygon{animation:hub-boucle .5s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes hub-boucle{0%{opacity:1;stroke-dasharray:.13 .87}75%{opacity:1;stroke-dasharray:1 0}100%{opacity:0;stroke-dasharray:1 0}}
+.hub-libelle{position:absolute;left:0;right:0;top:calc(50% + var(--h0) * .7 + 22px);padding:0 24px;text-align:center;font-size:16px;font-weight:500;color:rgb(255 255 255 / .92);opacity:0;transition:opacity .3s;pointer-events:none}
+.hub.gris .hub-libelle{opacity:1;transition:none}
+
+/* Briques : les systèmes à gauche, les médias à droite, sorties de l'aura de l'œil */
+.hub-b{position:absolute;left:50%;top:50%;z-index:3;width:var(--ib);margin:calc(var(--ib) / -2) 0 0 calc(var(--ib) / -2);display:flex;flex-direction:column;align-items:center;
+  padding:0;border:0;background:none;color:inherit;font:inherit;translate:calc(var(--x) * var(--h0)) calc(var(--y) * var(--h0));opacity:0;pointer-events:none;
+  transition:opacity .35s,scale .25s cubic-bezier(.3,.7,.2,1),translate .5s cubic-bezier(.4,0,.2,1)}
+.hub-b svg{width:var(--ib);height:var(--ib);overflow:visible}
+.hub-n{margin-top:8px;font-size:11px;font-weight:500;line-height:14px;white-space:nowrap;color:color-mix(in srgb,currentColor 70%,transparent);transition:color .2s}
+.hub.ph-fond .hub-b{opacity:1;animation:hub-sortie .8s cubic-bezier(.2,.8,.3,1.06) backwards;animation-delay:calc(var(--d) * 1ms)}
+.hub.ph-fond .hub-b path{animation:hub-trace .6s cubic-bezier(.45,0,.2,1) backwards;animation-delay:calc((var(--d) + 320) * 1ms)}
+@keyframes hub-sortie{from{opacity:0;translate:calc(var(--sx) * var(--h0)) calc(var(--sy) * var(--h0));scale:.3}}
+.hub.ph-hub .hub-b{pointer-events:auto;cursor:pointer}
+.hub.ph-hub .hub-b[aria-disabled=true]{cursor:default}
+.hub.ph-hub .hub-b:not([aria-disabled=true]):is(:hover,:focus-visible){scale:1.14}
+.hub.ph-hub .hub-b:is(:hover,:focus-visible) .hub-n{color:inherit}
+.hub-b:focus-visible{outline:none}
+.hub:is(.ph-ouvre,.ph-illusion) .hub-b{opacity:0;translate:calc(var(--sx) * var(--h0)) calc(var(--sy) * var(--h0));scale:.3;animation:none}
+.hub.ph-retour .hub-b{opacity:1;animation:hub-sortie .7s cubic-bezier(.2,.8,.3,1.06) backwards;animation-delay:calc(var(--d) * .5ms)}
+
+/* En panne : le message sous l'œil, à la place du libellé ; aucune brique */
+.hub-panne{position:fixed;left:0;right:0;top:calc(50% + var(--h0) * .7 + 22px);z-index:30;padding:0 24px}
+.hub.panne :is(.hub-b,.hub-menu-b,.hub-menu,.hub-voile,.hub-libelle){opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s,visibility 0s .3s}
+
+/* Au centre, le logo de la brique survolée ; ouverte, il y reste */
+.hub-apercu{position:absolute;left:50%;top:50%;z-index:6;width:var(--ap);height:var(--ap);margin:calc(var(--ap) / -2) 0 0 calc(var(--ap) / -2);color:inherit;pointer-events:none;transition:opacity .2s}
+.hub-apercu svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;opacity:0;transition:opacity .2s}
+.hub-apercu svg.vu{opacity:1}
+.hub-apercu svg.vu path{animation:hub-trace .45s cubic-bezier(.45,0,.2,1) backwards}
+/* Illusion à l'écran : le hub passe dessous, son logo reste au centre */
+.hub.ph-illusion{z-index:15;pointer-events:none}
+/* Fenêtres posées, le logo du centre s'efface ; il revient au retour */
+.hub.ph-illusion .hub-apercu svg{transition:opacity .45s cubic-bezier(.4,0,.2,1)}
+.hub.ph-sans-logo .hub-apercu svg{opacity:0}
+/* Au retour, les briques ressorties, le logo s'efface avant l'œil */
+.hub.ph-efface .hub-apercu svg{opacity:0;transition:opacity .45s cubic-bezier(.4,0,.2,1)}
+
+/* Sans survol (tablette, téléphone, écran étroit) : les briques dans un menu */
+.hub-menu-b{position:absolute;top:calc(var(--hub-haut) + 8px);left:12px;z-index:8;display:none;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:8px;background:none;color:inherit;cursor:pointer}
+.hub-menu-b svg{width:20px;height:20px}
+.hub-menu-b:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
+.hub-voile{position:absolute;inset:0;z-index:9;display:none;background:rgb(0 0 0 / .35)}
+.hub.menu-ouvert .hub-voile{display:block}
+.hub-menu{position:absolute;top:var(--hub-haut);bottom:0;left:0;z-index:10;width:min(300px,84vw);display:flex;flex-direction:column;gap:2px;padding:12px 8px;color:inherit;
+  translate:calc(-100% - 24px) 0;transition:translate .28s cubic-bezier(.2,0,0,1)}
+.hub.menu-ouvert .hub-menu{translate:0 0}
+.hub-menu-l{display:flex;align-items:center;gap:14px;height:52px;padding:0 14px;border:0;border-radius:10px;background:none;color:inherit;font:inherit;font-size:15px;font-weight:500;text-align:left;cursor:pointer}
+.hub-menu-l svg{flex:none;width:26px;height:26px;overflow:visible}
+.hub-menu-l:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+.hub-menu-l[aria-disabled=true]{opacity:.5;cursor:default}
+@media (max-width:1099px),(hover:none){
+  .hub-b{display:none}
+  .hub.ph-hub .hub-menu-b{display:grid}
+}
+
+/* Illusion monté caché ; la barre glisse du bord gauche, les fenêtres attendent */
+.hub-illusion:not(.dedans){opacity:0;pointer-events:none}
+.hub-illusion.ph-barre .barre-place:not(.tiroir,[data-tire])>.barre-laterale{animation:hub-barre .55s cubic-bezier(.3,.7,.2,1) backwards}
+.hub-illusion.ph-barre .dock [data-fen]{visibility:hidden}
+/* Logo et nom de la barre : seulement une fois celui du centre parti */
+.hub-illusion:not(.ph-brique) .barre-laterale .bl-tete>*{opacity:0;transition:opacity .45s cubic-bezier(.4,0,.2,1)}
+/* Au retour, les fenêtres refermées, la barre repart à gauche */
+.hub-illusion.ph-depart .barre-place:not(.tiroir,[data-tire])>.barre-laterale{animation:hub-barre-sortie .35s cubic-bezier(.4,0,1,1) forwards}
+@keyframes hub-barre{from{transform:translateX(calc(-100% - 24px))}}
+@keyframes hub-barre-sortie{to{transform:translateX(calc(-100% - 24px))}}
+@media (prefers-reduced-motion:reduce){.hub *,.hub-illusion .barre-laterale,.hub-illusion .bl-tete *{animation-duration:1ms !important;animation-delay:0s !important;transition-duration:1ms !important}}

@@ -10,7 +10,7 @@
 .ov [data-fen=serveur]:is([data-l=s],[data-l=xs]) .rubrique{height:auto;min-height:32px;white-space:normal;line-height:1.3}
 .ov [data-fen=serveur] .groupe-contenu{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;container:groupe/inline-size}
 .ov [data-fen=serveur] .groupe-contenu>.defile{flex:1;min-height:0;overflow:auto}
-.ov [data-fen=serveur] .aide-groupe{flex:none;padding:10px 20px 8px;font-size:var(--t-petit,11.5px);line-height:1.45;color:rgb(var(--encre) / .55)}
+.ov [data-fen=serveur] .aide-groupe{flex:none;padding:10px 20px 8px;font-size:var(--t-petit,11.5px);line-height:1.45;color:rgb(var(--encre) / var(--opaque, .55))}
 .ov [data-fen=serveur] .aide-groupe.erreur{color:rgb(var(--rouge-2))}
 /* Pied du groupe : l'état des changements à gauche, Enregistrer à droite. */
 
@@ -48,9 +48,9 @@
 .ov [data-fen=serveur] .tab-modeles td .action{height:26px;font-size:var(--t-corps,12px)}
 .ov [data-fen=serveur] .tab-modeles b{font-weight:600}
 .ov [data-fen=serveur] .tab-modeles tr:focus-visible{outline:1px solid rgb(var(--encre));outline-offset:-1px}
-.ov [data-fen=serveur] .tab-modeles tr.vide-s td{height:auto;padding:16px 20px;white-space:normal;color:rgb(var(--encre) / .6);cursor:default}
+.ov [data-fen=serveur] .tab-modeles tr.vide-s td{height:auto;padding:16px 20px;white-space:normal;color:rgb(var(--encre) / var(--opaque, .6));cursor:default}
 .ov [data-fen=serveur] .num{font-variant-numeric:tabular-nums}
-.ov [data-fen=serveur] .d.vide{color:rgb(var(--encre) / .4)}
+.ov [data-fen=serveur] .d.vide{color:rgb(var(--encre) / var(--opaque, .4))}
 /* Voyant d'un test : cyan ouvert ou battant, rouge refusé, gris non testé. */
 .ov :is([data-fen=serveur],.serveur-f,.tester-f) .voyant{display:inline-block;flex:none;width:8px;height:8px;background:rgb(var(--encre) / .28);vertical-align:middle}
 .ov :is([data-fen=serveur],.serveur-f,.tester-f) .voyant.ok{background:var(--accent);box-shadow:0 0 6px var(--accent)}
@@ -59,7 +59,7 @@
 .ov .tester-f .voyant{margin-right:2px}
 
 /* Modèle par brique : quatre par rangée, trois si la place manque. */
-.ov [data-fen=serveur] .briques{flex:none;padding:12px 20px 14px;border-top:1px solid rgb(var(--encre) / .08)}
+.ov [data-fen=serveur] .briques{flex:none;padding:12px 20px 14px;border-top:1px solid rgb(var(--encre) / var(--opaque, .08))}
 .ov [data-fen=serveur] .briques .etiquette{margin-bottom:10px;color:rgb(var(--encre))}
 .ov [data-fen=serveur] .grille-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px}
 .ov [data-fen=serveur] .grille-4 .champ{margin-bottom:0}
@@ -81,12 +81,12 @@
 .ov .serveur-f .form-serre .champ{margin-bottom:8px}
 .ov .serveur-f .form-serre+.form-serre{margin-top:10px;padding-top:10px}
 .ov .serveur-f .alerte-f{margin-top:10px;font-size:var(--t-corps,12px);line-height:1.45;color:rgb(var(--rouge))}
-.ov .serveur-f .intro-f{margin-bottom:8px;font-size:var(--t-corps,12.5px);line-height:1.5;color:rgb(var(--encre) / .88)}
+.ov .serveur-f .intro-f{margin-bottom:8px;font-size:var(--t-corps,12.5px);line-height:1.5;color:rgb(var(--encre) / var(--opaque, .88))}
 .ov .serveur-f .liste-f.compte>li{gap:14px;min-height:28px;padding:4px 0}
-.ov .serveur-f .liste-f.compte>li.rien{color:rgb(var(--encre) / .45)}
+.ov .serveur-f .liste-f.compte>li.rien{color:rgb(var(--encre) / var(--opaque, .45))}
 .ov .serveur-f .liste-f.compte .n{flex:none;width:52px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
-.ov .serveur-f .liste-f.compte small{display:block;font-size:var(--t-petit,11px);line-height:1.35;color:rgb(var(--encre) / .5)}
-.ov .serveur-f .liste-f.compte .total{border-top:1px solid rgb(var(--encre) / .25);font-weight:600}
+.ov .serveur-f .liste-f.compte small{display:block;font-size:var(--t-petit,11px);line-height:1.35;color:rgb(var(--encre) / var(--opaque, .5))}
+.ov .serveur-f .liste-f.compte .total{border-top:1px solid rgb(var(--encre) / var(--opaque, .25));font-weight:600}
 .ov .serveur-f .aide-champ{margin-top:10px}
 
 /* Thèmes plats : groupes en cibles de 44 px, le choisi en teinte douce. */
@@ -100,7 +100,7 @@
 .ov.trame [data-fen=serveur] .aide-groupe{padding:8px 16px;font-size:.75rem;line-height:1rem;color:var(--texte-2)}
 .ov.trame [data-fen=serveur] .aide-groupe.erreur{color:var(--erreur)}
 .ov.trame [data-fen=serveur] .pied-groupe{height:auto;min-height:60px;padding:8px 12px 8px 16px;border-top-color:var(--filet);font-size:.875rem;line-height:1.25rem;color:var(--texte-2)}
-.ov.trame [data-fen=serveur] .action:disabled,.ov.trame [data-fen=serveur]~[data-fen^=panneau] .action:disabled{opacity:1;color:rgb(var(--encre) / .62)}
+.ov.trame [data-fen=serveur] .action:disabled,.ov.trame [data-fen=serveur]~[data-fen^=panneau] .action:disabled{opacity:1;color:rgb(var(--encre) / var(--opaque, .62))}
 .ov.trame [data-fen=serveur]~[data-fen^=panneau] .p-onglets{flex-wrap:wrap}
 .ov.trame [data-fen=serveur]~[data-fen^=panneau] .p-onglet{flex:none}
 .ov.trame [data-fen=serveur] .form-colonnes{gap:4px 24px;padding:8px 16px 16px}

@@ -102,6 +102,9 @@ export const ERROR_MESSAGES = {
   emailInvalid: 'Email invalide.',
   passwordLength: 'Le mot de passe doit contenir de 12 à 72 caractères, dont 5 différents au moins.',
   pseudoInvalid: 'Pseudo invalide (lettres, chiffres, espace, tiret, underscore, max 25 caractères).',
+  pseudoPris: 'Ce pseudo est déjà utilisé.',
+  motDePasseActuel: 'Mot de passe actuel incorrect.',
+  photoInvalide: 'Photo refusée : une image JPEG, PNG ou WebP, plus légère.',
   // Le même message que le pseudo ou l'email soit pris
   accountTaken: 'Ce pseudo ou cet email est déjà utilisé.',
   loginRequired: 'Identifiant et mot de passe requis.',

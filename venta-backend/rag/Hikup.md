@@ -21,12 +21,12 @@ Face à une application jugée « misérable » graphiquement et ergonomiquement
 - Direction artistique : pilotage d'une refonte graphique complète pour donner à Hikup une identité visuelle moderne et cohérente.
 - Leadership créatif : encadrement des développeurs (2 Fullstack, 3 Front) pour implémenter ces changements en un temps record.
 
-### Développement et optimisation (Flutter)
+### Design et roadmap
 
-En tant que développeur Flutter, il a activement participé à la réécriture des composants critiques pour garantir une fluidité optimale :
-- Implémentation des nouvelles interfaces graphiques.
+Recruté comme développeur Flutter, il a activement participé à la construction du projet par le design et par la roadmap à suivre :
+- Conception des nouvelles interfaces graphiques, implémentées par l'équipe.
 - Optimisation de l'expérience utilisateur mobile.
-- Stabilisation des fonctionnalités avant le passage du barrage.
+- Choix des priorités et de la roadmap jusqu'au passage du barrage.
 
 ## Résultats et évolution
 

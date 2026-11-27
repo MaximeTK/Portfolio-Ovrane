@@ -1,29 +1,28 @@
 'use client';
 
 import './mails.css';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { appeler } from '../../api';
 import { repris, useGarder } from '../../stockage';
 import { useSondage } from '../../activite/sondage';
 
-import { Fenetre, LARGEUR_ACTIVITE, usePanneau, type ArbreDepart } from '../../dock/Dock';
-import { ECART } from '../../dock/moteur';
-import { Confirmer, Panneau, type Onglet } from '../../dock/Panneau';
-import { ongletFicheEntreprise } from '../../partage/FicheEntreprise';
+import { Fenetre, usePanneau, type ArbreDepart } from '../../dock/Dock';
+import { BoutonFermer, Confirmer, Panneau } from '../../dock/Panneau';
+import { ETATS, initialesDe, ongletFicheEntreprise, useFicheEntreprise } from '../../partage/FicheEntreprise';
 import { ongletFicheOffre } from '../../partage/FicheOffre';
 import type { ProprietesPage } from '../liste';
-import { NATURES, Nature, RATTACHEMENTS, SOUS_TAGS, SousTag, adresseSeule, nomAffiche, ongletFil, useOngletEcrire, useOngletEtiqueter, useOngletExecuter, useOngletReglages, type MailLu, pluriel } from './panneaux';
+import { NATURES, Nature, SousTag, adresseSeule, nomAffiche, ongletFil, teinte, useOngletEcrire, useOngletEtiqueter, useOngletExecuter, useOngletReglages, type MailLu, pluriel } from './panneaux';
 import { useEchap, useGeste } from '../commun';
-import { Case } from '../../elements/Case';
-import { ChampSaisie, Interrupteur } from '../../elements/Champ';
-import { ChampRecherche } from '../../elements/ChampRecherche';
+import { Action, ActionSupprimer } from '../../elements/Action';
+import { BarreOutils } from '../../elements/BarreOutils';
+import { ChampSaisie } from '../../elements/Champ';
 import { ICONES } from '../../elements/icones';
 import { ouvrable } from '../../elements/Case';
-import { ActionSupprimer } from '../../elements/Action';
 import { useAvis, type Dire } from '../../elements/Avis';
-import { ActionOnglet } from '../../elements/Groupes';
-import { ChoixCherche, MenuFiltre } from '../../elements/Menu';
-import { message, optionsGroupe, quand } from '../../elements/format';
+import { ActionOnglet, useOuvreur } from '../../elements/Groupes';
+import { ChoixCherche } from '../../elements/Menu';
+import { dateUtc, heure, jourMois, message, optionsGroupe } from '../../elements/format';
 import { PageDock } from '../../activite/PageDock';
 
 // Ce que /mails rend : la première tranche, ses décomptes, l'état de l'écoute
@@ -40,44 +39,66 @@ type Filtres = {
   fil: string; de: string; entreprise: string;
 };
 const VIDES: Filtres = { etiquette: '', sens: '', recherche: '', du: '', au: '', piece: '', offre: '', brouillon: '', fil: '', de: '', entreprise: '' };
-// L'offre : liée (fiche de poste) ou à rattacher ; la taille d'un fil
-const OFFRES: [string, string][] = [['', 'Toutes'], ['liee', 'Liées à la fiche de poste'], ['sans', 'À rattacher à une offre']];
-const FILS: [string, string][] = [['', 'Toutes'], ['1', 'Un message'], ['2-3', '2 ou 3 messages'], ['4+', '4 messages ou plus']];
-// Le sens d'un mail, choisi par le menu de la barre
-const SENS: [string, string][] = [['', 'Tous'], ['sortant', 'Envoyés'], ['entrant', 'Reçus']];
+// Le sens, l'offre (liée ou à rattacher) et la taille du fil : un choix chacun
+const SENS: [string, string][] = [['', 'Tous'], ['entrant', 'Reçus'], ['sortant', 'Envoyés']];
+const OFFRES: [string, string][] = [['', 'Toutes'], ['liee', 'Liées'], ['sans', 'À rattacher']];
+const FILS: [string, string][] = [['', 'Toutes'], ['1', '1 message'], ['2-3', '2 ou 3'], ['4+', '4 et plus']];
 // Lignes lues par demande au défilement ; lignes rendues au-delà de l'écran
 const TRANCHE = 50;
 const MARGE = 8;
-// Panneau ouvert : la liste se range sur 440 px, le panneau prend le reste
-const arbreMails: ArbreDepart = (zone) => {
-  const reste = zone.w - LARGEUR_ACTIVITE - 2 * ECART;
-  return { dir: 'row', enfants: [{ id: 'activite' }, { id: 'boite' }, { id: 'panneau' }], parts: [LARGEUR_ACTIVITE, 440, reste - 440] };
+// Téléphone, mode fixe : le fil ouvert prend toute la largeur de la boîte
+const TEL = '(max-width: 599px)';
+const suivreTel = (f: () => void) => {
+  const m = window.matchMedia(TEL);
+  m.addEventListener('change', f);
+  return () => m.removeEventListener('change', f);
 };
+// Boîte | fil : le fil a la largeur d'un panneau, moins de la moitié de la page
+const arbreMails: ArbreDepart = (zone, style, { ecart, fixe }) => {
+  const lp = Math.min(parseFloat(style.getPropertyValue('--panneau')) || 440, Math.round(zone.w * 0.46));
+  if (fixe && window.matchMedia(TEL).matches) return { dir: 'row', enfants: [{ id: 'boite' }, { id: 'panneau' }], parts: [0, zone.w] };
+  return { dir: 'row', enfants: [{ id: 'boite' }, { id: 'panneau' }], parts: [Math.max(zone.w - lp - ecart, 360), lp] };
+};
+// Les natures dans l'ordre de leurs noms ; les inconnues après
+const rangNature = (tag: string) => (Object.keys(NATURES).indexOf(tag) + 1 || 99);
 
-// Une case vide par colonne : un colspan créerait des colonnes fantômes
-function Cases({ n }: { n: number }) {
-  return <>{Array.from({ length: n }, (_, i) => <td key={i} />)}</>;
+// Le jour d'un mail : aujourd'hui, hier, cette semaine, puis son mois
+const minuit = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+function jourDe(iso: string, maintenant: Date) {
+  const d = dateUtc(iso), jours = Math.round((minuit(maintenant) - minuit(d)) / 864e5);
+  return jours < 1 ? 'Aujourd’hui' : jours === 1 ? 'Hier' : jours < 7 ? 'Cette semaine' : d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 }
 
-export default function PageMails({ compte }: ProprietesPage) {
+export default function PageMails({ compte, recherche }: ProprietesPage) {
+  // Sans minimum sur téléphone : la boîte s'efface derrière le fil ouvert
+  const tel = useSyncExternalStore(suivreTel, () => window.matchMedia(TEL).matches, () => false);
   return (
-    <PageDock id="mails" principal="boite" panneau={null} arbre={arbreMails} fenetres={{ boite: { mini: [360, 220] } }}>
-      <Boite admin={compte.admin} />
+    <PageDock id="mails" principal="boite" panneau={null} arbre={arbreMails} fenetres={{ boite: { mini: [tel ? 0 : 360, 220] } }}>
+      <Boite admin={compte.admin} voulu={new URLSearchParams(recherche).get('fil')} />
     </PageDock>
   );
 }
 
-function Boite({ admin }: { admin: boolean }) {
-  const { onglet, objet, ouvrir, fermer } = usePanneau();
+function Boite({ admin, voulu }: { admin: boolean; voulu: string | null }) {
+  const { onglet, objet, ouvrir, fermer, estOuvert } = usePanneau();
+  // Le fil demandé par l'adresse (fiche d'une offre) s'ouvre une fois
+  const ouvertPour = useRef<string | null>(null);
+  useEffect(() => {
+    if (!voulu || ouvertPour.current === voulu) return;
+    ouvertPour.current = voulu;
+    ouvrir('fil', voulu);
+  }, [voulu, ouvrir]);
+  const ouvreur = useOuvreur();
   const { dire, vue: avis } = useAvis('avis-boite', true);
   // Sélection : `tout` coché, `ids` en sont les exceptions ; sinon les cochés
   const [selection, setSelection] = useState<{ tout: boolean; ids: Set<string> }>(() => ({ tout: false, ids: new Set() }));
   const [confirmation, setConfirmation] = useState<'supprimer' | null>(null);
   const { occupe, geste } = useGeste((t) => dire(t, true));
-  // Boîte lue et filtres gardés d'une visite à l'autre, relus derrière
+  // Boîte, filtres et bande gardés d'une visite à l'autre, relus derrière
   const [filtres, setFiltres] = useState(() => ({ ...VIDES, ...repris<Partial<Filtres>>('mails:filtres', {}) }));
   const [boite, setBoite] = useState(() => repris<EtatBoite | null>('mails:etat', null));
-  useGarder('mails', { filtres, etat: boite });
+  const [bande, setBande] = useState(() => repris('mails:bande', false));
+  useGarder('mails', { filtres, etat: boite, bande });
   const { etiquette, sens, recherche, du, au, piece, offre, brouillon, fil, de, entreprise } = filtres;
   // La recherche part 300 ms après la dernière frappe
   const [saisie, setSaisie] = useState(recherche);
@@ -103,8 +124,9 @@ function Boite({ admin }: { admin: boolean }) {
   const enVol = useRef(new Set<number>());
   const generation = useRef(0);
 
-  // Hauteur réelle d'une ligne, mesurée au rendu
-  const [hauteur, setHauteur] = useState(36);
+  // Hauteur réelle d'une ligne et d'un titre de jour, mesurées au rendu
+  const [hauteur, setHauteur] = useState(62);
+  const [hJour, setHJour] = useState(38);
   const [ecran, setEcran] = useState({ haut: 0, rang: 0, large: 0 });
   const mesurer = useCallback(() => {
     const el = defile.current;
@@ -121,15 +143,33 @@ function Boite({ admin }: { admin: boolean }) {
     obs.observe(el);
     return () => obs.disconnect();
   }, [mesurer]);
-  // Remesurée quand des lignes arrivent ou que la liste passe en trois lignes
+  // Remesurées quand des lignes arrivent ou que la boîte change de largeur
   useLayoutEffect(() => {
-    const h = defile.current?.querySelector('tbody tr[data-rang]')?.getBoundingClientRect().height;
+    const h = defile.current?.querySelector('.ligne-m[data-rang]')?.getBoundingClientRect().height;
     if (h && Math.abs(h - hauteur) > 0.5) setHauteur(h);
-  }, [hauteur, lue, tranches, ecran.large]);
-  const premiere = Math.min(total, Math.max(0, ecran.rang - MARGE));
-  const derniere = Math.min(total, ecran.rang + Math.ceil(ecran.haut / hauteur) + MARGE);
-  const t0 = Math.floor(premiere / TRANCHE), t1 = Math.floor(Math.max(premiere, derniere - 1) / TRANCHE);
+    const j = defile.current?.querySelector('.jour-m')?.getBoundingClientRect().height;
+    if (j && Math.abs(j - hJour) > 0.5) setHJour(j);
+  }, [hauteur, hJour, lue, tranches, ecran.large]);
   const ligneDe = (i: number) => (i < TRANCHE ? lue?.mails[i] : tranches[Math.floor(i / TRANCHE)]?.[i % TRANCHE]);
+  // Rangs lus qui ouvrent un jour, et son titre ; la suite attend sa lecture
+  const jours = useMemo(() => {
+    const maintenant = new Date(), debuts = new Map<number, string>();
+    let avant: string | null = null;
+    for (let i = 0; i < total; i += 1) {
+      const m = i < TRANCHE ? lue?.mails[i] : tranches[Math.floor(i / TRANCHE)]?.[i % TRANCHE];
+      const j = m ? jourDe(m.recu_le, maintenant) : null;
+      if (j && (i === 0 || (avant !== null && j !== avant))) debuts.set(i, j);
+      avant = j;
+    }
+    return debuts;
+  }, [lue, tranches, total]);
+  const titresAvant = (i: number) => [...jours.keys()].filter((k) => k < i).length;
+  // Le rang en haut de l'écran : les titres de jour au-dessus le font remonter
+  let rang = ecran.rang;
+  while (rang > 0 && rang * hauteur + titresAvant(rang + 1) * hJour > ecran.rang * hauteur) rang -= 1;
+  const premiere = Math.min(total, Math.max(0, rang - MARGE));
+  const derniere = Math.min(total, rang + Math.ceil(ecran.haut / hauteur) + MARGE);
+  const t0 = Math.floor(premiere / TRANCHE), t1 = Math.floor(Math.max(premiere, derniere - 1) / TRANCHE);
   const rangs = Array.from({ length: Math.max(0, derniere - premiere) }, (_, j) => premiere + j);
 
   // Une tranche en vol à la fois ; la réponse d'une liste quittée se perd
@@ -191,7 +231,6 @@ function Boite({ admin }: { admin: boolean }) {
   const n = tout ? Math.max(0, total - ids.size) : ids.size;
   // « Tout » : le serveur relit la recherche et les filtres, sauf les décochés
   const choix = tout ? { tout, filtres, sauf: [...ids] } : { identifiants: [...ids] };
-  const ouvrirFil = (id: string) => ouvrir('fil', id);
   const remonter = () => defile.current?.scrollTo({ top: 0 });
   const agir = (faire: () => Promise<unknown>) => geste(faire, () => {
     setConfirmation(null);
@@ -203,161 +242,157 @@ function Boite({ admin }: { admin: boolean }) {
     dire(`${r.efface} mail(s) supprimé(s).`);
   });
 
-  // Une liste par filtre : « Toutes » et son total, puis chaque valeur comptée
   const resume = boite?.resume;
   // Suggestions de la recherche : qui écrit, à qui, et les objets lus
   const suggestions = [...new Set([...(resume?.expediteurs ?? []).map((e) => nomAffiche(e.valeur)),
     ...(lue?.mails ?? []).flatMap((m) => [nomAffiche(m.destinataire), m.sujet])].filter(Boolean))];
-  // La date compte pour un filtre, ses deux bornes ensemble
-  const nFiltres = [etiquette, du || au, piece, offre, brouillon, fil, de, entreprise].filter(Boolean).length;
+  // La date compte pour un filtre ; la nature a ses puces
+  const nFiltres = [sens, du || au, piece, offre, brouillon, fil, de, entreprise].filter(Boolean).length;
   const changerFiltres = (modifs: Partial<Filtres>) => setFiltres((f) => ({ ...f, ...modifs }));
-  const fixes = (valeurs: [string, string][]) => valeurs.map(([valeur, nom]) => ({ valeur, nom }));
+  // Un groupe de choix de la bande : un clic choisit, le premier remet à zéro
+  const choixDe = (valeurs: [string, string][], cle: keyof Filtres) => valeurs.map(([v, nom]) => (
+    <button key={v} type="button" className={`choix${filtres[cle] === v ? ' actif' : ''}`} aria-pressed={filtres[cle] === v} onClick={() => changerFiltres({ [cle]: v })}>{nom}</button>
+  ));
   // Un expéditeur : son nom, puis son adresse quand elle diffère
   const auteur = (v: string) => (nomAffiche(v) === adresseSeule(v) ? v : `${nomAffiche(v)} · ${adresseSeule(v)}`);
-  const ongletFiltres: Onglet = {
-    cle: 'filtres', titre: 'Filtres', label: 'Filtres des mails', groupe: 'filtres',
-    corps: (
-      <div className="section-f">
-        <div className="grille-2">
-          <ChampSaisie id="filtre-du" libelle="Du" type="date" value={du} max={au || undefined} onChange={(e) => changerFiltres({ du: e.target.value })} />
-          <ChampSaisie id="filtre-au" libelle="Au" type="date" value={au} min={du || undefined} onChange={(e) => changerFiltres({ au: e.target.value })} />
-        </div>
-        <ChoixCherche id="filtre-nature" libelle="Nature" valeur={etiquette} choisir={(v) => changerFiltres({ etiquette: v })}
-          options={[{ valeur: '', nom: 'Toutes', n: resume?.totaux?.natures ?? 0 }, ...optionsGroupe(resume?.par_etiquette, etiquette, (v) => NATURES[v] ?? v)
-            .filter((o) => o.valeur !== 'envoi_manuel').map((o) => ({ valeur: o.valeur, nom: o.nom, n: o.compte }))]} />
-        <ChoixCherche id="filtre-de" libelle="De" libre valeur={de} choisir={(v) => changerFiltres({ de: v })}
-          options={[{ valeur: '', nom: 'Tous' }, ...(resume?.expediteurs ?? []).map((e) => ({ valeur: e.valeur, nom: auteur(e.valeur), n: e.n }))]} />
-        <ChoixCherche id="filtre-entreprise" libelle="Entreprise" libre valeur={entreprise} choisir={(v) => changerFiltres({ entreprise: v })}
-          options={[{ valeur: '', nom: 'Toutes' }, ...(resume?.entreprises ?? []).map((e) => ({ valeur: e.valeur, nom: e.nom, n: e.n }))]} />
-        <ChoixCherche id="filtre-offre" libelle="Offre" valeur={offre} choisir={(v) => changerFiltres({ offre: v })} options={fixes(OFFRES)} />
-        <ChoixCherche id="filtre-fil" libelle="Taille de la conversation" valeur={fil} choisir={(v) => changerFiltres({ fil: v })} options={fixes(FILS)} />
-        <Interrupteur libelle="Contient une pièce jointe" checked={!!piece} onChange={(e) => changerFiltres({ piece: e.target.checked ? '1' : '' })} />
-        <Interrupteur libelle="Brouillon rédigé" checked={!!brouillon} onChange={(e) => changerFiltres({ brouillon: e.target.checked ? '1' : '' })} />
-      </div>
-    ),
-  };
+  const natures = optionsGroupe(resume?.par_etiquette, etiquette, (v) => NATURES[v] ?? v)
+    .filter((o) => o.valeur !== 'envoi_manuel').sort((a, b) => rangNature(a.valeur) - rangNature(b.valeur));
+  const nomEntreprise = useCallback((s: string | null) => (s && resume?.entreprises?.find((e) => e.valeur === s)?.nom) || '', [resume?.entreprises]);
+  const maintenant = new Date();
 
   return (
     <>
-      <Fenetre id="boite" as="main" className="tableau boite" aria-label="Mails" titrePrise="Glisser pour détacher la boîte">
-        <div className="outils">
-          <MenuFiltre titre="Sens des mails" valeur={SENS.find(([v]) => v === sens)?.[1] ?? 'Tous'} actif={!!sens}
-            courant={sens} choisir={(v) => changerFiltres({ sens: v })} choix={SENS.map(([cle, libelle]) => ({ cle, libelle }))} />
-          <label className="recherche" title="Rechercher dans la boîte">
-            {ICONES.loupe}
-            <ChampRecherche section="mails" suggestions={suggestions} valeur={saisie} changer={setSaisie} placeholder="Expéditeur, destinataire, objet…" aria-label="Rechercher dans la boîte" />
-          </label>
-          <span className="espace" />
-          <div className="actions" role="group" aria-label="Actions">
-            {n > 0 && (
-              <ActionOnglet cle="etiqueter" icone={ICONES.tag} title={`Étiqueter ${pluriel(n, 'mail')}`}>Étiqueter
-              </ActionOnglet>
-            )}
-            <ActionSupprimer n={n} title={`Supprimer ${pluriel(n, 'mail')}`} aria-haspopup="dialog" aria-expanded={confirmation === 'supprimer'} disabled={!n} onClick={() => setConfirmation('supprimer')} />
-            <ActionOnglet cle="filtres" icone={ICONES.filtres} title="Filtrer les mails : date, nature, auteur, entreprise, offre, fil, pièce jointe, brouillon">
-              {nFiltres ? `Filtres · ${nFiltres}` : 'Filtres'}
-            </ActionOnglet>
-            <ActionOnglet cle="ecrire" allume={false} txt={false} plein iconeApres={ICONES.plus_pages}>
-              Écrire
-            </ActionOnglet>
-            <ActionOnglet cle="reglages" txt={false} icone={ICONES.reglages} title="Réglages" aria-label="Réglages" />
+      <Fenetre id="boite" as="main" className="boite-m" aria-label="Mails" titrePrise="Glisser pour détacher la boîte">
+        <BarreOutils recherche={{ section: 'mails', suggestions, valeur: saisie, changer: setSaisie, placeholder: 'Expéditeur, destinataire, objet…', 'aria-label': 'Rechercher dans la boîte' }}
+          ajout={{ libelle: 'Écrire', title: 'Écrire un mail', 'aria-haspopup': 'dialog', 'aria-expanded': estOuvert('ecrire'), ...ouvreur('ecrire') }}>
+          <Action icone={ICONES.filtres} allume={bande || nFiltres > 0} aria-pressed={bande} title={nFiltres ? `Filtres · ${nFiltres}` : 'Filtres'} aria-label="Filtres"
+            onClick={() => setBande((b) => !b)} />
+          <Action icone={ICONES.reglages} allume={onglet === 'reglages' || onglet === 'admin'} aria-pressed={onglet === 'reglages' || onglet === 'admin'} title="Réglages" aria-label="Réglages"
+            onClick={() => (onglet === 'reglages' || onglet === 'admin' ? fermer() : ouvrir('reglages'))} />
+        </BarreOutils>
+        <div className="corps-m">
+          {/* La molette fait défiler les natures de côté */}
+          <div className="puces-m" role="group" aria-label="Natures" onWheel={(e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY; }}>
+            <button type="button" className={`choix${etiquette ? '' : ' actif'}`} aria-pressed={!etiquette} onClick={() => changerFiltres({ etiquette: '' })}>
+              Toutes<b>{resume?.totaux?.natures ?? 0}</b>
+            </button>
+            {natures.map((o) => (
+              <button key={o.valeur} type="button" className={`choix${etiquette === o.valeur ? ' actif' : ''}`} aria-pressed={etiquette === o.valeur}
+                onClick={() => changerFiltres({ etiquette: etiquette === o.valeur ? '' : o.valeur })}>
+                {o.nom}<span className="trait" style={teinte(o.valeur)} aria-hidden="true" /><b>{o.compte}</b>
+              </button>
+            ))}
           </div>
-        </div>
-        {confirmation === 'supprimer' && (
-          <Confirmer question={`Supprimer ${pluriel(n, 'mail')} ?`} detail={n > 1 ? "Ils sont effacés d'Ovrane, sans retour possible." : "Il est effacé d'Ovrane, sans retour possible."}
-            action="Supprimer" occupe={occupe} onAnnuler={() => setConfirmation(null)} onConfirmer={() => void supprimer()} />
-        )}
-        <div className="defile" ref={defile} onScroll={mesurer}>
-          <table>
-            <thead>
-              <tr>
-                <th><Case aria-label="Tout sélectionner" checked={tout && !ids.size} onChange={(e) => setSelection({ tout: e.target.checked, ids: new Set() })} /></th>
-                <th aria-label="Sens" /><th>Date</th><th>De</th><th>Objet</th><th>PJ</th><th>Nature</th><th>Sur</th><th>Brouillon</th><th>Mail</th>
-              </tr>
-            </thead>
-            <tbody>
-              {premiere > 0 && <tr className="espaceur" aria-hidden="true" style={{ height: premiere * hauteur }}><Cases n={10} /></tr>}
-              {rangs.map((i) => {
-                const m = ligneDe(i);
-                // Une tranche pas encore arrivée : des lignes vides de même hauteur
-                if (!m) return <tr key={`attente-${i}`} className="attente" aria-hidden="true" style={{ height: hauteur }}><Cases n={10} /></tr>;
-                const sortant = m.sens === 'sortant';
-                const nom = sortant ? adresseSeule(m.destinataire) : nomAffiche(m.expediteur);
-                const ouverte = onglet === 'fil' && objet === m.message_id;
-                const fleche = sortant ? <span className="sens envoye" title="Envoyé — d'ici ou à la main">↗</span> : <span className="sens recu" title="Reçu">↘</span>;
-                const pj = m.pieces_jointes.length > 0 && <span className="pj" title={m.pieces_jointes.map((p) => p.nom).join(', ')}>{ICONES.trombone}{m.pieces_jointes.length}</span>;
-                return (
-                  <tr key={`${i}|${m.message_id}`} data-rang={i} className={`${coche(m.message_id) ? 'coche' : ''}${ouverte ? ' ouverte' : ''}`} {...ouvrable('fil', m.message_id, () => ouvrirFil(m.message_id))}>
-                    <td onClick={(e) => e.stopPropagation()}>
-                      <Case aria-label={`Sélectionner le mail de ${nom || '—'}`} checked={coche(m.message_id)} onChange={(e) => cocher(m.message_id, e.target.checked)} />
-                    </td>
-                    <td>{fleche}</td>
-                    <td className="d">{quand(m.recu_le)}</td>
-                    <td title={sortant ? m.destinataire : m.expediteur}>{sortant && <span className="vers">à</span>}{nom || '—'}</td>
-                    <td className={m.lu ? 'd' : 'non-lu'} title={m.sujet}>{m.sujet || '(sans objet)'}</td>
-                    <td>{pj}</td>
-                    <td title={[...m.tags.map((t) => NATURES[t] ?? t), ...(m.sous_tags ?? []).map((s) => SOUS_TAGS[s]?.[1] ?? s)].join(', ') || 'non classé'}>
-                      {m.tags.length ? m.tags.map((t) => <Nature key={t} tag={t} />) : <span className="vide-c">—</span>}
-                      {m.sous_tags?.map((s) => <SousTag key={s} cle={s} />)}
-                    </td>
-                    <td className="sur" onClick={(e) => e.stopPropagation()}>
-                      {m.entreprise_siren || m.offre_cle ? (
-                        <>
-                          {/* L'entreprise par son nom : sa fiche si elle en a une */}
-                          {m.entreprise_siren
-                            ? <button type="button" aria-haspopup="dialog" data-ouvre="fiche-entreprise" data-objet={m.entreprise_siren} onClick={() => ouvrir('fiche-entreprise', m.entreprise_siren!)}>{m.entreprise || 'la fiche'}</button>
-                            : m.entreprise && <span title={m.entreprise}>{m.entreprise}</span>}
-                          {(m.entreprise_siren || m.entreprise) && m.offre_cle && ' · '}
-                          {m.offre_cle && <button type="button" aria-haspopup="dialog" data-ouvre="fiche-offre" data-objet={m.offre_cle} onClick={() => ouvrir('fiche-offre', m.offre_cle!)}>l&apos;offre</button>}
-                        </>
-                      ) : <span className="vide-c" title={RATTACHEMENTS[m.rattachement] ?? ''}>—</span>}
-                    </td>
-                    {m.reponse ? <td className="brouillon redige" title="Une réponse est rédigée : elle attend d'être relue dans le fil.">rédigé</td>
-                      : m.reponse_erreur ? <td className="brouillon echec" title={m.reponse_erreur}>échec</td>
-                        : <td><span className="vide-c">—</span></td>}
-                    {/* Liste étroite : le mail sur trois lignes, les autres cases cachées */}
-                    <td className="compacte">
-                      <span>{fleche}<b>{m.entreprise || nom || '—'}</b><time>{quand(m.recu_le)}</time></span>
-                      <span className={m.lu ? 'd' : 'non-lu'}>{m.sujet || '(sans objet)'}</span>
-                      <span>
-                        {m.tags.map((t) => <Nature key={t} tag={t} />)}
-                        {m.sous_tags?.map((s) => <SousTag key={s} cle={s} />)}
-                        {pj}
-                        {m.reponse ? <span className="brouillon redige">rédigé</span> : m.reponse_erreur && <span className="brouillon echec">échec</span>}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-              {derniere < total && <tr className="espaceur" aria-hidden="true" style={{ height: (total - derniere) * hauteur }}><Cases n={10} /></tr>}
-              {lue && !total && (
-                <tr className="vide-f"><td colSpan={9}>{nFiltres || sens || recherche ? 'Aucun mail sous ces filtres.'
-                  : 'Aucun mail pour l’instant.'}</td></tr>
-              )}
-            </tbody>
-          </table>
+          {bande && (
+            <div className="bande-filtres" role="group" aria-label="Filtres des mails">
+              <div className="groupe-m" role="group" aria-label="Sens"><span className="cap" aria-hidden="true">Sens</span><div className="rangee">{choixDe(SENS, 'sens')}</div></div>
+              <div className="groupe-m" role="group" aria-label="Contient">
+                <span className="cap" aria-hidden="true">Contient</span>
+                <div className="rangee">
+                  {([['piece', 'Pièce jointe'], ['brouillon', 'Brouillon rédigé']] as const).map(([cle, nom]) => (
+                    <button key={cle} type="button" className={`choix${filtres[cle] ? ' actif' : ''}`} aria-pressed={!!filtres[cle]}
+                      onClick={() => changerFiltres({ [cle]: filtres[cle] ? '' : '1' })}>{nom}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="groupe-m" role="group" aria-label="Offre"><span className="cap" aria-hidden="true">Offre</span><div className="rangee">{choixDe(OFFRES, 'offre')}</div></div>
+              <div className="groupe-m" role="group" aria-label="Conversation"><span className="cap" aria-hidden="true">Conversation</span><div className="rangee">{choixDe(FILS, 'fil')}</div></div>
+              <ChampSaisie id="filtre-du" libelle="Du" type="date" value={du} max={au || undefined} onChange={(e) => changerFiltres({ du: e.target.value })} />
+              <ChampSaisie id="filtre-au" libelle="Au" type="date" value={au} min={du || undefined} onChange={(e) => changerFiltres({ au: e.target.value })} />
+              <ChoixCherche id="filtre-de" libelle="De" libre valeur={de} choisir={(v) => changerFiltres({ de: v })}
+                options={[{ valeur: '', nom: 'Tous' }, ...(resume?.expediteurs ?? []).map((e) => ({ valeur: e.valeur, nom: auteur(e.valeur), n: e.n }))]} />
+              <ChoixCherche id="filtre-entreprise" libelle="Entreprise" libre valeur={entreprise} choisir={(v) => changerFiltres({ entreprise: v })}
+                options={[{ valeur: '', nom: 'Toutes' }, ...(resume?.entreprises ?? []).map((e) => ({ valeur: e.valeur, nom: e.nom, n: e.n }))]} />
+            </div>
+          )}
+          {n > 0 && (
+            <div className="bande-sel" role="group" aria-label="Sélection">
+              <span className="bs-n">{n} sélectionné{n > 1 ? 's' : ''}</span>
+              {!tout && <Action onClick={() => setSelection({ tout: true, ids: new Set() })}>Tout sélectionner</Action>}
+              <ActionOnglet cle="etiqueter" icone={ICONES.tag} title={`Étiqueter ${pluriel(n, 'mail')}`}>Étiqueter</ActionOnglet>
+              <ActionSupprimer n={n} title={`Supprimer ${pluriel(n, 'mail')}`} aria-haspopup="dialog" aria-expanded={confirmation === 'supprimer'} onClick={() => setConfirmation('supprimer')} />
+              <BoutonFermer titre="Tout désélectionner" onClick={() => setSelection({ tout: false, ids: new Set() })} />
+            </div>
+          )}
+          {confirmation === 'supprimer' && (
+            <Confirmer question={`Supprimer ${pluriel(n, 'mail')} ?`} detail={n > 1 ? "Ils sont effacés d'Ovrane, sans retour possible." : "Il est effacé d'Ovrane, sans retour possible."}
+              action="Supprimer" occupe={occupe} onAnnuler={() => setConfirmation(null)} onConfirmer={() => void supprimer()} />
+          )}
+          <div className="defile" ref={defile} onScroll={mesurer}>
+            {premiere > 0 && <div className="espaceur" aria-hidden="true" style={{ height: premiere * hauteur + titresAvant(premiere) * hJour }} />}
+            {rangs.map((i) => {
+              const m = ligneDe(i);
+              // Une tranche pas encore arrivée : des lignes vides de même hauteur
+              if (!m) return <div key={`attente-${i}`} className="ligne-m attente" aria-hidden="true" style={{ height: hauteur }} />;
+              const sortant = m.sens === 'sortant';
+              const nom = nomAffiche(sortant ? m.destinataire : m.expediteur);
+              const jour = jourDe(m.recu_le, maintenant);
+              const ouverte = onglet === 'fil' && objet === m.message_id;
+              return (
+                <Fragment key={`${i}|${m.message_id}`}>
+                  {jours.has(i) && <div className="jour-m">{jours.get(i)}</div>}
+                  <div data-rang={i} role="button" aria-label={`${nom || '—'} : ${m.sujet || '(sans objet)'}`}
+                    className={`ligne-m${coche(m.message_id) ? ' coche' : ''}${ouverte ? ' ouverte' : ''}${m.lu ? '' : ' non-lu'}`}
+                    {...ouvrable('fil', m.message_id, () => ouvrir('fil', m.message_id))}>
+                    <button type="button" role="checkbox" aria-checked={coche(m.message_id)} className="hexa" style={teinte(m.tags[0])} title="Sélectionner"
+                      aria-label={`Sélectionner le mail de ${nom || '—'}`} onClick={(e) => {
+                        e.stopPropagation();
+                        cocher(m.message_id, !coche(m.message_id));
+                      }}>
+                      <span className="h-ini">{initialesDe(m.entreprise || nom || '?')}</span>{ICONES.coche}
+                    </button>
+                    <span className="m-qui">
+                      <span className="m-de" title={sortant ? m.destinataire : m.expediteur}>{sortant && <span className="vers">à </span>}{nom || '—'}</span>
+                      {m.entreprise_siren ? (
+                        <button type="button" className="m-ent" aria-haspopup="dialog" data-ouvre="fiche-entreprise" data-objet={m.entreprise_siren} title="Voir la fiche de l'entreprise"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            ouvrir('fiche-entreprise', m.entreprise_siren!);
+                          }}>{m.entreprise || 'la fiche'}</button>
+                      ) : <span className="m-ent">{m.entreprise || adresseSeule(sortant ? m.destinataire : m.expediteur).split('@')[1] || '—'}</span>}
+                    </span>
+                    <span className="m-objet" title={m.sujet}>{m.sujet || '(sans objet)'}</span>
+                    <span className="m-marques">
+                      {m.reponse ? <span className="brouillon" title="Une réponse est rédigée : elle attend d'être relue dans le fil.">Brouillon</span>
+                        : m.reponse_erreur && <span className="brouillon echec" title={m.reponse_erreur}>Échec</span>}
+                      {m.pieces_jointes.length > 0 && <span className="m-pj" title={m.pieces_jointes.map((p) => p.nom).join(', ')}>{ICONES.trombone}<b>{m.pieces_jointes.length}</b></span>}
+                    </span>
+                    <span className="m-pied">
+                      <span className="m-nat">{m.tags.map((t) => <Nature key={t} tag={t} />)}</span>
+                      <span className="m-sous">{m.sous_tags?.map((s) => <SousTag key={s} cle={s} />)}</span>
+                    </span>
+                    <time className="m-date" dateTime={m.recu_le}>{jour === 'Aujourd’hui' || jour === 'Hier' ? heure(dateUtc(m.recu_le)) : jourMois(m.recu_le)}</time>
+                  </div>
+                </Fragment>
+              );
+            })}
+            {derniere < total && <div className="espaceur" aria-hidden="true" style={{ height: (total - derniere) * hauteur + (jours.size - titresAvant(derniere)) * hJour }} />}
+            {lue && !total && <p className="vide-m">{nFiltres || etiquette || recherche ? 'Aucun mail sous ces filtres.' : 'Aucun mail pour l’instant.'}</p>}
+          </div>
         </div>
         {avis}
       </Fenetre>
-      <PanneauDePage admin={admin} allume={!!boite?.facades} n={n} choix={choix} filtres={ongletFiltres} dire={dire} relire={recharger} remonter={remonter}
+      <PanneauDePage admin={admin} allume={!!boite?.facades} n={n} choix={choix} dire={dire} relire={recharger} remonter={remonter} nomEntreprise={nomEntreprise}
         ecoute={!!boite?.ecoute} etape={boite?.etape ?? ''} total={resume?.total ?? 0} apresVidage={() => { setSelection({ tout: false, ids: new Set() }); remonter(); }} />
     </>
   );
 }
 
 type ProprietesPanneau = {
-  admin: boolean; allume: boolean; n: number; choix: Record<string, unknown>; filtres: Onglet; dire: Dire; relire: () => void;
-  remonter: () => void; ecoute: boolean; etape: string; total: number; apresVidage: () => void;
+  admin: boolean; allume: boolean; n: number; choix: Record<string, unknown>; dire: Dire; relire: () => void;
+  remonter: () => void; nomEntreprise: (siren: string | null) => string; ecoute: boolean; etape: string; total: number; apresVidage: () => void;
 };
 
 // Les onglets du courrier ; les autres sont les outils de la boîte
 const COURRIER = ['fil', 'etiqueter', 'fiche-offre', 'fiche-entreprise'];
 
 // Panneau : fils et fiches, puis étiquetage ou outils selon l'onglet ouvert.
-function PanneauDePage({ admin, allume, n, choix, filtres, dire, relire, remonter, ecoute, etape, total, apresVidage }: ProprietesPanneau) {
+function PanneauDePage({ admin, allume, n, choix, dire, relire, remonter, nomEntreprise, ecoute, etape, total, apresVidage }: ProprietesPanneau) {
   const { onglet, ouvrir, estOuvert, fermer } = usePanneau();
   const voirFiche = useCallback((s: string) => ouvrir('fiche-entreprise', s), [ouvrir]);
   const voirOffre = useCallback((c: string) => ouvrir('fiche-offre', c), [ouvrir]);
+  // Fiches lues : leur pastille reprend l'hexagone de leur étape
+  const lues = useFicheEntreprise(useShallow((s) => Object.fromEntries(Object.entries(s.fiches).map(([k, f]) => [k, f.donnees?.e]))));
   const etiqueter = useOngletEtiqueter({ n, selection: choix, dire, relire, fermer });
   const ecrire = useOngletEcrire({ allume, dire, apres: () => { fermer(); remonter(); relire(); } });
   const executer = useOngletExecuter({ actif: admin && estOuvert('executer'), fermer, dire });
@@ -365,16 +400,19 @@ function PanneauDePage({ admin, allume, n, choix, filtres, dire, relire, remonte
     ecoute, etape, total, relire, apresVidage,
   } });
   const elements = {
-    fil: (id: string) => ongletFil(id, { dire, relire, voirFiche, voirOffre, fermer }),
+    fil: (id: string) => ongletFil(id, { dire, relire, voirFiche, voirOffre, fermer, nomEntreprise }),
     'fiche-offre': (c: string) => ongletFicheOffre(c, { ouvrirEntreprise: voirFiche }),
-    'fiche-entreprise': (s: string) => ongletFicheEntreprise(s, { ouvrirOffre: voirOffre }),
+    'fiche-entreprise': (s: string) => {
+      const e = lues[s];
+      return { ...ongletFicheEntreprise(s, { ouvrirOffre: voirOffre }),
+        pastille: e && { initiales: initialesDe(e.nom), classe: ETATS.find((x) => x.code === e.etat)?.classe ?? 'f-col' } };
+    },
   };
   // Courrier ou outils selon le panneau ; l'autre camp s'il est ouvert ailleurs
   const courrier = !!onglet && COURRIER.includes(onglet);
   const onglets = [
     ...(n && (courrier || estOuvert('etiqueter')) ? [etiqueter] : []),
     ...(admin && (!courrier || estOuvert('executer')) ? [executer] : []),
-    ...(estOuvert('filtres') ? [filtres] : []),
     ...(!courrier || estOuvert('ecrire') ? [ecrire] : []),
     ...(admin && (!courrier || estOuvert('admin')) ? [reglages.admin] : []),
     ...(!courrier || estOuvert('reglages') ? [reglages.onglet] : []),

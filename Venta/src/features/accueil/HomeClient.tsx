@@ -19,9 +19,6 @@ const chargerFenetres = () => import('@/features/fenetres/GlassmorphismeWindow')
 // Module injoignable (redéploiement, réseau) : la fenêtre se perd, pas le site
 const WindowsManager = dynamic(() => chargerFenetres().then((m) => m.WindowsManager).catch(() => () => null), { ssr: false });
 
-// Page actualisée et non ouverte : l'accueil s'affiche sans être redit
-const estRechargement = () => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload';
-
 // Réponse dite pendant qu'elle s'écrit : sa voix, sa fenêtre, ses textes
 type ReponseEnFlux = { texte: string; final: string | null; voix: FluxVoix | null; fenetre: string | null; secours: boolean };
 
@@ -166,10 +163,10 @@ export default function HomeClient() {
       return;
     }
 
-    // L'accueil réveille l'œil tout de suite ; sa voix suit quand elle est prête
+    // L'accueil réveille l'œil tout de suite, sans voix
     if (!isAnswer) {
       reveiller();
-      if (estRechargement()) return onEnd();
+      return onEnd();
     }
 
     const staticUrl = currentTTS?.isStaticFile ? currentTTS.staticUrl : undefined;

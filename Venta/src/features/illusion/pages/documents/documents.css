@@ -1,143 +1,191 @@
 /* Documents : galerie, filtres, actions et onglets propres au panneau */
 
-.ov .docs-galerie{display:flex;flex-direction:column;padding:2px 0 0}
+.ov .docs-galerie{display:flex;flex-direction:column}
 
-/* Trop à l'étroit, la rangée se replie par paliers */
-.ov .docs-galerie .outils:not([data-repli="0"]) .actions{gap:14px}
-.ov .docs-galerie .outils:is([data-repli="2"],[data-repli="3"]) .action:not(.plein) .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.ov .docs-galerie .outils[data-repli="3"] .actions{gap:10px}
-.ov .docs-galerie .outils[data-repli="3"] .action.plein .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Teinte d'une pièce : son envoi, sa réponse, ou l'essai */
+.ov .ep-envoi{--t:var(--c-envoi)}.ov .ep-reponse{--t:var(--c-reponse)}.ov .ep-entretien{--t:var(--c-entretien)}.ov .ep-refus{--t:var(--c-refus)}
+.ov .ep-afaire{--t:var(--c-afaire)}.ov .ep-echec{--t:var(--erreur)}.ov .ep-neutre{--t:var(--neutre)}.ov .ep-essai{--t:var(--info)}
+.ov :is(.docs-galerie,.docs-fiche) .eo[class*=ep-]{color:var(--t)}
+.ov:not(.th-clair) :is(.docs-galerie,.docs-fiche) .eo[class*=ep-]::before{opacity:1;box-shadow:0 0 6px currentColor}
 
-/* Recherche comme dans Offres : 340 px, jamais sous 220 px */
-.ov .docs-galerie .recherche{display:inline-flex;align-items:center;gap:8px;flex:0 1 340px;min-width:220px;height:34px;margin-right:18px;color:rgb(var(--encre) / .6);cursor:text}
-.ov .docs-galerie .recherche svg{flex:none;width:13px;height:13px}
-.ov .docs-galerie .recherche input{flex:1;width:auto;min-width:0;height:28px;padding:0;border:0;background:none;font:inherit;font-size:var(--t-corps,12.5px);color:rgb(var(--encre))}
-.ov .docs-galerie .recherche input::placeholder{color:rgb(var(--encre) / .6)}
-.ov .docs-galerie .recherche input:focus{outline:none}
-.ov .docs-galerie .recherche:focus-within{color:rgb(var(--encre))}
+/* Types : un choix par type et son compte, Tout sélectionner à droite */
+.ov .docs-galerie .types-d{flex:none;display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 8px 4px 16px;border-bottom:1px solid var(--filet);container-type:inline-size}
+.ov .docs-galerie .types-g{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px}
+.ov .docs-galerie .types-g .choix{flex:none;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;font-size:.875rem;font-weight:500;color:var(--texte-2);white-space:nowrap;cursor:pointer}
+.ov .docs-galerie .types-g .choix b{font-size:.75rem;font-weight:500;color:var(--texte-2)}
+.ov .docs-galerie .types-g .choix.actif{color:var(--sur-primaire-doux)}
+.ov .docs-galerie .types-g .choix.actif b{color:inherit}
+.ov .docs-galerie .tout-d{flex:none}
+@container (max-width:519px){.ov .docs-galerie .tout-d .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+/* Sélection : le compte, Supprimer, puis la croix qui la vide */
+.ov .docs-galerie .bande-sel{flex:none;display:flex;align-items:center;gap:4px;min-height:52px;padding:4px 6px 4px 16px;border-bottom:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--primaire);font-size:.875rem;color:var(--texte)}
+.ov .docs-galerie .bande-sel .bs-n{margin-right:12px}
+.ov .docs-galerie .bande-sel>.f-btn{margin-left:auto}
 
-/* Galerie : colonnes selon la largeur, la hauteur suit la page A4, la suite défile */
-.ov .docs-galerie .galerie{flex:1;min-height:0;padding:6px 14px 14px;overflow-y:auto;scrollbar-width:none}
-/* Grille virtuelle : ses marges haute et basse tiennent la place des rangées absentes */
-.ov .docs-galerie .grille-g{display:grid;grid-template-columns:repeat(var(--cols,6),minmax(0,1fr));grid-auto-rows:var(--haut,auto);gap:14px;align-content:start}
+/* Séparer par et l'ordre, avant Tout sélectionner ; sans libellé à l'étroit */
+.ov .docs-galerie :is(.separer-d,.ordre-d){flex:none}
+.ov .docs-galerie .ordre-d svg{width:16px;height:16px}
+@container (max-width:519px){.ov .docs-galerie :is(.separer-d .lib,.ordre-d span){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+
+/* Galerie : les parties l'une sous l'autre, la suite défile */
+.ov .docs-galerie .galerie{flex:1;min-height:0;padding:16px 16px 24px;overflow-y:auto;scrollbar-width:none}
 .ov .docs-galerie .galerie::-webkit-scrollbar{display:none}
-.ov .docs-galerie .vide-g{grid-column:1/-1;padding:10px 4px;font-size:var(--t-corps,12.5px);color:rgb(var(--encre) / .6)}
-/* La suite à charger : une mini icône centrée après la dernière case */
-.ov .docs-galerie .suite-g{place-self:center}
+/* Grille virtuelle : ses marges haute et basse tiennent la place des rangées absentes */
+.ov .docs-galerie .grille-g{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));grid-auto-rows:var(--carte,320px);gap:14px;align-content:start}
+.ov .docs-galerie .galerie[data-compact] .grille-g{gap:10px}
+.ov .docs-galerie .vide-g{padding:10px 4px;font-size:.875rem;color:var(--texte-2)}
+/* La suite à charger : une mini icône centrée sous la dernière carte */
+.ov .docs-galerie .suite-g{display:flex;width:max-content;margin:16px auto 0}
+/* Une partie : son en-tête se replie, et reste en haut tant qu'elle défile */
+.ov .docs-galerie .partie-tete{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:10px;width:100%;height:44px;margin-bottom:10px;padding:0 14px 0 8px;
+background:rgb(var(--sombre-8) / .3);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--texte);text-align:left;cursor:pointer;
+transition:background-color .15s var(--courbe)}
+.ov .docs-galerie .partie-tete:hover{background:rgb(var(--sombre-8) / .45)}
+.ov .docs-galerie .replie .partie-tete{margin-bottom:0}
+.ov .docs-galerie .partie-tete>svg{flex:none;width:18px;height:18px;color:var(--texte-2);transition:transform .2s var(--courbe)}
+.ov .docs-galerie .replie .partie-tete>svg{transform:rotate(-90deg)}
+.ov .docs-galerie .partie-tete b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1rem;font-weight:600}
+.ov .docs-galerie .partie-sous{flex:none;font-size:.75rem;color:var(--texte-2)}
+.ov .docs-galerie .partie-n{margin-left:auto;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:.75rem;color:var(--texte-2)}
+.ov .docs-galerie .partie-pt{flex:none;width:8px;height:8px;border-radius:50%;background:var(--t);box-shadow:0 0 6px var(--t)}
+.ov.th-plein .docs-galerie .partie-tete{border-radius:12px;background:color-mix(in srgb,var(--surface) 78%,transparent)}
+.ov.th-plein .docs-galerie .partie-tete:hover{background:var(--surface-moyenne)}
 
-/* Vignette : la page entière au format A4, sans recadrage, puis sa bande */
-.ov .docs-galerie .vignette{position:relative;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:0}
-.ov .docs-galerie .v-ouvrir{position:absolute;inset:0;z-index:0;cursor:pointer}
-.ov .docs-galerie .v-ouvrir:focus-visible{outline:1px solid rgb(var(--encre));outline-offset:-3px}
-.ov .docs-galerie :is(.v-apercu,.v-bande){pointer-events:none}
-.ov .docs-galerie .v-bande>:is(.case,a){pointer-events:auto}
-.ov .docs-galerie .v-apercu{position:relative;z-index:1;flex:none;aspect-ratio:210/297;display:grid;place-items:center}
-.ov .docs-galerie .v-apercu :is(.page-img,.page){width:100%;height:100%;aspect-ratio:auto;border:0}
-.ov .docs-galerie .v-apercu .page-img{object-fit:contain}
-/* La bande : case à gauche, poste et entreprise, œil à droite, centrés en hauteur */
-.ov .docs-galerie .v-bande{position:relative;z-index:1;flex:1;min-height:42px;display:flex;align-items:center;gap:10px;padding:8px 10px;background:rgb(var(--sombre-10) / .8);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-.ov .docs-galerie .v-oeil{flex:none;display:grid;place-items:center;width:22px;height:22px;margin-left:auto;color:rgb(var(--encre) / .7);transition:color .2s}
-.ov .docs-galerie .v-oeil:hover{color:rgb(var(--encre))}
-.ov .docs-galerie .v-oeil svg{width:15px;height:15px}
-.ov .docs-galerie .essai,.ov .docs-galerie .etat-m{display:inline-block;margin-left:6px;padding:0 5px;border:1px dashed rgb(var(--encre) / .45);font-size:var(--t-petit,8.5px);font-weight:700;line-height:13px;letter-spacing:.16em;text-transform:uppercase;color:rgb(var(--encre) / .78)}
-.ov .docs-galerie .etat-m{border-style:solid;border-color:rgb(var(--encre) / .25);color:rgb(var(--encre) / .6)}
-.ov .docs-galerie .v-texte{flex:1;display:flex;flex-direction:column;min-width:0}
-/* L'offre puis l'entreprise, une ligne chacune, finies par « … » si elles dépassent. */
-.ov .docs-galerie .v-texte strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-corps,12.5px);font-weight:600;line-height:1.35}
-.ov .docs-galerie .v-texte>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-petit,11.5px);line-height:1.35;color:rgb(var(--encre) / .72)}
-.ov .docs-galerie .choix.vignette.ouverte{background:rgb(var(--encre) / .1);border-color:rgb(var(--encre) / .85);color:rgb(var(--encre));text-shadow:0 0 8px rgb(var(--encre) / .5);box-shadow:inset 0 0 14px rgb(var(--encre) / calc(.16 * var(--lueur)))}
+/* Carte façon Drive : type et nom en tête, page pleine, entreprise au pied */
+.ov .docs-galerie .carte-d{position:relative;min-width:0;display:flex;flex-direction:column;border:1px solid transparent;background:rgb(var(--encre) / .05);
+transition:background-color .15s var(--courbe),border-color .15s var(--courbe)}
+.ov .docs-galerie .carte-d:hover{background:rgb(var(--encre) / .09)}
+.ov .docs-galerie .carte-d.coche{background:var(--selection);border-color:rgb(var(--encre) / var(--opaque, .26))}
+.ov .docs-galerie .carte-d.ouverte{border-color:rgb(var(--encre));box-shadow:0 0 18px rgb(var(--encre) / .22)}
+.ov.th-plein .docs-galerie .carte-d{border-radius:12px;background:var(--surface-basse)}
+.ov.th-plein .docs-galerie .carte-d:hover{background:var(--surface-moyenne)}
+.ov.th-plein .docs-galerie .carte-d.coche{background:var(--selection);border-color:var(--primaire)}
+.ov.th-plein .docs-galerie .carte-d.ouverte{border-color:var(--primaire)}
+.ov.sans-lueur .docs-galerie .carte-d.ouverte{box-shadow:none}
+.ov .docs-galerie .v-ouvrir{position:absolute;inset:0;border-radius:inherit;cursor:pointer}
+.ov .docs-galerie .v-ouvrir:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.ov .docs-galerie :is(.cd-tete,.cd-apercu,.cd-pied){position:relative;pointer-events:none}
+.ov .docs-galerie :is(.cd-type,.cd-menu,.cd-pt){pointer-events:auto}
+.ov .docs-galerie .cd-tete{flex:none;display:flex;align-items:center;gap:10px;height:48px;padding:0 6px 0 12px}
+.ov .docs-galerie .cd-nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.8125rem;font-weight:600;color:var(--texte)}
+.ov:is(.th-verre,.th-sombre) .docs-galerie .carte-d.ouverte .cd-nom{text-shadow:0 0 6px rgb(var(--encre) / .55)}
+/* Le badge du type coche la pièce : coche au survol, lumineux une fois coché */
+.ov .docs-galerie .cd-type{--ty:rgb(var(--neon-cyan,var(--cyan)));flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:4px;background:var(--ty);
+color:#0a0a0e;font:700 9px/1 var(--font-geist-mono),ui-monospace,monospace;letter-spacing:.04em;box-shadow:0 0 10px color-mix(in srgb,var(--ty) 45%,transparent);
+transition:background-color .15s var(--courbe),box-shadow .15s var(--courbe)}
+.ov .docs-galerie .cd-type.lettre{--ty:rgb(var(--neon-orange,var(--orange)))}
+.ov .docs-galerie .cd-type svg{display:none;width:14px;height:14px}
+.ov .docs-galerie button.cd-type:is(:hover,[aria-checked=true])>span{display:none}
+.ov .docs-galerie button.cd-type:is(:hover,[aria-checked=true]) svg{display:block}
+.ov .docs-galerie .cd-type[aria-checked=true]{background:var(--case-on);box-shadow:0 0 6px var(--case-on),0 0 14px color-mix(in srgb,var(--case-on) 55%,transparent)}
+.ov.th-plein .docs-galerie .cd-type[aria-checked=true]{color:var(--sur-primaire)}
+.ov .docs-galerie button.cd-type:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* La page remplit son cadre : le haut de la première page, sans marge autour */
+.ov .docs-galerie .cd-apercu{flex:1;min-height:0;display:flex;flex-direction:column;margin:0 10px;overflow:hidden;border-radius:4px;background:rgb(var(--sombre-8) / .4)}
+.ov .docs-galerie .cd-apercu :is(.page-img,.page){flex:none;width:100%;height:auto;max-width:none;aspect-ratio:210/297;border:0}
+.ov .docs-galerie .cd-apercu .page-img{object-fit:cover;object-position:top}
+.ov .docs-galerie .cd-apercu .charge-apercu{margin:auto}
+.ov.th-plein .docs-galerie .cd-apercu{background:var(--surface-moyenne)}
+.ov .docs-galerie .cd-pied{flex:none;display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;font-size:.75rem;color:var(--texte-2)}
+.ov .docs-galerie .cd-pt{flex:none;width:7px;height:7px;border-radius:50%;background:var(--t);box-shadow:0 0 6px var(--t)}
+.ov .docs-galerie .cd-ent{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov .docs-galerie .cd-pied time{flex:none;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:.6875rem}
+/* Les trois points : un rond, puis le menu en verre sous lui */
+.ov .docs-galerie .cd-menu{flex:none}
+.ov .docs-galerie .cd-plus{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;color:var(--texte-2);transition:background-color .15s var(--courbe)}
+.ov .docs-galerie :is(.cd-plus:hover,.cd-menu.ouvert .cd-plus){background:var(--surface-moyenne);color:var(--texte)}
+.ov .docs-galerie .cd-plus svg{width:18px;height:18px}
+.ov .docs-galerie .cd-menu .menu{min-width:190px}
+.ov .docs-galerie .cd-menu .menu-option{display:flex;align-items:center;gap:10px}
+.ov .docs-galerie .cd-menu .menu-option svg{flex:none;width:16px;height:16px}
+.ov .docs-galerie .cd-menu .menu-option.rouge{color:var(--erreur,rgb(var(--rouge)))}
+/* Étroit : deux colonnes, en-tête et pied resserrés, la date tue */
+.ov .docs-galerie .galerie[data-compact] .cd-tete{height:42px;gap:8px;padding:0 2px 0 8px}
+.ov .docs-galerie .galerie[data-compact] .cd-apercu{margin:0 8px}
+.ov .docs-galerie .galerie[data-compact] .cd-pied{height:34px;padding:0 8px}
+.ov .docs-galerie .galerie[data-compact] :is(.cd-pied time,.partie-sous){display:none}
 
 /* Aperçu : première page au format A4 ; sans capture, une page sombre */
-.ov :is(.docs-galerie,.docs-f) .page-img{display:block;aspect-ratio:210/297;height:min(100cqh,141.4cqw);width:auto;max-width:100%;object-fit:contain;border:1px solid rgb(var(--encre) / .14);background:rgb(var(--sombre-8) / .72)}
+.ov :is(.docs-galerie,.docs-f) .page-img{display:block;aspect-ratio:210/297;height:min(100cqh,141.4cqw);width:auto;max-width:100%;object-fit:contain;border:1px solid rgb(var(--encre) / var(--opaque, .14));background:rgb(var(--sombre-8) / .72)}
 .ov .docs-f .grande{display:grid;place-items:center}
-.ov :is(.docs-galerie .v-apercu,.docs-f .grande)>*{grid-area:1/1}
-.ov :is(.docs-galerie,.docs-f) .charge-apercu{height:16px;gap:2px;color:rgb(var(--encre) / .7)}
+.ov .docs-f .grande>*{grid-area:1/1}
+.ov :is(.docs-galerie,.docs-f) .charge-apercu{height:16px;gap:2px;color:rgb(var(--encre) / var(--opaque, .7))}
 .ov :is(.docs-galerie,.docs-f) .charge-apercu i{width:3px}
 .ov.trame :is(.docs-galerie,.docs-f) .charge-apercu{color:var(--texte-2)}
-.ov :is(.docs-galerie,.docs-f) .page{--t:#6E8FFE;--bloc:0 0/32% 100%;position:relative;flex:none;display:grid;place-items:end center;aspect-ratio:210/297;height:min(100cqh,141.4cqw);border:1px solid rgb(var(--encre) / .14);background:linear-gradient(rgb(var(--encre) / .78) 0 0) 88% 8%/50% 6px no-repeat,linear-gradient(rgb(var(--encre) / .42) 0 0) 74% 13%/34% 3px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 92% 24%/56% 2px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 92% 28%/56% 2px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 86% 32%/48% 2px no-repeat,linear-gradient(rgb(var(--encre) / .5) 0 0) 70% 42%/26% 3px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 92% 47%/56% 2px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 92% 51%/56% 2px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 88% 55%/50% 2px no-repeat,linear-gradient(rgb(var(--encre) / .36) 0 0) 6% 7%/20% 14% no-repeat,linear-gradient(rgb(var(--encre) / .34) 0 0) 6% 30%/20% 2px no-repeat,linear-gradient(rgb(var(--encre) / .34) 0 0) 6% 34%/15% 2px no-repeat,linear-gradient(color-mix(in srgb,var(--t) 32%,transparent) 0 0) var(--bloc) no-repeat,rgb(var(--sombre-8) / .72)}
+.ov :is(.docs-galerie,.docs-f) .page{--t:#6E8FFE;--bloc:0 0/32% 100%;position:relative;flex:none;display:grid;place-items:end center;aspect-ratio:210/297;height:min(100cqh,141.4cqw);border:1px solid rgb(var(--encre) / var(--opaque, .14));background:linear-gradient(rgb(var(--encre) / .78) 0 0) 88% 8%/50% 6px no-repeat,linear-gradient(rgb(var(--encre) / .42) 0 0) 74% 13%/34% 3px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 92% 24%/56% 2px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 92% 28%/56% 2px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 86% 32%/48% 2px no-repeat,linear-gradient(rgb(var(--encre) / .5) 0 0) 70% 42%/26% 3px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 92% 47%/56% 2px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 92% 51%/56% 2px no-repeat,linear-gradient(rgb(var(--encre) / .26) 0 0) 88% 55%/50% 2px no-repeat,linear-gradient(rgb(var(--encre) / .36) 0 0) 6% 7%/20% 14% no-repeat,linear-gradient(rgb(var(--encre) / .34) 0 0) 6% 30%/20% 2px no-repeat,linear-gradient(rgb(var(--encre) / .34) 0 0) 6% 34%/15% 2px no-repeat,linear-gradient(color-mix(in srgb,var(--t) 32%,transparent) 0 0) var(--bloc) no-repeat,rgb(var(--sombre-8) / .72)}
 .ov :is(.docs-galerie,.docs-f) .page.lettre{background:linear-gradient(rgb(var(--encre) / .55) 0 0) 9% 6%/34% 3px no-repeat,linear-gradient(rgb(var(--encre) / .3) 0 0) 9% 9%/26% 2px no-repeat,linear-gradient(rgb(var(--encre) / .3) 0 0) 91% 17%/30% 2px no-repeat,linear-gradient(color-mix(in srgb,var(--t) 75%,transparent) 0 0) 9% 25%/42% 2px no-repeat,linear-gradient(rgb(var(--encre) / .22) 0 0) 50% 34%/82% 2px no-repeat,linear-gradient(rgb(var(--encre) / .22) 0 0) 50% 38%/82% 2px no-repeat,linear-gradient(rgb(var(--encre) / .22) 0 0) 50% 42%/82% 2px no-repeat,linear-gradient(rgb(var(--encre) / .22) 0 0) 41% 46%/64% 2px no-repeat,rgb(var(--sombre-8) / .72)}
 .ov :is(.docs-galerie,.docs-f) .page.a-batir{background:repeating-linear-gradient(135deg,rgb(var(--encre) / .04) 0 6px,transparent 6px 12px),rgb(var(--sombre-8) / .55);border-style:dashed;place-items:center}
-.ov :is(.docs-galerie,.docs-f) .page .format{margin-bottom:8%;font-size:var(--t-petit,9.5px);font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgb(var(--encre) / .6)}
+.ov :is(.docs-galerie,.docs-f) .page .format{margin-bottom:8%;font-size:var(--t-petit,9.5px);font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgb(var(--encre) / var(--opaque, .6))}
 .ov .docs-galerie .page.a-batir .format{margin:0}
 
 /* Les onglets du panneau passent à la ligne plutôt que de se couper */
-.ov [data-page=documents] [data-fen^=panneau] .p-tete{height:auto;min-height:44px;align-items:flex-start}
-.ov [data-page=documents] [data-fen^=panneau] .p-onglets{flex-wrap:wrap;column-gap:16px;row-gap:0}
-.ov [data-page=documents] [data-fen^=panneau] .p-onglet{flex:none;height:42px}
-.ov [data-page=documents] [data-fen^=panneau] .p-tete .f-btn{margin-top:7px}
-/* Sous 1700 px, Exporter les paramètres se replie sur son icône */
-@media (max-width:1699px){.ov [data-page=documents] [data-fen^=panneau] .f-pied .action:not(.plein,.rouge) .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+.ov [data-page=documents]>[data-fen^=panneau] .p-onglets{flex-wrap:wrap;column-gap:16px;row-gap:0}
+.ov [data-page=documents]>[data-fen^=panneau] .p-onglet{flex:none}
 
-/* Fiche de fabrication : la page en grand, ce qui l'a faite dessous */
-.ov .docs-f .fiche{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:18px}
-.ov .docs-f .fiche>div:last-child{justify-self:stretch}
-.ov .docs-f .grande{display:block;width:200px;container-type:inline-size}
-.ov .docs-f .grande .page-img{width:100%;height:auto}
-.ov .docs-f .page.grande{height:auto}
-.ov .docs-f .fiche .liste-f>li{min-height:28px}
+/* Fiche d'une pièce ou d'un modèle : son en-tête, ses gestes, le corps qui défile */
+.ov .p-vue>.f-corps:has(>.docs-fiche){display:flex;flex-direction:column;padding:0}
+.ov .docs-fiche{flex:1;min-height:0;display:flex;flex-direction:column;container:df / inline-size}
+.ov .docs-fiche .fe-tete{align-items:flex-start}
+.ov .docs-fiche .fe-titre h3{display:-webkit-box;white-space:normal;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.ov .docs-fiche .fe-meta .df-ent{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* Télécharger et Supprimer sous l'en-tête, à parts égales */
+.ov .docs-fiche .df-actions{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:4px 16px 12px}
+.ov.trame .docs-fiche .df-actions .action{min-height:44px;border:1px solid var(--contour)}
+.ov.trame .docs-fiche .df-actions .action.plein{border-color:var(--primaire);background:var(--primaire);color:var(--sur-primaire)}
+.ov.trame .docs-fiche .df-actions .action.plein .ico{background:none;color:inherit}
+.ov .docs-fiche .df-corps{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:20px;padding:8px 16px 24px;overflow-x:hidden;overflow-y:auto}
+.ov.trame .docs-fiche .df-corps>.section-f{margin:0}
+.ov .docs-fiche .df-apercu{display:flex;justify-content:center}
+.ov .docs-fiche .grande{display:block;width:min(100%,240px);container-type:inline-size}
+.ov .docs-fiche .grande .page-img{width:100%;height:auto}
+.ov .docs-fiche .page.grande{display:grid;height:auto}
+/* Mise en page : deux colonnes ; Exporter les paramètres en face du titre */
+.ov .docs-fiche .df-cap{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.ov.trame .docs-fiche .df-cap h3{margin:0}
+.ov .docs-fiche .df-mise{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+.ov .docs-fiche .df-mise>li:nth-child(2){border-top:0}
+/* Compétences : le libellé à gauche, ses puces à droite */
+.ov .docs-fiche .df-comp{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:12px 16px}
+.ov .docs-fiche .df-comp .puces{display:flex;flex-wrap:wrap;gap:6px}
+.ov .docs-fiche .df-comp button.puce{border-style:dashed}
+.ov .docs-fiche .df-comp .puce.implicite{border-style:dotted;color:var(--texte-2)}
+@container df (max-width:419px){
+  .ov .docs-fiche .df-mise{grid-template-columns:minmax(0,1fr)}
+  .ov .docs-fiche .df-mise>li:nth-child(2){border-top:1px solid var(--filet)}
+}
+/* Large : la page à gauche, la pièce, sa mise en page et ses compétences à droite */
+@container df (min-width:600px){
+  .ov .docs-fiche .df-corps{grid-template-columns:minmax(220px,280px) minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:28px;padding:8px 24px 24px}
+  .ov .docs-fiche .df-apercu{grid-row:1/-1;align-self:start}
+  .ov .docs-fiche .grande{width:100%}
+}
 .ov .docs-f .liste-f .d{min-width:0;text-align:right;overflow-wrap:anywhere}
 .ov .docs-f button.d.lien{font:inherit;font-size:var(--t-corps,12.5px);cursor:pointer}
-.ov .docs-f .sous-f{margin:14px 0 4px !important;font-size:var(--t-petit,10px);font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:rgb(var(--encre))}
-.ov .docs-f .competences{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:16px;padding-top:14px;border-top:1px solid rgb(var(--encre) / .08)}
 .ov .docs-f .lib-bloc{display:block;margin-bottom:6px}
 .ov .docs-f .puces{gap:6px}
 .ov .docs-f .puce{gap:7px;height:24px;font-size:var(--t-corps,12px)}
 .ov .docs-f button.puce{cursor:pointer;transition:border-color .2s}
-.ov .docs-f button.puce:hover{border-color:rgb(var(--encre) / .5)}
+.ov .docs-f button.puce:hover{border-color:rgb(var(--encre) / var(--opaque, .5))}
 .ov .docs-f .puce b{font-weight:600;color:rgb(var(--encre))}
-.ov .docs-f .puce.actif{border-color:rgb(var(--encre) / .85);background:rgb(var(--encre) / .1);color:rgb(var(--encre));text-shadow:0 0 8px rgb(var(--encre) / .5)}
+.ov .docs-f .puce.actif{border-color:rgb(var(--encre) / var(--opaque, .85));background:rgb(var(--encre) / .1);color:rgb(var(--encre));text-shadow:0 0 8px rgb(var(--encre) / .5)}
 .ov .docs-f .puce.ajoutee{border-color:rgb(var(--vert) / .45);color:rgb(var(--vert))}
 .ov .docs-f .puce.ajoutee b{color:rgb(var(--vert))}
 
 /* Créer document, Réglages, modèle de CV spontané. */
 .ov .docs-f .section-f.haut{margin-top:10px}
 .ov .docs-f textarea.court{min-height:52px}
+/* Une zone de texte grandit avec ce qu'elle porte, sans défiler de peu */
+.ov .docs-f textarea.saisie{field-sizing:content}
 .ov .docs-f .inter.inactif{opacity:.45;cursor:default}
 .ov .docs-f .inter .marque-admin{margin-left:8px}
-.ov .docs-f .etat-l{display:flex;align-items:center;margin-top:14px !important;font-size:var(--t-corps,12px);color:rgb(var(--encre) / .75)}
+.ov .docs-f .etat-l{display:flex;align-items:center;margin-top:14px !important;font-size:var(--t-corps,12px);color:rgb(var(--encre) / var(--opaque, .75))}
 .ov .docs-f .etat-l.cours{color:var(--accent)}
 .ov .docs-f .etat-l.echec{color:rgb(var(--rouge));overflow-wrap:anywhere}
 .ov .docs-f .rubrique{display:flex;align-items:center;gap:10px;min-height:32px}
-.ov .docs-f .rubrique .lib-r{flex:none;width:72px;font-size:var(--t-petit,11.5px);color:rgb(var(--encre) / .6);overflow-wrap:anywhere}
+.ov .docs-f .rubrique .lib-r{flex:none;width:72px;font-size:var(--t-petit,11.5px);color:rgb(var(--encre) / var(--opaque, .6));overflow-wrap:anywhere}
 .ov .docs-f .gestes{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:4px}
 .ov .docs-f .profil-c{margin-top:12px}
 
-/* Thèmes plats : une rangée d'outils, repliée par paliers si elle déborde. */
-.ov.trame .docs-galerie .outils{flex-wrap:nowrap}
-.ov.trame .docs-galerie .outils[data-repli="3"]{flex-wrap:wrap}
-.ov.trame .docs-galerie .outils:not([data-repli="0"]){gap:4px;padding-right:8px}
-.ov.trame .docs-galerie .outils:not([data-repli="0"]) .actions,.ov.trame .docs-galerie .outils[data-repli="3"] .actions{gap:4px}
-/* Tout sélectionner : la case garde sa cible ronde, sans fond de geste. */
-.ov.trame .docs-galerie .tout,.ov.trame .docs-galerie .tout:hover{gap:4px;padding:0;background:none}
-.ov.trame .docs-galerie .recherche{min-height:44px;height:auto;margin-right:8px;padding:0 12px;border:1px solid var(--contour);border-radius:22px;color:var(--texte-2)}
-.ov.trame .docs-galerie .recherche svg{width:18px;height:18px}
-.ov.trame .docs-galerie .recherche input{height:auto;min-height:40px;font-size:.875rem;color:var(--texte)}
-.ov.trame .docs-galerie .recherche input::placeholder{color:var(--texte-2);opacity:1}
-.ov.trame .docs-galerie .recherche:focus-within{color:var(--texte)}
-.ov.trame .docs-galerie .recherche:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
-.ov.trame .docs-galerie .recherche input:focus-visible{outline:none}
-/* Galerie : vignettes à filet, tête de 44 px, choix et ouverture primaires. */
-.ov.trame .docs-galerie .galerie{padding:12px 14px 14px;border-top:1px solid var(--filet)}
-.ov.trame .docs-galerie .vide-g{font-size:.875rem;color:var(--texte-2)}
-.ov.trame .docs-galerie .vignette{padding:0;border-color:var(--filet);border-radius:12px}
-/* La bande a la même géométrie partout ; seul son fond suit le thème. */
-.ov.trame .docs-galerie .v-bande{gap:6px;padding:4px 4px 4px 6px}
-.ov.trame .docs-galerie .v-bande :is(.case,.v-oeil){width:24px;height:24px}
-.ov.th-plein .docs-galerie .v-bande{background:color-mix(in srgb,var(--surface) 90%,transparent)}
-.ov.th-plein .docs-galerie .v-bande .case::before{inset:3px}
-.ov.th-plein .docs-galerie .v-bande .case:checked::after{top:6px;left:5px}
-.ov.trame .docs-galerie .vignette:hover{border-color:var(--filet);background:var(--surface-basse)}
-.ov.trame .docs-galerie .vignette:has(.case:checked){background:var(--selection);border-color:var(--primaire);color:var(--texte)}
-.ov.trame .docs-galerie .choix.vignette.ouverte{background:var(--surface-moyenne);border-color:var(--primaire);box-shadow:inset 0 0 0 1px var(--primaire);color:var(--texte)}
-.ov.trame .docs-galerie .v-ouvrir{border-radius:12px}
-.ov.trame .docs-galerie .v-ouvrir:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
-.ov.trame .docs-galerie .v-oeil{width:44px;height:44px;border-radius:50%;color:var(--texte-2);transition:background-color .15s var(--courbe)}
-.ov.trame .docs-galerie .v-oeil:hover{background:var(--surface-moyenne);color:var(--texte-2)}
-.ov.trame .docs-galerie .v-oeil svg{width:18px;height:18px}
-.ov.trame .docs-galerie :is(.essai,.etat-m){padding:0 6px;border-color:var(--contour);border-radius:6px;font-size:.75rem;font-weight:400;line-height:1.125rem;color:var(--texte-2)}
-.ov.trame .docs-galerie .etat-m{margin-left:8px}
-.ov.trame .docs-galerie .v-texte strong{font-size:.8125rem;font-weight:500;line-height:1.0625rem}
-.ov.trame .docs-galerie .v-texte span{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
 /* Feuilles : papier blanc dans les deux thèmes, encre fixe comme la planche. */
 .ov.trame :is(.docs-galerie,.docs-f) .page-img{border-color:var(--filet);border-radius:2px;background:#fff}
 .ov.trame :is(.docs-galerie,.docs-f) .page{--l1:rgb(28 27 31 / .72);--l2:rgb(28 27 31 / .4);--l3:rgb(28 27 31 / .24);border-color:var(--filet);border-radius:2px;background:linear-gradient(var(--l1) 0 0) 88% 8%/50% 6px no-repeat,linear-gradient(var(--l2) 0 0) 74% 13%/34% 3px no-repeat,linear-gradient(var(--l3) 0 0) 92% 24%/56% 2px no-repeat,linear-gradient(var(--l3) 0 0) 92% 28%/56% 2px no-repeat,linear-gradient(var(--l3) 0 0) 86% 32%/48% 2px no-repeat,linear-gradient(var(--l2) 0 0) 70% 42%/26% 3px no-repeat,linear-gradient(var(--l3) 0 0) 92% 47%/56% 2px no-repeat,linear-gradient(var(--l3) 0 0) 92% 51%/56% 2px no-repeat,linear-gradient(var(--l3) 0 0) 88% 55%/50% 2px no-repeat,linear-gradient(var(--l2) 0 0) 70% 65%/26% 3px no-repeat,linear-gradient(var(--l3) 0 0) 92% 70%/56% 2px no-repeat,linear-gradient(var(--l3) 0 0) 92% 74%/56% 2px no-repeat,linear-gradient(var(--l3) 0 0) 84% 78%/46% 2px no-repeat,linear-gradient(color-mix(in srgb,var(--t) 28%,#fff) 0 0) var(--bloc) no-repeat,#fff}
@@ -145,16 +193,11 @@
 .ov.trame :is(.docs-galerie,.docs-f) .page.a-batir{border-color:var(--contour);background:repeating-linear-gradient(135deg,rgb(28 27 31 / .05) 0 6px,transparent 6px 12px),#fff}
 .ov.trame :is(.docs-galerie,.docs-f) .page .format{font-size:.75rem;font-weight:500;color:#49454f}
 /* Onglets du panneau, jointifs comme la planche. */
-.ov.trame [data-page=documents] [data-fen^=panneau] .p-onglets{column-gap:0}
-.ov.trame [data-page=documents] [data-fen^=panneau] .p-onglet{padding:0 8px}
-.ov.trame [data-page=documents] [data-fen^=panneau] .p-onglet.actif::after{left:8px;right:8px}
-.ov.trame [data-page=documents] [data-fen^=panneau] .p-tete .f-btn{margin-top:2px}
-.ov.trame [data-page=documents] [data-fen^=panneau] .action:disabled{opacity:1;color:var(--contour)}
+.ov.trame [data-page=documents]>[data-fen^=panneau] .p-onglets{column-gap:0}
+.ov.trame [data-page=documents]>[data-fen^=panneau] .p-onglet{padding:0 8px}
+.ov.trame [data-page=documents]>[data-fen^=panneau] .action:disabled{opacity:1;color:var(--contour)}
 /* Fiche de fabrication et formulaires : puces et états par jetons. */
-.ov.trame .docs-f .fiche .liste-f>li{min-height:44px}
 .ov.trame .docs-f button.d.lien{font-size:.875rem;font-weight:500;color:var(--primaire)}
-.ov.trame .docs-f .sous-f{font-size:.875rem;font-weight:500;color:var(--texte)}
-.ov.trame .docs-f .competences{border-top-color:var(--filet)}
 .ov.trame .docs-f .puce{gap:6px;height:auto;min-height:32px;font-size:.875rem}
 .ov.trame .docs-f button.puce{transition:background-color .15s var(--courbe)}
 .ov.trame .docs-f button.puce:hover{border-color:var(--contour);background:var(--surface-moyenne)}

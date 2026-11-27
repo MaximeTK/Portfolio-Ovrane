@@ -1,24 +1,126 @@
-/* Mes jobboards : cellules et marges de la fenêtre des comptes. */
-.ov [data-fen=mes-jobboards] .grille-tab{container-type:inline-size}
-.ov [data-fen=mes-jobboards] .sous-tab{max-width:460px;padding:12px 20px 14px}
-.ov [data-fen=mes-jobboards] .saisie.cel{width:calc(100% - 16px);max-width:360px;height:26px;padding:0 8px;background:rgb(var(--noir) / .18);border-color:rgb(var(--encre) / .1)}
-.ov [data-fen=mes-jobboards] .saisie.cel:hover{border-color:rgb(var(--encre) / .28)}
-.ov [data-fen=mes-jobboards] .saisie.cel:focus{border-color:rgb(var(--encre))}
-/* Son tableau : case, actif, nom, adresse, Ouvrir, aux mesures des comptes. */
-.ov [data-fen=mes-jobboards] .tab-jobboards thead th:nth-child(1){width:44px}
-.ov [data-fen=mes-jobboards] .tab-jobboards thead th:nth-child(2){width:56px}
-.ov [data-fen=mes-jobboards] .tab-jobboards thead th:nth-child(3){width:calc((100cqw - 160px) * .4)}
-.ov [data-fen=mes-jobboards] .tab-jobboards thead th:nth-child(5){width:60px}
-.ov [data-fen=mes-jobboards] .tab-jobboards tbody tr{cursor:default}
-.ov [data-fen=mes-jobboards] .tab-jobboards td .action{height:26px;font-size:var(--t-corps,12px)}
-.ov [data-fen=mes-jobboards] .inter.seul{display:inline-flex;min-height:0}
-/* Thèmes plats : cellules, colonnes et marges reprises des comptes. */
-.ov.trame [data-fen=mes-jobboards] .saisie.cel{width:100%;max-width:none;height:auto;min-height:40px;padding:0 8px;background:var(--surface);border-color:var(--filet)}
-.ov.trame [data-fen=mes-jobboards] .saisie.cel:hover{border-color:var(--contour)}
-.ov.trame [data-fen=mes-jobboards] .saisie.cel:focus{border-color:var(--primaire)}
-.ov.trame [data-fen=mes-jobboards] .sous-tab{padding:12px 16px 16px}
-.ov.trame [data-fen=mes-jobboards] .tab-jobboards thead th:nth-child(1){width:48px}
-.ov.trame [data-fen=mes-jobboards] .tab-jobboards thead th:nth-child(2){width:72px}
-.ov.trame [data-fen=mes-jobboards] .tab-jobboards thead th:nth-child(3){width:calc((100cqw - 204px) * .4)}
-.ov.trame [data-fen=mes-jobboards] .tab-jobboards thead th:nth-child(5){width:84px}
-.ov.trame [data-fen=mes-jobboards] .tab-jobboards td .action{height:auto;font-size:.875rem}
+/* Jobboards : comptes groupés par verdict, cartes à hexagone, mes jobboards. */
+
+/* Teintes : session ouverte, en échec, jamais testé, mes jobboards. */
+.ov .j-ok{--t:var(--ok)}.ov .j-ko{--t:var(--erreur)}.ov .j-jamais{--t:var(--neutre)}.ov .j-mes{--t:rgb(var(--cyan))}
+
+/* Fenêtre : onglets, sélection, puis la liste qui défile. */
+.ov [data-fen=jobboards] .jb-etats{padding:0 8px}
+.ov [data-fen=jobboards] .jb-etats .jb-sep{margin-left:auto}
+.ov.trame [data-fen=jobboards] .defile{border-top:0}
+.ov [data-fen=jobboards] .jb-defile{container:liste / inline-size;padding-bottom:8px}
+.ov [data-fen=jobboards] .bande-sel{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:52px;padding:4px 6px 4px 16px;border-bottom:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--primaire);font-size:.875rem;color:var(--texte)}
+.ov [data-fen=jobboards] .bande-sel .bs-n{margin-right:12px}
+.ov [data-fen=jobboards] .bande-sel>.f-btn{margin-left:auto}
+.ov.trame [data-fen=jobboards].tableau .bande-sel .action.rouge{display:inline-flex}
+.ov [data-fen=jobboards] .vide-liste{padding:32px 16px;text-align:center;font-size:.875rem;color:var(--texte-2)}
+
+/* Libellés en capitales espacées : groupes et blocs de la fiche. */
+.ov.trame .jb-cap{margin:0;font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
+.ov [data-fen=jobboards] .jb-g-tete{display:flex;align-items:center;gap:10px;height:44px;margin:0;padding:8px 16px 0;font:inherit}
+.ov.trame [data-fen=jobboards] .jb-g-tete .jb-cap{color:var(--t)}
+.ov [data-fen=jobboards] .jb-g-tete b{font-size:.75rem;font-weight:500;color:var(--texte-2)}
+
+/* Voyant : plein et lumineux, creux jamais testé, pulsant pendant un test. */
+.ov .jb-voy{flex:none;display:block;width:8px;height:8px;border-radius:50%;background:var(--t)}
+.ov:is(.th-verre,.th-sombre) .jb-voy{box-shadow:0 0 8px var(--t)}
+.ov .j-jamais .jb-voy{border:1.5px solid var(--t);background:none;box-shadow:none}
+.ov .cours .jb-voy{animation:ov-pouls 1.2s ease-in-out infinite}
+
+/* Cartes : hexagone, site et interrupteur, identifiant, dernier test. */
+.ov [data-fen=jobboards] .jb-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(226px,1fr));gap:8px;padding:2px 16px 8px}
+.ov [data-fen=jobboards] .jb-c{display:grid;grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"h id sw" "mil mil mil" "etat etat etat";align-items:center;gap:12px;min-width:0;padding:12px 12px 12px 14px;border:1px solid var(--filet);background:var(--surface-basse);cursor:pointer;transition:border-color .15s,background-color .15s}
+.ov.th-plein [data-fen=jobboards] .jb-c{border-radius:12px;background:var(--surface)}
+.ov [data-fen=jobboards] .jb-c:hover{border-color:var(--contour)}
+.ov [data-fen=jobboards] :is(.jb-c,.jb-m):focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.ov [data-fen=jobboards] .jb-c.coche{background:var(--selection)}
+.ov [data-fen=jobboards] .jb-c.ouverte{border-color:var(--primaire);background:var(--surface-moyenne)}
+.ov:is(.th-verre,.th-sombre) [data-fen=jobboards] .jb-c.ouverte{box-shadow:0 0 16px rgb(var(--encre) / calc(.22 * var(--lueur)))}
+.ov:is(.th-verre,.th-sombre) [data-fen=jobboards] :is(.jb-c,.jb-m).ouverte .jb-nom{text-shadow:0 0 6px rgb(var(--encre) / .55)}
+.ov [data-fen=jobboards] .jb-c.eteint{opacity:.55}
+/* L'hexagone coche la carte : plein de sa teinte, la coche à sa place */
+.ov [data-fen=jobboards] :is(.jb-c,.jb-m)>.hexa{grid-area:h}
+.ov [data-fen=jobboards] .jb-id{grid-area:id;display:flex;flex-direction:column;min-width:0}
+.ov [data-fen=jobboards] :is(.jb-nom,.jb-dom,.jb-ident,.jb-motif){min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-fen=jobboards] .jb-nom{font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte)}
+.ov [data-fen=jobboards] .jb-dom{line-height:1rem;color:var(--texte-2)}
+.ov [data-fen=jobboards] :is(.jb-c,.jb-m)>.inter{grid-area:sw}
+.ov.trame :is([data-fen=jobboards],.jb-fiche) .inter.seul{min-height:0}
+.ov [data-fen=jobboards] .jb-mil{grid-area:mil;display:flex;flex-direction:column;gap:2px;min-width:0}
+.ov [data-fen=jobboards] .jb-ident{line-height:1.125rem;color:var(--texte-2)}
+.ov [data-fen=jobboards] .jb-motif{font-size:.75rem;line-height:1rem;color:var(--erreur)}
+.ov [data-fen=jobboards] .jb-etat{grid-area:etat;display:flex;align-items:center;gap:8px;min-width:0;font-size:.75rem;line-height:1rem;color:var(--texte-2);white-space:nowrap}
+/* Liste étroite : une rangée par compte, sans cadre. */
+@container liste (max-width:479px){
+  .ov [data-fen=jobboards] .jb-grille{grid-template-columns:minmax(0,1fr);gap:0;padding:0}
+  .ov [data-fen=jobboards] .jb-c{grid-template-columns:32px minmax(0,1fr) auto auto;grid-template-areas:"h id etat sw" "h mil mil sw";gap:2px 12px;padding:10px 16px;border-width:1px 0 0;background:none}
+  .ov.th-plein [data-fen=jobboards] .jb-c{border-radius:0;background:none}
+  .ov [data-fen=jobboards] .jb-c.coche{background:var(--selection)}
+  .ov [data-fen=jobboards] .jb-c.ouverte,.ov:is(.th-verre,.th-sombre) [data-fen=jobboards] .jb-c.ouverte{border-color:var(--filet);background:var(--surface-moyenne);box-shadow:inset 2px 0 0 var(--primaire)}
+  .ov [data-fen=jobboards] .jb-c>.hexa{align-self:start;margin-top:2px}
+  .ov [data-fen=jobboards] .jb-heure{display:none}
+  .ov [data-fen=jobboards] .jb-etat{justify-self:end}
+  .ov [data-fen=jobboards] .jb-g-tete{height:40px}
+}
+
+/* Mes jobboards : une rangée par site, deux colonnes au large. */
+.ov [data-fen=jobboards] .jb-mes{padding-top:4px}
+.ov [data-fen=jobboards] .jb-m{display:grid;grid-template-columns:32px minmax(0,1fr) auto auto;grid-template-areas:"h id sw ouv";align-items:center;gap:12px;min-height:60px;padding:6px 6px 6px 16px;border-top:1px solid var(--filet);cursor:pointer}
+.ov [data-fen=jobboards] .jb-m:first-child{border-top:0}
+.ov [data-fen=jobboards] .jb-m:hover{background:var(--surface-basse)}
+.ov [data-fen=jobboards] .jb-m.coche{background:var(--selection)}
+.ov [data-fen=jobboards] .jb-m.ouverte{background:var(--surface-moyenne);box-shadow:inset 2px 0 0 var(--primaire)}
+.ov [data-fen=jobboards] .jb-m.eteint :is(.hexa,.jb-id){opacity:.5}
+.ov [data-fen=jobboards] .jb-m>.action{grid-area:ouv}
+@container liste (min-width:700px){
+  .ov [data-fen=jobboards] .jb-mes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;padding:4px 8px 0}
+  .ov [data-fen=jobboards] .jb-m:nth-child(2){border-top:0}
+}
+
+/* Fiche : son en-tête, puis le corps qui défile ; session, compte, retrait. */
+.ov .p-vue>.f-corps:has(>.jb-fiche){display:flex;flex-direction:column;padding:0}
+.ov .jb-fiche{flex:1;min-height:0;display:flex;flex-direction:column;container:jbf / inline-size}
+.ov .jb-fiche .fe-meta .jb-meta{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov .jb-fiche .jb-corps{flex:1;min-height:0;display:flex;flex-direction:column;gap:22px;padding:4px 16px 24px;overflow-x:hidden;overflow-y:auto}
+.ov .jb-fiche .jb-session{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"v txt" "motif motif" "btn btn";align-items:center;gap:12px 14px;padding:14px 16px 16px;border:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 3px 0 0 var(--t)}
+.ov.th-plein .jb-fiche .jb-session{border-radius:12px}
+.ov .jb-fiche .jb-s-voy{grid-area:v;display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--filet);background:var(--surface)}
+.ov.th-plein .jb-fiche .jb-s-voy{border-radius:50%}
+.ov .jb-fiche .jb-s-voy .jb-voy{width:12px;height:12px}
+.ov .jb-fiche .jb-s-txt{grid-area:txt;display:flex;flex-direction:column;min-width:0}
+.ov .jb-fiche .jb-s-txt b{font-size:1rem;line-height:1.375rem;font-weight:600;color:var(--t)}
+.ov:is(.th-verre,.th-sombre) .jb-fiche .jb-s-txt b{text-shadow:0 0 8px color-mix(in srgb,var(--t) 50%,transparent)}
+.ov .jb-fiche .jb-s-txt .mono{color:var(--texte-2)}
+.ov .jb-fiche .jb-s-motif{grid-area:motif;margin:0;font-size:.8125rem;line-height:1.125rem;color:var(--texte-2)}
+.ov.trame .jb-fiche .jb-tester{grid-area:btn;min-height:44px;padding:0 16px;border:1px solid var(--primaire);background:var(--primaire);color:var(--sur-primaire)}
+.ov.trame .jb-fiche .jb-tester:hover{background:color-mix(in srgb,var(--primaire) 86%,var(--surface));color:var(--sur-primaire)}
+.ov.trame .jb-fiche .jb-tester:disabled{border-color:var(--filet);background:var(--surface-moyenne);color:var(--texte-2)}
+@container jbf (min-width:520px){.ov .jb-fiche .jb-session{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"v txt btn" "motif motif motif"}}
+.ov .jb-fiche .jb-bloc{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ov .jb-fiche .liste-f .lib-champ{flex:none}
+.ov .jb-fiche .liste-f>li>.inter{margin-left:auto}
+/* Une valeur se lit comme un texte, se corrige au clic */
+.ov .jb-fiche .jb-val{flex:1;min-width:0;height:36px;margin-left:auto;padding:0 8px;border:1px solid transparent;background:none;font:inherit;font-size:.875rem;text-align:right;text-overflow:ellipsis;color:var(--texte)}
+.ov .jb-fiche .jb-val.mono{font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:.8125rem}
+.ov .jb-fiche .jb-val:hover{border-color:var(--filet)}
+.ov .jb-fiche .jb-val:focus{outline:none;border-color:var(--primaire);text-align:left}
+.ov .jb-fiche .jb-val::placeholder{color:var(--texte-2);opacity:1}
+.ov.th-plein .jb-fiche .jb-val{border-radius:8px}
+.ov.th-verre .jb-fiche .jb-val:focus{background:rgb(var(--noir) / .25)}
+.ov .jb-fiche .jb-mdp{display:inline-flex;align-items:center;gap:10px;color:var(--texte)}
+.ov :is(.jb-fiche,.jb-admin) .jb-garde{padding:0 6px;border:1px solid var(--filet);font-size:.75rem;line-height:1.125rem;color:var(--texte-2);white-space:nowrap}
+.ov.th-plein :is(.jb-fiche,.jb-admin) .jb-garde{border-radius:6px}
+.ov.trame .jb-fiche .jb-ouvrir{align-self:flex-start;margin-top:4px;color:var(--primaire)}
+.ov .jb-fiche .jb-pied{display:flex}
+.ov.trame .jb-fiche .jb-suppr{min-height:44px;padding:0 14px;border:1px dashed var(--contour);color:var(--texte-2)}
+.ov.trame .jb-fiche .jb-suppr:hover{border-color:var(--erreur);background:none;color:var(--erreur)}
+
+/* Admin : la clé du modèle qui part, puis le lien vers le catalogue. */
+.ov .jb-admin .jb-cle{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;margin:-4px 0 14px}
+.ov .jb-admin .jb-garde{min-width:0;overflow:hidden;text-overflow:ellipsis}
+
+/* Ajouts : les champs l'un sous l'autre. */
+.ov .jb-form{display:flex;flex-direction:column;gap:16px}
+.ov .jb-form .champ{margin:0}
+
+/* Sans lueur : voyants et verdict sans halo. */
+.ov.sans-lueur .jb-voy,.ov.sans-lueur .jb-fiche .jb-s-txt b{box-shadow:none;text-shadow:none}

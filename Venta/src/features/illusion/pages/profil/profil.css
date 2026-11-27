@@ -1,41 +1,70 @@
-/* Profil : cartes à gauche en colonne étroite, éditeur ouvert à droite */
-.ov [data-fen=profils]{--cartes:220px;display:flex;flex-direction:column}
-/* Panneau ouvert : cartes resserrées, fichier en infobulle */
-.ov [data-fen=profils].resserre{--cartes:180px}
-.ov [data-fen=profils].resserre .profil .chemin{display:none}
-.ov [data-fen=profils].resserre .profil{min-height:48px}
-.ov [data-fen=profils] .titre-page{display:flex;align-items:baseline;gap:10px}
-.ov [data-fen=profils] .corps-p{flex:1;min-height:0;display:flex;gap:16px;padding:6px 14px 14px}
-.ov [data-fen=profils] .profils{flex:0 0 var(--cartes);min-width:0;display:flex;flex-direction:column;gap:10px;overflow-y:auto;scrollbar-width:none}
-.ov [data-fen=profils] .profils::-webkit-scrollbar{display:none}
-.ov [data-fen=profils] .profil{flex:none;min-height:62px;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:10px 14px;text-align:left;cursor:pointer}
-.ov [data-fen=profils] .profil .l1{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
-.ov [data-fen=profils] .profil .nom-p{font-size:14px;font-weight:600;overflow-wrap:anywhere}
-.ov [data-fen=profils] .profil .chemin{font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:var(--t-petit,11px);color:rgb(var(--encre) / .6);overflow-wrap:anywhere}
-.ov [data-fen=profils] .profil.neuf{flex-direction:row;align-items:center;justify-content:space-between;border:1px dashed rgb(var(--encre) / .3);font-size:var(--t-corps,12.5px);font-weight:600;color:rgb(var(--encre) / .88);transition:border-color .2s,color .2s}
-.ov [data-fen=profils] .profil.neuf:hover,.ov [data-fen=profils] .profil.neuf.allume{border-color:rgb(var(--encre));color:rgb(var(--encre))}
-.ov [data-fen=profils] .profil.neuf .ico{display:grid;place-items:center;width:20px;height:20px;background:rgb(var(--encre));color:rgb(var(--sombre-10))}
-.ov [data-fen=profils] .profil.neuf .ico svg{width:11px;height:11px}
-.ov [data-fen=profils] .editeur{flex:1;min-width:0;display:flex;flex-direction:column;border-left:1px solid rgb(var(--encre) / .08)}
-.ov [data-fen=profils] .editeur>.f-corps{padding:0 0 0 16px}
-.ov [data-fen=profils] .editeur.vide{padding:4px 0 0 16px}
+/* Profil : une carte par profil sur toute la largeur, sa fiche à côté */
+.ov [data-fen=profils]{display:flex;flex-direction:column}
+.ov [data-fen=profils] .filtres-p{padding:0 8px}
+/* Teinte d'un profil : complet, à confirmer, non exploitable */
+.ov .p-ok{--t:var(--ok)}.ov .p-ac{--t:var(--attente)}.ov .p-ko{--t:var(--erreur)}
+/* Sélection : le compte, Supprimer, puis la croix qui la vide */
+.ov [data-fen=profils] .bande-sel{flex:none;display:flex;align-items:center;gap:4px;min-height:52px;padding:4px 6px 4px 16px;border-bottom:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--primaire);font-size:.875rem;color:var(--texte)}
+.ov [data-fen=profils] .bande-sel .bs-n{margin-right:12px}
+.ov [data-fen=profils] .bande-sel>.f-btn{margin-left:auto}
 
-/* Profil incomplet : bandeau d'alerte au trait rouge, que Fermer replie */
-.ov [data-fen=profils] .bandeau{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;margin:12px 14px 0;padding:8px 12px;border-left:2px solid rgb(var(--rouge));background:rgb(var(--rouge) / .06)}
-.ov [data-fen=profils] .bandeau>.f-corps{flex:1 1 360px;min-width:0;padding:0;overflow:visible}
-.ov [data-fen=profils] .bandeau .texte-f{margin:0 0 2px !important;font-weight:600;color:rgb(var(--encre))}
-.ov [data-fen=profils] .bandeau :is(.liste-f,.liste-f>li,.aide-champ){display:inline;border:0}
-.ov [data-fen=profils] .bandeau .liste-f>li+li::before{content:" · "}
-.ov [data-fen=profils] .bandeau .liste-f .d{margin:0 8px}
-.ov [data-fen=profils] .bandeau>.f-pied{flex-wrap:wrap;margin-left:auto;padding:0;border:0}
+/* Liste : les alertes en tête, puis les cartes l'une sous l'autre */
+.ov [data-fen=profils] .liste-p{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;padding:14px 16px 20px}
+.ov [data-fen=profils] .cartes-p{display:flex;flex-direction:column;gap:10px}
+.ov [data-fen=profils] .vide-liste{padding:32px 16px;text-align:center;font-size:.875rem;color:var(--texte-2)}
+/* Un profil inexploitable : sa bande rouge, ses champs vides, Compléter */
+.ov [data-fen=profils] .alerte-p{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:10px;padding:6px 6px 6px 12px;border:1px solid color-mix(in srgb,var(--erreur) 45%,transparent);background:var(--erreur-douce);color:var(--texte)}
+.ov [data-fen=profils] .alerte-p .al-nom{font-size:.875rem;font-weight:500;white-space:nowrap}
+.ov [data-fen=profils] .alerte-p .al-champs{flex:1 1 auto;display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.ov [data-fen=profils] .alerte-p>.action{margin-left:auto}
+/* Carte : l'hexagone qui choisit, le nom et l'identifiant, l'état à droite */
+.ov [data-fen=profils] .carte-p{display:grid;grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"h id eo";align-items:center;gap:8px 14px;min-height:64px;padding:10px 16px;border:1px solid var(--filet);cursor:pointer}
+.ov [data-fen=profils] .carte-p.a-champs{grid-template-areas:"h id eo" "h c c"}
+.ov [data-fen=profils] .carte-p:hover{background:var(--surface-basse)}
+.ov [data-fen=profils] .carte-p.coche{background:var(--selection)}
+.ov [data-fen=profils] .carte-p.ouverte{background:var(--surface-moyenne);box-shadow:inset 2px 0 0 var(--primaire)}
+.ov:is(.th-verre,.th-sombre) [data-fen=profils] .carte-p.ouverte .cp-nom{text-shadow:0 0 6px rgb(var(--encre) / .55)}
+.ov [data-fen=profils] .carte-p:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.ov.th-plein [data-fen=profils] :is(.carte-p,.alerte-p){border-radius:12px}
+/* L'hexagone coche la carte : plein de sa teinte, la coche à sa place */
+.ov [data-fen=profils] .carte-p>.hexa{grid-area:h}
+.ov [data-fen=profils] .cp-id{grid-area:id;display:flex;flex-direction:column;min-width:0}
+.ov [data-fen=profils] .cp-nom{font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-fen=profils] .cp-slug{font-size:.75rem;line-height:1rem;color:var(--texte-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-fen=profils] .cp-champs{grid-area:c;display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.ov [data-fen=profils] .carte-p>.eo{grid-area:eo}
+/* Un champ à reprendre : rouge s'il manque, jaune s'il attend son accord */
+.ov [data-fen=profils] .puce-p{display:inline-flex;align-items:center;height:24px;padding:0 8px;border:1px solid color-mix(in srgb,var(--t) 45%,transparent);font-size:.75rem;color:var(--t);white-space:nowrap}
+.ov [data-fen=profils] .puce-p.manque{--t:var(--erreur)}
+.ov [data-fen=profils] .puce-p.attente{--t:var(--attente)}
+.ov.th-plein [data-fen=profils] .puce-p{border-radius:6px}
 
-/* Dupliquer : barre au trait blanc à la place des outils */
-.ov [data-fen=profils] .confirmer.copie{border-left-color:rgb(var(--encre));background:rgb(var(--encre) / .06)}
-.ov [data-fen=profils] .confirmer.copie .saisie{flex:none;width:170px;height:28px}
-.ov [data-fen=profils] .confirmer.copie .lib-champ{margin-right:-10px}
-/* Fenêtre étroite : les barres passent sur deux lignes */
-.ov [data-fen=profils]:not([data-l=l]) .confirmer{flex-wrap:wrap;height:auto;min-height:36px;row-gap:4px;padding:6px 12px}
-.ov [data-fen=profils]:not([data-l=l]) .confirmer p{flex:1 1 100%;white-space:normal}
+/* Fiche d'un profil : en-tête, gestes, puis l'éditeur qui défile */
+.ov .p-vue>.f-corps:has(>.fiche-profil){display:flex;flex-direction:column;padding:0}
+.ov .fiche-profil{flex:1;min-height:0;display:flex;flex-direction:column;container:fp / inline-size}
+.ov .fiche-profil .fp-slug{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:.75rem;color:var(--texte-2)}
+.ov .fiche-profil .fp-actions{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:4px 16px 12px}
+.ov.trame .fiche-profil .fp-actions .action{min-height:44px;border:1px solid var(--contour)}
+.ov.trame .fiche-profil .fp-actions .action.plein{border-color:var(--primaire);background:var(--primaire);color:var(--sur-primaire)}
+.ov.trame .fiche-profil .fp-actions .action.plein .ico{background:none;color:inherit}
+.ov.trame .fiche-profil .fp-actions .action.plein:disabled{border-color:var(--filet);background:none;color:var(--contour)}
+@container fp (max-width:399px){
+  .ov .fiche-profil .fp-actions{grid-template-columns:44px 44px minmax(0,1fr)}
+  .ov .fiche-profil .fp-actions .action:not(.plein) .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+.ov .fiche-profil .editeur{flex:1;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--filet)}
+.ov .fiche-profil .fp-attente{padding:16px}
+/* Onglets du panneau : à la ligne plutôt que coupés sous Réduire et Fermer */
+.ov [data-page=profil]>[data-fen^=panneau] .p-onglets{flex-wrap:wrap}
+/* Une zone de texte grandit avec ce qu'elle porte, sans défiler de peu */
+.ov .ed-profil textarea.saisie{field-sizing:content}
+/* Dupliquer : le nom de la copie, sous les gestes */
+.ov .fiche-profil .confirmer.copie{flex-wrap:wrap;height:auto;margin:0 16px 12px;padding:8px 8px 8px 16px;white-space:normal}
+.ov .fiche-profil .confirmer.copie .lib-champ{flex-basis:100%}
+.ov .fiche-profil .confirmer.copie .saisie{flex:1 1 140px;min-width:0}
+.ov.trame .fiche-profil .confirmer.copie{border-radius:12px;background:var(--surface-moyenne);color:var(--texte)}
+.ov.trame .fiche-profil .confirmer.copie .action:not(.rouge-plein){color:var(--texte)}
+.ov.trame .fiche-profil .confirmer.copie .action.plein{color:var(--primaire)}
 
 /* L'avis du dernier geste, posé au bas de la fenêtre ; un clic le ferme. */
 
@@ -47,9 +76,9 @@
 .ov .ed-profil .secs{display:flex;flex-wrap:wrap;gap:6px;container-type:inline-size}
 .ov .ed-profil .sec{flex-basis:100%;min-width:0}
 .ov .ed-profil .sec[open]{margin-bottom:6px}
-.ov .ed-profil .sec>summary{display:flex;align-items:center;gap:10px;height:30px;border-bottom:1px solid rgb(var(--encre) / .1);list-style:none;cursor:pointer;font-size:var(--t-petit,10px);font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:rgb(var(--encre));white-space:nowrap}
+.ov .ed-profil .sec>summary{display:flex;align-items:center;gap:10px;height:30px;border-bottom:1px solid rgb(var(--encre) / var(--opaque, .1));list-style:none;cursor:pointer;font-size:var(--t-petit,10px);font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:rgb(var(--encre));white-space:nowrap}
 .ov .ed-profil .sec>summary::-webkit-details-marker{display:none}
-.ov .ed-profil :is(.poignee,.poignee-b){letter-spacing:0;color:rgb(var(--encre) / .45);cursor:grab;user-select:none}
+.ov .ed-profil :is(.poignee,.poignee-b){letter-spacing:0;color:rgb(var(--encre) / var(--opaque, .45));cursor:grab;user-select:none}
 .ov .ed-profil :is(.poignee,.poignee-b):hover{color:rgb(var(--encre))}
 .ov .ed-profil .sec>summary .chevron{flex:none;width:12px;height:12px;margin-left:auto;transition:transform .2s}
 .ov .ed-profil .sec[open]>summary{margin-bottom:10px}
@@ -60,34 +89,42 @@
 .ov .ed-profil .encart{margin-bottom:12px;padding:10px 12px;border-left:2px solid var(--c-afaire);background:rgb(var(--jaune) / .05)}
 .ov .ed-profil .encart.rouge{border-left-color:rgb(var(--rouge));background:rgb(var(--rouge) / .06)}
 .ov .ed-profil .encart h3{margin:0 0 4px;font-size:var(--t-petit,10px);font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:rgb(var(--encre))}
-.ov .ed-profil .encart>p{margin-bottom:10px !important;font-size:var(--t-petit,11.5px);line-height:1.4;color:rgb(var(--encre) / .7)}
+.ov .ed-profil .encart>p{margin-bottom:10px !important;font-size:var(--t-petit,11.5px);line-height:1.4;color:rgb(var(--encre) / var(--opaque, .7))}
 .ov .ed-profil .encart .champ:last-child{margin-bottom:0}
 .ov .ed-profil .encart .liens{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:0 !important;font-size:var(--t-corps,12.5px)}
 .ov .ed-profil .ligne-saisie{display:flex;align-items:center;gap:14px}
+.ov .ed-profil .encart h3 b{margin-left:8px;font-weight:500;opacity:.72}
+/* Une donnée de JADE : libellé et sorte, son champ et ✓, ses sites */
+.ov .ed-profil .ac-i{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"l s" "i i" "w w";align-items:center;gap:6px 10px;padding:10px 0;border-top:1px solid var(--filet)}
+.ov .ed-profil .ac-i>.ac-lib{grid-area:l;min-width:0;font-size:.875rem;font-weight:500}
+.ov .ed-profil .ac-i>.eo{grid-area:s}
+.ov .ed-profil .ac-i>.ligne-saisie{grid-area:i;gap:6px}
+.ov .ed-profil .ac-i .saisie{flex:1;min-width:0}
+.ov .ed-profil .ac-sites{grid-area:w;font-size:.75rem;opacity:.72;overflow-wrap:anywhere}
 
 /* Éditeur riche : une barre de gestes au-dessus de la zone. */
-.ov .ed-profil .barre-r{display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-height:30px;padding:0 4px;border:1px solid rgb(var(--encre) / .16);border-bottom:0;background:rgb(var(--noir) / .35)}
-.ov .ed-profil .outil-r{position:relative;display:grid;place-items:center;min-width:24px;height:24px;font-size:var(--t-corps,12px);font-weight:700;color:rgb(var(--encre) / .82);cursor:pointer;transition:color .2s,background .2s}
+.ov .ed-profil .barre-r{display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-height:30px;padding:0 4px;border:1px solid rgb(var(--encre) / var(--opaque, .16));border-bottom:0;background:rgb(var(--noir) / .35)}
+.ov .ed-profil .outil-r{position:relative;display:grid;place-items:center;min-width:24px;height:24px;font-size:var(--t-corps,12px);font-weight:700;color:rgb(var(--encre) / var(--opaque, .82));cursor:pointer;transition:color .2s,background .2s}
 .ov .ed-profil .outil-r:hover{color:rgb(var(--encre));background:rgb(var(--encre) / .08)}
 .ov .ed-profil .outil-r.i{font-style:italic}
 .ov .ed-profil .outil-r.s{text-decoration:underline}
 .ov .ed-profil .outil-r.coul{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
 .ov .ed-profil .outil-r.coul i{width:12px;height:2px}
-.ov .ed-profil .barre-r select{width:auto;max-width:132px;height:24px;margin-left:4px;border:0;background:none;font-size:var(--t-petit,11.5px);color:rgb(var(--encre) / .82);cursor:pointer}
+.ov .ed-profil .barre-r select{width:auto;max-width:132px;height:24px;margin-left:4px;border:0;background:none;font-size:var(--t-petit,11.5px);color:rgb(var(--encre) / var(--opaque, .82));cursor:pointer}
 .ov .ed-profil .sep-r{width:1px;height:16px;margin:0 4px;background:rgb(var(--encre) / .16)}
-.ov .ed-profil .zone-r{min-height:58px;padding:7px 10px;border:1px solid rgb(var(--encre) / .16);background:rgb(var(--noir) / .25);font-size:var(--t-corps,12.5px);line-height:1.45;color:rgb(var(--encre));overflow-wrap:anywhere}
+.ov .ed-profil .zone-r{min-height:58px;padding:7px 10px;border:1px solid rgb(var(--encre) / var(--opaque, .16));background:rgb(var(--noir) / .25);font-size:var(--t-corps,12.5px);line-height:1.45;color:rgb(var(--encre));overflow-wrap:anywhere}
 .ov .ed-profil .zone-r:focus{outline:none;border-color:rgb(var(--encre))}
-.ov .ed-profil .zone-r:empty::before{content:attr(data-exemple);color:rgb(var(--encre) / .4)}
+.ov .ed-profil .zone-r:empty::before{content:attr(data-exemple);color:rgb(var(--encre) / var(--opaque, .4))}
 .ov .ed-profil .zone-r ul{margin-top:4px;padding-left:16px;list-style:disc}
 
 /* Entrées répétables : une barre chacune, ouverte au clic, l'ajout en dernier */
-.ov .ed-profil .bloc>summary,.ov .ed-profil .ajout-entree{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;border-bottom:1px solid rgb(var(--encre) / .08);list-style:none;cursor:pointer;color:rgb(var(--encre))}
+.ov .ed-profil .bloc>summary,.ov .ed-profil .ajout-entree{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;border-bottom:1px solid rgb(var(--encre) / var(--opaque, .08));list-style:none;cursor:pointer;color:rgb(var(--encre))}
 .ov .ed-profil .bloc>summary::-webkit-details-marker{display:none}
 .ov .ed-profil .bloc[open]>summary{margin-bottom:10px}
 .ov .ed-profil .bloc>summary .chevron{flex:none;width:12px;height:12px;transition:transform .2s}
 .ov .ed-profil .bloc[open]>summary .chevron{transform:rotate(180deg)}
 .ov .ed-profil .titre-entree{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ov .ed-profil .ajout-entree{color:rgb(var(--encre) / .8)}
+.ov .ed-profil .ajout-entree{color:rgb(var(--encre) / var(--opaque, .8))}
 .ov .ed-profil .ajout-entree:hover{color:rgb(var(--encre))}
 .ov .ed-profil .ajout-entree svg{flex:none;width:14px;height:14px}
 .ov .ed-profil .grille-6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 12px}
@@ -101,29 +138,8 @@
 /* Ajouter un champ au profil, dans le panneau de l'admin. */
 .ov .champ-profil .inter{margin-top:4px}
 
-/* Thèmes plats : cartes et éditeur en surfaces pleines, verre intact. */
-.ov.trame [data-fen=profils] .profil .nom-p{font-size:.875rem;font-weight:500}
-.ov.trame [data-fen=profils] .profil .chemin{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
-.ov.trame [data-fen=profils] .profil.actif .chemin{color:var(--sur-primaire-doux)}
-.ov.trame [data-fen=profils] .profil.neuf{border:1px dashed var(--contour);border-radius:8px;font-size:.875rem;font-weight:500;color:var(--texte);transition:background-color .15s var(--courbe)}
-.ov.trame [data-fen=profils] .profil.neuf:hover,.ov.trame [data-fen=profils] .profil.neuf.allume{border-color:var(--primaire);background:var(--selection);color:var(--primaire)}
-.ov.trame [data-fen=profils] .profil.neuf .ico{width:24px;height:24px;background:none;color:var(--primaire)}
-.ov.trame [data-fen=profils] .profil.neuf .ico svg{width:18px;height:18px}
-.ov.trame [data-fen=profils] .editeur{border-left:1px solid var(--filet)}
-/* Bandeau : 52 px libres pour la prise, texte large, gestes dessous. */
-.ov.trame [data-fen=profils] .bandeau{margin-top:8px;margin-right:12px;padding:8px 12px;border-left:0;border-radius:12px;background:var(--erreur-douce);color:var(--sur-erreur-douce)}
-.ov.trame [data-fen]>.prise+.bandeau{margin-left:52px}
-.ov.trame [data-fen=profils] .bandeau>.f-corps{flex:1 1 100%;max-height:30vh;overflow:auto;scrollbar-width:auto}
-.ov.trame [data-fen=profils] .bandeau .texte-f{font-weight:500;color:inherit}
-.ov.trame [data-fen=profils] .bandeau :is(.d,.aide-champ){color:inherit}
-.ov.trame [data-fen=profils] .bandeau .action{color:inherit}
-/* Dupliquer : barre neutre, champ de 40 px, prise libre. */
-.ov.trame [data-fen=profils] .confirmer.copie{background:var(--surface-moyenne);color:var(--texte)}
-.ov.trame [data-fen=profils] .confirmer.copie .action:not(.rouge-plein){color:var(--texte)}
-.ov.trame [data-fen=profils] .confirmer.copie .action.plein{color:var(--primaire)}
-.ov.trame [data-fen=profils] .confirmer.copie .saisie{height:auto;min-height:40px}
-.ov.trame [data-fen=profils] .confirmer.copie .lib-champ{margin-right:0}
-.ov.trame [data-fen=profils]>.prise+.outils~.confirmer{padding-left:52px}
+/* Thèmes plats : l'éditeur en surfaces pleines, verre intact. */
+.ov.trame .fiche-profil .confirmer.copie .saisie{height:auto;min-height:40px}
 /* Éditeur : sections en 14 px, barres pleine largeur, poignées lisibles. */
 .ov.trame .ed-profil .mono{font-family:inherit;font-size:.875rem}
 .ov.trame .ed-profil .requis{color:var(--erreur)}
@@ -140,7 +156,7 @@
 .ov.trame .ed-profil .encart{padding:12px;border-left:0;border-radius:12px;background:var(--attente-doux);color:var(--attente)}
 .ov.trame .ed-profil .encart.rouge{background:var(--erreur-douce);color:var(--sur-erreur-douce)}
 /* Sur de grandes surfaces, le rouge du thème sombre s'adoucit. */
-.ov.th-sombre [data-fen=profils] .bandeau,.ov.th-sombre .ed-profil .encart.rouge{background:color-mix(in srgb,var(--erreur-douce) 55%,var(--surface))}
+.ov.th-sombre .ed-profil .encart.rouge{background:color-mix(in srgb,var(--erreur-douce) 55%,var(--surface))}
 .ov.trame .ed-profil .encart h3{font-size:.875rem;line-height:1.25rem;font-weight:500;color:inherit}
 .ov.trame .ed-profil .encart>p{font-size:.75rem;line-height:1rem;color:inherit}
 .ov.trame .ed-profil .encart .liens{gap:0 16px;font-size:.875rem}
