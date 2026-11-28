@@ -682,6 +682,10 @@ function PanneauAppels({ admin, offres, version, dire, relire, connue, oublier, 
   const parGeste = Object.keys(elements).some((c) => ouverts[c] !== undefined);
   // Un nouvel appel, dans le logiciel seul, quand aucun n'y tourne
   const libre = logiciel && (!appel || appel.etape === 'erreur');
+  // Appel tenu : le nouvel appel quitte ses fenêtres en plus, restées vides
+  useEffect(() => {
+    if (!libre) vues.filter((v) => v.cle === 'nouvel' && v.id !== 'panneau' && !v.ferme).forEach((v) => fermerVue(v.id));
+  }, [vues, libre, fermerVue]);
   const onglets = [...(appel ? [ongletDirect(appel, dire, relire)] : []), ...(libre ? [nouvel] : []), ...(admin ? [reglages] : []), ...(estOuvert('filtres') ? [filtres] : [])]
     .filter((o) => !parGeste || estOuvert(o.cle));
   return (
