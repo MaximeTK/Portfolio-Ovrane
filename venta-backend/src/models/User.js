@@ -39,6 +39,7 @@ const UserSchema = new mongoose.Schema({
   // Posé à l'inscription : sans adresse prouvée à cette date, le compte part
   verifierAvantLe: Date,
   conditionsAccepteesLe: Date,
+  conditionsVersion: String,
   motDePasseChangeLe: Date,
   // TOTP : secret chiffré, en attente, dernier pas, codes de secours hachés
   deuxiemeFacteur: mongoose.Schema.Types.Mixed,

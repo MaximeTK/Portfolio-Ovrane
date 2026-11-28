@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import http from 'http';
 import { once } from 'node:events';
 import bcrypt from 'bcryptjs';
+import { VERSION_CONDITIONS } from '../src/services/comptes.js';
 import { purger } from '../src/services/conservation.js';
 import { codeTotp, nouveauxCodesSecours } from '../src/services/deuxiemeFacteur.js';
 import { config } from '../src/config.js';
@@ -82,6 +83,8 @@ test('inscription ouverte : conditions, adresse non jetable et preuve de travail
     assert.match(cree.json.session.jeton, /^[A-Za-z0-9_-]{43}$/);
     const ouvert = base.users.find((u) => u.email === 'ouvert@exemple.fr');
     assert.ok(ouvert.conditionsAccepteesLe instanceof Date);
+    assert.equal(ouvert.conditionsVersion, VERSION_CONDITIONS);
+    assert.match(VERSION_CONDITIONS, /^\d{4}-\d{2}-\d{2}$/, 'date en vigueur des conditions, AAAA-MM-JJ');
     assert.ok(Math.abs(ouvert.verifierAvantLe - Date.now() - 7 * UN_JOUR) < 60_000, 'supprimé dans 7 jours sans vérification');
     const resservi = await inscription({ pseudo: 'Autre', email: 'autre-ouvert@exemple.fr', defi: refus.json.defi, solution });
     assert.equal(resservi.status, 403, 'un défi, un compte');
@@ -669,6 +672,7 @@ test('Google : compte neuf déjà vérifié avec les conditions, sinon 409 ; con
   const lea = base.users.find((u) => u.email === 'lea.google@exemple.fr');
   assert.deepEqual([lea.passwordHash, lea.fournisseurs.google.sub, lea.verifierAvantLe], [null, 'google-sub-lea', undefined]);
   assert.ok(lea.conditionsAccepteesLe instanceof Date);
+  assert.equal(lea.conditionsVersion, VERSION_CONDITIONS);
   const { corps } = fournisseur.recus.at(-1);
   assert.deepEqual([corps.grant_type, corps.redirect_uri, corps.client_id, corps.client_secret], ['authorization_code', `${config.siteUrl}/auth/google/retour`,
     'client-google', 'secret-google']);
@@ -749,6 +753,7 @@ test('Microsoft : adresse non garantie, compte en attente et e-mail de vérifica
     assert.deepEqual([retour.json.compte.emailVerifie, retour.json.compte.fournisseurs], [false, ['microsoft']]);
     const paul = base.users.find((u) => u.email === 'paul@entreprise.fr');
     assert.ok(paul.verifierAvantLe instanceof Date, 'supprimé dans 7 jours sans preuve');
+    assert.equal(paul.conditionsVersion, VERSION_CONDITIONS);
     const [mail] = await mails(1);
     assert.deepEqual([mail.to, mail.subject], [[{ email: 'paul@entreprise.fr' }], MAILS.verification('', '', '').sujet]);
     const session = retour.json.session.jeton;

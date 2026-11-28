@@ -50,6 +50,7 @@ test('cache : le prompt fixe dépasse 1024 tokens et se réutilise', async () =>
     input: [{ role: 'system', content: SYSTEM_FIXE }, { role: 'user', content: question }],
     reasoning: { effort: 'minimal' },
     max_output_tokens: 64,
+    store: false,
   });
   const premier = await appel('Bonjour');
   const second = await appel('Salut');

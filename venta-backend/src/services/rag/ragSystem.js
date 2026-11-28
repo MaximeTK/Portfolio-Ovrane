@@ -108,6 +108,8 @@ async function demander(instructions, input, format, signal) {
       reasoning: { effort: 'none' },
       max_output_tokens: 300,
       prompt_cache_key: 'ovrane-rag',
+      // Réponse non stockée chez OpenAI, comme celles du chat
+      store: false,
       ...(format ? { text: { format } } : {}),
     }, { signal: AbortSignal.any([AbortSignal.timeout(DELAI_MS), ...(signal ? [signal] : [])]) });
     return reponse.output_text?.trim() || null;

@@ -17,6 +17,8 @@ import * as log from '../log.js';
 
 const DIX_MINUTES = 10 * 60 * 1000;
 export const SEPT_JOURS = 7 * 24 * 3600 * 1000;
+// Version des conditions acceptées : date en vigueur affichée sur /conditions
+export const VERSION_CONDITIONS = '2026-11-27';
 
 // Pseudo et e-mail comparés sans casse ni espaces doublés
 export const identifiant = (valeur) => String(valeur ?? '').trim().toLowerCase().replace(/\s+/g, ' ');

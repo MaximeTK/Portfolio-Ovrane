@@ -13,7 +13,7 @@ import { defiResolu, nouveauDefi } from '../services/defi.js';
 import { appareilDe } from '../services/appareils.js';
 import { codeValide, facteurValide } from '../services/deuxiemeFacteur.js';
 import { accueil, bienvenue, compteVu, connecter, creerJeton, domaineJetable, emailValide, essayerJeton, exigerPreuve, identifiant, journaliser,
-  lierFournisseur, neuf, ouvrirSession, parPreuve, prevenir, PROJECTION_COMPTE, SEPT_JOURS, sessionRecue } from '../services/comptes.js';
+  lierFournisseur, neuf, ouvrirSession, parPreuve, prevenir, PROJECTION_COMPTE, SEPT_JOURS, sessionRecue, VERSION_CONDITIONS } from '../services/comptes.js';
 import { calculBorne, sendError, limite, requireSession } from '../http.js';
 import { AVIS, ERROR_MESSAGES } from '../messages.js';
 import * as log from '../log.js';
@@ -132,7 +132,7 @@ export function setupAuthRoutes(app) {
       const id = crypto.createHash('sha256').update(`name:${nameNormalized}`).digest('hex').slice(0, 16);
       const maintenant = new Date();
       const user = { name, nameNormalized, id, email: emailNorm, passwordHash, ...neuf(), conditionsAccepteesLe: maintenant,
-        verifierAvantLe: new Date(maintenant.getTime() + SEPT_JOURS) };
+        conditionsVersion: VERSION_CONDITIONS, verifierAvantLe: new Date(maintenant.getTime() + SEPT_JOURS) };
       await User.create(user);
       res.json({ ...bienvenue(user), ...await ouvrirSession(req, id, passwordHash), compte: compteVu(user) });
       // Après la réponse : l'adresse se prouve par le lien, avant d'ouvrir Illusion
