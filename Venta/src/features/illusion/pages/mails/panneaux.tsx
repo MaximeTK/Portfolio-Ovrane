@@ -107,7 +107,7 @@ const MOTIFS_ENVOI: Record<string, string> = {
   ovrane: 'Ovrane hors ligne', ovrane_a_mettre_a_jour: 'Ovrane à mettre à jour', connexion: 'connexion non faite',
   destinataire: 'destinataire refusé', piece_refusee: 'pièce refusée', clic: "clic d'envoi sans effet",
   navigateur: 'navigateur indisponible', verification: 'vérification non faite', compte: 'autre boîte ouverte',
-  boite: 'messagerie injoignable', autre: 'autre erreur',
+  boite: 'messagerie injoignable', pieces_en_trop: 'pièces en trop sur la rédaction', autre: 'autre erreur',
 };
 // L'état en clair : l'étape en cours, ou le motif d'un échec
 export const etatEnvoi = (e: Envoi) => (e.etat === 'echec' && e.motif ? `Échec : ${MOTIFS_ENVOI[e.motif] ?? e.motif}`

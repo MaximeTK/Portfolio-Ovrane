@@ -568,7 +568,7 @@ export function ConfidentialitePage() {
           Pour décider de chaque geste, le logiciel envoie au serveur le contenu des pages qu’il pilote (textes, champs et leurs valeurs, champs cachés compris,
           jamais la valeur d’un champ de mot de passe), leur adresse et leur titre, le résultat de chaque geste, une capture de la page quand le serveur la
           demande, et un identifiant aléatoire de votre PC. Les pages de votre messagerie ne font que passer par le serveur, en mémoire, sans jamais
-          être rangées ; quand l’IA doit apprendre l’une d’elles, elle n’en reçoit que les boutons, les champs et les textes courts, chaque message réduit à sa longueur.
+          être rangées ; quand l’IA doit apprendre l’une d’elles, elle n’en reçoit que les libellés des boutons et des champs et les textes courts ; le contenu des champs, chaque message et toute adresse e-mail ne lui parviennent que réduits à leur longueur.
         </p>
         <p className={PARAGRAPHE}>
           Ce que le logiciel garde reste sur votre PC tant qu’il y est installé : se déconnecter n’efface que la session, et supprimer votre compte n’efface rien
