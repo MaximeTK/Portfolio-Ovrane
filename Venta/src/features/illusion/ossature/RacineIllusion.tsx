@@ -12,6 +12,7 @@ import { classesTheme, useApparence } from '../apparence';
 import { DUREE_FLOTTANTE, LENTEUR_FLOTTANTE } from '../dock/moteur';
 import type { Compte } from '../api';
 import { CompteurSaisie } from '../elements/Champ';
+import { AttenteBoite } from '../partage/AttenteBoite';
 import { DemandeCode } from '../partage/DemandeCode';
 import { DUREES, ecrire, mouvementReduit, type Controle } from '../partage/glyphes';
 import { poserCompte } from '../stockage';
@@ -77,6 +78,7 @@ export function RacineIllusion({ compte, page, palette, children }: ProprietesRa
         {children}
       </div>
       {compte && <DemandeCode />}
+      {compte && <AttenteBoite />}
       <CompteurSaisie />
     </div>
   );

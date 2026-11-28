@@ -1,7 +1,7 @@
 'use client';
 
 import './reglages.css';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { appeler, televerser } from '../../api';
 import { repris, useGarder } from '../../stockage';
 import { Fenetre } from '../../dock/Dock';
@@ -11,9 +11,9 @@ import { NOM_LAPIS, type ProprietesPage } from '../liste';
 import { FENETRES_REGLAGES, useApparenceReglages } from './apparence';
 import { ReglagesLogiciel } from './logiciel';
 import { useModeLogiciel } from '@/features/logiciel/contexte';
-import { useEchap } from '../commun';
+import { useEchap, useGeste } from '../commun';
 import { FONDS } from '../documents/commun';
-import { COULEURS_NATURE, GenererRegles, MOTS_ETIQUETTES, NATURES } from '../mails/panneaux';
+import { COULEURS_NATURE, GenererRegles, HORS_LIGNE, MOTS_ETIQUETTES, NATURES, envoiFini, etatEnvoi, lireBoite, useBoite, useSuiviEnvoi, type Envoi } from '../mails/panneaux';
 import { AUDIT, COLLECTE, PARSER, REGLAGES, prochainePage } from '../entreprises';
 import { CorpsReglages, useReglages } from '../collecte/fiches';
 import { useOngletReglages as useReglagesRadar } from '../lapis';
@@ -22,15 +22,15 @@ import { Action } from '../../elements/Action';
 import { Champ, Interrupteur, SectionFiche, LIMITES } from '../../elements/Champ';
 import { ICONES } from '../../elements/icones';
 import { SaisieSecrete } from '../../elements/Champ';
-import { useAvis } from '../../elements/Avis';
-import { avecAbsent, message, optionsModele } from '../../elements/format';
+import { useAvis, type Dire } from '../../elements/Avis';
+import { avecAbsent, jourMois, message, optionsModele } from '../../elements/format';
 import { CadreReglages, type GroupeSommaire } from '../../elements/Groupes';
 import { PageDock } from '../../activite/PageDock';
 
 type Parametres = Record<string, unknown> & { modeles: { nom: string; modele?: string }[] };
 type Sorte = 'inter' | 'nombre' | 'texte' | 'liste' | 'secret' | 'choix' | 'modele' | 'texte_long' | 'couleurs' | 'mots';
 type Champ = { cle: string; libelle: string; sorte: Sorte; aide?: string; admin?: boolean; choix?: [string, string][]; vide?: string; min?: number; max?: number; placeholder?: string };
-type Section = { titre: string; champs: Champ[]; admin?: boolean; pieces?: boolean };
+type Section = { titre: string; champs: Champ[]; admin?: boolean; pieces?: boolean; boite?: boolean };
 type Groupe = { cle: string; titre: string; aide?: string; admin?: boolean; sections?: Section[] };
 type Piece = { nom: string; taille: number };
 type Confirmation = { sorte: 'piece'; nom: string } | null;
@@ -116,6 +116,11 @@ const GROUPES: Groupe[] = [
     ] }] },
   { cle: 'mails', titre: 'Mails',
     sections: [
+      { titre: "Boîte d'envoi", boite: true, champs: [
+        { cle: 'boite_adresse', libelle: 'Adresse', sorte: 'texte', placeholder: 'vous@exemple.fr' },
+        { cle: 'boite_webmail', libelle: 'Messagerie web', sorte: 'texte', placeholder: 'https://mail.exemple.fr/' },
+        { cle: 'boite_cci', libelle: "Copie cachée à l'adresse principale", sorte: 'inter' },
+      ] },
       { titre: 'Réponses', champs: [
         { cle: 'mail_timeout_secondes', libelle: 'Timeout (s)', sorte: 'nombre', min: 30 },
         { cle: 'mail_reponses', libelle: 'Rédiger les réponses', sorte: 'inter', aide: "Demandes d'informations et refus d'une adresse qui lit ses réponses : le brouillon attend d'être relu dans le fil, il ne part pas tout seul. Désactivé : étiquetage seul, sans tokens." },
@@ -127,8 +132,39 @@ const GROUPES: Groupe[] = [
       { titre: 'Tri par mots-clés', champs: [
         { cle: 'mail_mots_etiquettes', libelle: 'Tri par mots-clés', sorte: 'mots', aide: "Un mot lu dans l'objet ou le corps d'un mail reçu lui pose ce tag d'office, sans appeler le modèle." },
       ] },
+      { titre: 'Envoi', admin: true, champs: [
+        { cle: 'boite_plafond_heure', libelle: 'Envois par heure et par compte', sorte: 'nombre', admin: true, min: 1 },
+        { cle: 'boite_plafond_jour', libelle: 'Envois par jour et par compte', sorte: 'nombre', admin: true, min: 1 },
+      ] },
     ] },
 ];
+
+// La connexion à la boîte d'envoi : son état, et son ouverture dans Ovrane
+function BoiteEnvoi({ dire }: { dire: Dire }) {
+  const boite = useBoite();
+  const { occupe, geste } = useGeste((t) => dire(t, true));
+  const { suivi, prendre } = useSuiviEnvoi((e) => {
+    void lireBoite(true);
+    if (e.etat === 'echec') dire(etatEnvoi(e), true);
+  });
+  if (!boite) return null;
+  const enCours = !envoiFini(suivi);
+  // La personne s'y connecte une fois, dans la fenêtre d'Ovrane : rien ne part
+  const ouvrir = () => geste(async () => {
+    prendre((await appeler<{ envoi: Envoi }>('/mails/boite/ouvrir', { methode: 'POST' })).envoi);
+  }, () => lireBoite(true));
+  const raison = !boite.adresse ? "Renseignez d'abord l'adresse de la boîte" : !boite.ovrane.connecte ? HORS_LIGNE : '';
+  const etat = suivi && enCours ? etatEnvoi(suivi) : !boite.ovrane.connecte ? 'Ovrane hors ligne'
+    : boite.vue_le ? `Connectée le ${jourMois(boite.vue_le)}` : 'Connexion à faire';
+  return (
+    <SectionFiche titre="Connexion" className="regles-f">
+      <ul className="liste-f">
+        <li>{boite.fournisseur || 'Messagerie'}<span className="d">{etat}</span></li>
+      </ul>
+      <Action disabled={occupe || enCours || !!raison} title={raison || undefined} onClick={() => void ouvrir()}>Ouvrir ma boîte</Action>
+    </SectionFiche>
+  );
+}
 
 export default function PageReglages({ compte, recherche }: ProprietesPage) {
   return (
@@ -198,6 +234,8 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
     file.current = file.current.catch(() => undefined).then(async () => {
       const r = await appeler<Parametres & { rejeu_bannis?: { ecartees?: number }; rejeu_mails?: number }>('/parametres', { methode: 'PUT', corps: envoi });
       setLus(r);
+      // La boîte d'envoi a changé : son état et son fournisseur se relisent
+      if (Object.keys(envoi).some((k) => k.startsWith('boite_'))) void lireBoite(true);
       // Ce qui a changé pendant l'envoi reste ; le reste prend la forme du serveur
       setValeurs((v) => ({ ...r, ...Object.fromEntries(Object.entries(v).filter(([k, x]) => !egal(x, avant[k]))) }));
       // Mots bannis rejoués sur le stock : on le dit, sinon des offres disparaissent.
@@ -213,7 +251,10 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
   }, [dire, setLus, setValeurs]);
   // Un nombre vide ou hors de ses bornes attend d'être fini pour partir
   const pret = changes.every((c) => c.sorte !== 'nombre' || (valeurs[c.cle] !== '' && Number(valeurs[c.cle]) >= (c.min ?? -Infinity) && Number(valeurs[c.cle]) <= (c.max ?? Infinity)));
-  const envoi = pret && changes.length ? JSON.stringify(corps()) : '';
+  // Une messagerie web tapée fige l'URL ; vidée, la détection la reprend
+  const brut = corps();
+  const url = 'boite_webmail' in brut ? String(brut.boite_webmail ?? '').trim() : null;
+  const envoi = pret && changes.length ? JSON.stringify(url === null ? brut : { ...brut, boite_webmail: url, boite_webmail_auto: !url }) : '';
   useEnvoiPose(useMemo(() => (envoi ? () => {
     // Le même envoi ne repart pas : un champ réécrit par le serveur ne boucle pas
     if (envoi === dernier.current) return;
@@ -379,15 +420,19 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
           </>
         ) : !lus ? <p className="aide-groupe">Lecture des réglages…</p> : (
           <>
-            {groupe === 'mails' && !!lus.adresses_facade && <GenererRegles dire={dire} />}
             {(g.sections ?? []).filter((s) => admin || !s.admin).sort(adminEnBas).map((s) => {
               const vus = s.champs.filter((c) => admin || !c.admin);
               return (
-                <SectionFiche key={s.titre} titre={<>{s.titre}{s.admin && <MarqueAdmin />}</>}>
-                  {vus.filter((c) => !c.admin).map((c) => controle(c, s.admin))}
-                  {s.pieces && piecesLettre}
-                  {vus.filter((c) => c.admin).map((c) => controle(c, s.admin))}
-                </SectionFiche>
+                <Fragment key={s.titre}>
+                  <SectionFiche titre={<>{s.titre}{s.admin && <MarqueAdmin />}</>}>
+                    {vus.filter((c) => !c.admin).map((c) => controle(c, s.admin))}
+                    {s.pieces && piecesLettre}
+                    {vus.filter((c) => c.admin).map((c) => controle(c, s.admin))}
+                  </SectionFiche>
+                  {/* Sous la boîte d'envoi : sa connexion, puis l'adresse qui reçoit */}
+                  {s.boite && <BoiteEnvoi dire={dire} />}
+                  {s.boite && !!lus.adresses_facade && <GenererRegles dire={dire} />}
+                </Fragment>
               );
             })}
           </>

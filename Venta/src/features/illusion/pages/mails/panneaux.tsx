@@ -1,13 +1,14 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
-import { appeler, telecharger, televerser } from '../../api';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { INDISPONIBLE } from '@/lib/messages';
+import { appeler, ErreurIllusion, RACINE, telecharger, televerser } from '../../api';
 import { useSondage } from '../../activite/sondage';
 import { usePanneau } from '../../dock/Dock';
 import { AuPied, Confirmer, MarqueAdmin, type Onglet } from '../../dock/Panneau';
 import { initialesDe } from '../../partage/FicheEntreprise';
 import { LienIllusion } from '../../partage/LienIllusion';
-import { aOublier, repris, useGarder } from '../../stockage';
+import { aOublier, creerAbonnes, repris, useGarder } from '../../stockage';
 import { useGeste, useParametresOuverts, duree } from '../commun';
 import { Action } from '../../elements/Action';
 import type { Dire } from '../../elements/Avis';
@@ -22,6 +23,8 @@ export type MailLu = {
   message_id: string; sens: string; recu_le: string; expediteur: string; destinataire: string; sujet: string; corps: string;
   fil: string; lu: boolean; pieces_jointes: PieceJointe[]; tags: string[]; a_html: boolean; entreprise_siren: string | null;
   offre_cle: string | null; rattachement: string; reponse: string; reponse_erreur: string; a_repondre?: boolean; repondable?: boolean;
+  // Dans le fil : la réponse part dans le fil de la boîte, ou en nouveau « Re: »
+  reponse_par?: 'fil' | 'nouveau' | '';
   // Dans la liste seule : le nom de l'entreprise et les sous-tags de la page
   entreprise?: string; sous_tags?: string[];
 };
@@ -61,8 +64,8 @@ export const MOTS_ETIQUETTES = ['candidature_recue', 'refus', 'proposition', 're
   'relance', 'absence_bureau', 'rebond', 'inutile', 'hors_sujet', 'question_recruteur'];
 // Le relais refuse plus de 21 Mo : 15 Mo de fichiers en base64.
 const PLAFOND_PIECES = 15 * 1024 * 1024;
-// Rien ne part d'ovrane.net : l'envoi passera par la messagerie de la personne
-const ENVOI_FERME = "L'envoi partira de votre propre messagerie, dans votre navigateur : il n'est pas encore en service.";
+const SANS_BOITE = "Aucune boîte d'envoi : renseignez-la dans Réglages › Mails";
+export const HORS_LIGNE = 'Ovrane hors ligne : ouvrez le logiciel Ovrane';
 
 export const adresseSeule = (brut: string) => ((/<([^>]+)>/.exec(brut ?? '')?.[1] ?? brut ?? '').trim());
 export const nomAffiche = (brut: string) => (brut ?? '').trim().split('<')[0].trim().replace(/^"|"$/g, '') || adresseSeule(brut);
@@ -84,20 +87,141 @@ export function SousTag({ cle }: { cle: string }) {
 type PieceEnvoi = { nom: string; contenu: string; taille: number };
 type Depart = { destinataire: string; sujet: string; corps: string; repond_a: string };
 
-// Formulaire d'envoi de Répondre et Nouveau message, boutons au pied.
-function useEnvoi({ id, cle, depart, dire, apres }: {
-  id: string; cle: string; depart: Depart; dire: Dire; apres: () => void;
+// Un envoi par la boîte de la personne, tel que /mails/envois le rend
+export type Envoi = {
+  id: string; etat: string; etape: string; tache: string; strategie: string; destinataire: string;
+  motif: string; erreur: string; repond_a: string; maj_le: string;
+};
+const FINAUX = ['envoye', 'echec', 'annule', 'pret_sans_envoi', 'connectee'];
+// Ceux où l'envoi agit : relu toutes les 1,5 s, sinon toutes les 3 s
+const VIFS = ['en_cours', 'pret', 'envoi'];
+// Avant le clic d'envoi, la personne peut encore l'annuler
+const ANNULABLES = ['en_file', 'en_cours', 'connexion', 'verification', 'compte', 'pret'];
+export const envoiFini = (e: Envoi | null) => !e || FINAUX.includes(e.etat);
+const ETATS_ENVOI: Record<string, string> = {
+  en_file: 'En file', en_cours: 'En cours…', connexion: 'Connexion attendue', verification: 'Vérification attendue',
+  compte: 'Autre boîte ouverte', pret: 'Prêt', envoi: 'Envoi…', envoye: 'Envoyé', incertain: 'Envoi incertain',
+  echec: 'Échec', annule: 'Annulé', pret_sans_envoi: 'Prêt, non envoyé', connectee: 'Connectée',
+};
+const MOTIFS_ENVOI: Record<string, string> = {
+  ovrane: 'Ovrane hors ligne', ovrane_a_mettre_a_jour: 'Ovrane à mettre à jour', connexion: 'connexion non faite',
+  destinataire: 'destinataire refusé', piece_refusee: 'pièce refusée', clic: "clic d'envoi sans effet",
+  navigateur: 'navigateur indisponible', verification: 'vérification non faite', compte: 'autre boîte ouverte',
+  boite: 'messagerie injoignable', autre: 'autre erreur',
+};
+// L'état en clair : l'étape en cours, ou le motif d'un échec
+export const etatEnvoi = (e: Envoi) => (e.etat === 'echec' && e.motif ? `Échec : ${MOTIFS_ENVOI[e.motif] ?? e.motif}`
+  : (e.etat === 'en_cours' && e.etape) || ETATS_ENVOI[e.etat] || e.etat);
+
+// L'envoi suivi jusqu'à son état final, que reçoit `auFinal` une seule fois
+export function useSuiviEnvoi(auFinal: (e: Envoi) => void) {
+  const [suivi, setSuivi] = useState<Envoi | null>(null);
+  const vu = useRef<Envoi | null>(null);
+  const final = useRef(auFinal);
+  useEffect(() => {
+    final.current = auFinal;
+  });
+  // `libre` : seulement si aucun envoi n'est encore en cours
+  const prendre = useCallback((neuf: Envoi | null, libre = false) => {
+    const avant = vu.current;
+    if (libre && !envoiFini(avant)) return;
+    // Une lecture dépassée par un geste plus récent ne compte plus
+    if (neuf && avant?.id === neuf.id && avant.maj_le > neuf.maj_le) return;
+    vu.current = neuf;
+    setSuivi(neuf);
+    if (neuf && FINAUX.includes(neuf.etat) && !(avant?.id === neuf.id && avant.etat === neuf.etat)) final.current(neuf);
+  }, []);
+  // Un envoi fini s'oublie quand son formulaire repart à zéro
+  const oublier = useCallback(() => {
+    if (envoiFini(vu.current)) prendre(null);
+  }, [prendre]);
+  useSondage(async () => {
+    const id = vu.current?.id;
+    if (!id || envoiFini(vu.current)) return;
+    try {
+      const neuf = await appeler<Envoi>(`/mails/envois/${encodeURIComponent(id)}`, { signal: null });
+      if (vu.current?.id === id) prendre(neuf);
+    } catch (e) {
+      // Effacé du serveur : plus rien à suivre
+      if (e instanceof ErreurIllusion && e.statut === 404 && vu.current?.id === id) prendre(null);
+    }
+  }, VIFS.includes(suivi?.etat ?? '') ? 1500 : 3000, !envoiFini(suivi), suivi?.id);
+  return { suivi, prendre, oublier };
+}
+
+// La boîte d'envoi, telle que /mails/boite la rend
+export type Boite = { adresse: string; fournisseur: string; ovrane: { connecte: boolean }; vue_le: string | null };
+// Partagée par les formulaires et les réglages, relue au plus toutes les 4 s
+let boiteLue: Boite | null = null;
+let boiteLueLe = 0;
+const lecteursBoite = creerAbonnes();
+aOublier(() => {
+  boiteLue = null;
+  boiteLueLe = 0;
+});
+export async function lireBoite(force = false) {
+  if (!force && Date.now() - boiteLueLe < 4000) return;
+  boiteLueLe = Date.now();
+  try {
+    boiteLue = await appeler<Boite>('/mails/boite', { signal: null });
+    lecteursBoite.prevenir();
+  } catch {
+    // Illisible : l'état d'avant reste, la lecture suivante réessaie
+    boiteLueLe = 0;
+  }
+}
+export function useBoite(actif = true) {
+  useSondage(lireBoite, 5000, actif);
+  return useSyncExternalStore(lecteursBoite.abonner, () => boiteLue, () => null);
+}
+
+// Un doublon répond 409 avec l'envoi hors de `detail`, qu'appeler ne garde pas
+async function demanderEnvoi(corps: Record<string, unknown>): Promise<{ envoi?: Envoi; doublon?: string }> {
+  let r: Response;
+  try {
+    r = await fetch(`${RACINE}/mails/envoyer`, {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps),
+    });
+  } catch {
+    throw new ErreurIllusion(INDISPONIBLE, 0);
+  }
+  const lu = await r.json().catch(() => null);
+  if (r.ok) return { envoi: lu?.envoi };
+  if (r.status === 409 && lu?.envoi) return { doublon: typeof lu.detail === 'string' ? lu.detail : '' };
+  const d = lu?.detail ?? lu?.error;
+  throw new ErreurIllusion(typeof d === 'string' && d ? d
+    : Array.isArray(d) ? d.map((x) => [(x?.loc ?? []).filter((l: unknown) => l !== 'body').join('.'), x?.msg].filter(Boolean).join(' : ')).join(' ; ')
+      : `Erreur ${r.status}`, r.status);
+}
+
+// Formulaire d'envoi de Répondre et Nouveau message, suivi jusqu'à sa fin.
+function useEnvoi({ id, cle, depart, actif, dire, apres }: {
+  id: string; cle: string; depart: Depart; actif: boolean; dire: Dire; apres: () => void;
 }) {
   const [destinataire, setDestinataire] = useState(depart.destinataire);
   const [sujet, setSujet] = useState(depart.sujet);
   const [corps, setCorps] = useState(depart.corps);
   const [liste, setListe] = useState<PieceEnvoi[]>([]);
   const { occupe, geste } = useGeste((t) => dire(t, true));
+  const { occupe: agit, geste: gesteSuivi } = useGeste((t) => dire(t, true));
   const pieces = useRef<PieceEnvoi[]>([]);
   const attente = useRef(0);
   const lecture = useRef<Promise<void>>(Promise.resolve());
   const fichiers = useRef<HTMLInputElement>(null);
-  const { destinataire: d0, sujet: s0, corps: c0 } = depart;
+  // Tirée au premier envoi du formulaire : la même clé rend le même envoi
+  const cleEnvoi = useRef('');
+  const [doublon, setDoublon] = useState('');
+  // L'envoi incertain dont la question a été remise à plus tard
+  const [plusTard, setPlusTard] = useState('');
+  const boite = useBoite(actif);
+  const { suivi, prendre, oublier } = useSuiviEnvoi((e) => {
+    // Fini : un nouvel envoi tirera une nouvelle clé
+    cleEnvoi.current = '';
+    if (e.etat !== 'envoye') return;
+    dire(`Envoyé à ${e.destinataire}${e.strategie === 'nouveau_re' ? ', en nouveau message : le fil est introuvable dans la boîte' : ''}.`);
+    apres();
+  });
+  const { destinataire: d0, sujet: s0, corps: c0, repond_a: r0 } = depart;
   // Un autre fil, un brouillon réécrit ou un envoi remet le formulaire à zéro.
   useEffect(() => {
     setDestinataire(d0);
@@ -105,7 +229,23 @@ function useEnvoi({ id, cle, depart, dire, apres }: {
     setCorps(c0);
     pieces.current = [];
     setListe([]);
-  }, [cle, d0, s0, c0]);
+    cleEnvoi.current = '';
+    oublier();
+  }, [cle, d0, s0, c0, oublier]);
+  // Un envoi en cours pour ce mail reprend son suivi, page rechargée comprise
+  useEffect(() => {
+    if (!r0) return;
+    let vivant = true;
+    appeler<{ envois: Envoi[] }>('/mails/envois?actifs=1', { signal: null })
+      .then((r) => {
+        const e = r.envois?.find((x) => x.repond_a === r0 && x.tache !== 'connexion');
+        if (vivant && e) prendre(e, true);
+      })
+      .catch(() => undefined);
+    return () => {
+      vivant = false;
+    };
+  }, [r0, prendre]);
   const poser = (p: PieceEnvoi[]) => {
     pieces.current = p;
     setListe(p);
@@ -135,25 +275,39 @@ function useEnvoi({ id, cle, depart, dire, apres }: {
       }
     });
   };
+  const enCours = !envoiFini(suivi);
+  // Sans boîte d'envoi ni Ovrane, rien ne peut partir : la raison en infobulle
+  const raison = !boite ? '' : !boite.adresse ? SANS_BOITE : !boite.ovrane.connecte ? HORS_LIGNE : '';
   // L'envoi attend la lecture des fichiers pour ne pas partir sans ses pièces.
-  const envoyer = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (occupe) return;
+  const envoyer = (forcer: boolean) => {
+    if (occupe || enCours) return;
     return geste(async () => {
       await lecture.current;
       if (!corps.trim()) {
         dire('Le message est vide.', true);
         return;
       }
-      const r = await appeler<{ mail: { destinataire: string } }>('/mails/envoyer', {
-        methode: 'POST', corps: { destinataire: destinataire.trim(), sujet: sujet.trim(), corps, repond_a: depart.repond_a, pieces: pieces.current.map(({ nom, contenu }) => ({ nom, contenu })) },
+      cleEnvoi.current ||= crypto.randomUUID();
+      const r = await demanderEnvoi({
+        destinataire: destinataire.trim(), sujet: sujet.trim(), corps, repond_a: depart.repond_a,
+        pieces: pieces.current.map(({ nom, contenu }) => ({ nom, contenu })), cle: cleEnvoi.current, forcer,
       });
-      dire(`Envoyé à ${r.mail.destinataire}.`);
-      apres();
+      if (r.doublon !== undefined) setDoublon(r.doublon || 'Un mail identique est parti il y a moins de 24 h.');
+      else if (r.envoi) prendre(r.envoi);
+    }, () => lireBoite(true));
+  };
+  // Annuler, reprendre, ou dire si l'envoi incertain est parti
+  const agir = (quoi: string, corpsGeste?: unknown) => {
+    if (!suivi) return;
+    return gesteSuivi(async () => {
+      prendre((await appeler<{ envoi: Envoi }>(`/mails/envois/${encodeURIComponent(suivi.id)}/${quoi}`, { methode: 'POST', corps: corpsGeste })).envoi);
     });
   };
   const champs = (
-    <form id={id} onSubmit={(e) => void envoyer(e)}>
+    <form id={id} onSubmit={(e) => {
+      e.preventDefault();
+      void envoyer(false);
+    }}>
       <div className="grille-2 dest-objet">
         <ChampSaisie id={`${id}-dest`} libelle="Destinataire" type="email" required placeholder="rh@exemple.fr" value={destinataire} onChange={(e) => setDestinataire(e.target.value)} />
         <ChampSaisie id={`${id}-objet`} libelle="Objet" value={sujet} onChange={(e) => setSujet(e.target.value)} />
@@ -174,8 +328,38 @@ function useEnvoi({ id, cle, depart, dire, apres }: {
     </form>
   );
   const boutonJoindre = <Action className="gauche" icone={ICONES.trombone} onClick={() => fichiers.current?.click()}>Joindre un fichier</Action>;
-  const boutonEnvoyer = <Action plein iconeApres={ICONES.fleche_pages} type="submit" form={id} disabled title={ENVOI_FERME}>{occupe ? 'Envoi…' : 'Envoyer'}</Action>;
-  return { champs, joindre: boutonJoindre, envoyer: boutonEnvoyer, pied: <>{boutonJoindre}{boutonEnvoyer}</> };
+  // Au pied : où en est l'envoi, ce qu'on peut y faire, puis Envoyer
+  const montre = suivi && suivi.etat !== 'envoye' ? suivi : null;
+  const boutonEnvoyer = (
+    <>
+      {montre && (
+        <span className={`lancement${montre.etat === 'echec' ? ' echec' : enCours ? ' en-cours' : ''}`} role="status" title={montre.erreur || undefined}>{etatEnvoi(montre)}</span>
+      )}
+      {montre && ANNULABLES.includes(montre.etat) && <Action disabled={agit} onClick={() => void agir('annuler')}>Annuler</Action>}
+      {montre?.etat === 'echec' && <Action icone={ICONES.reprendre} disabled={agit} onClick={() => void agir('reprendre')}>Reprendre</Action>}
+      {montre?.etat === 'incertain' && plusTard === montre.id && <Action disabled={agit} onClick={() => setPlusTard('')}>Est-il parti ?</Action>}
+      <Action plein iconeApres={ICONES.fleche_pages} type="submit" form={id} disabled={occupe || enCours || !!raison} title={raison || undefined}>{occupe ? 'Envoi…' : 'Envoyer'}</Action>
+    </>
+  );
+  // Doublon de moins de 24 h, ou envoi incertain : la personne tranche
+  const questions = (
+    <>
+      {doublon && (
+        <Confirmer question="Renvoyer ce mail ?" detail={doublon} action="Renvoyer" onAnnuler={() => setDoublon('')}
+          onConfirmer={() => {
+            setDoublon('');
+            void envoyer(true);
+          }} />
+      )}
+      {montre?.etat === 'incertain' && plusTard !== montre.id && (
+        <Confirmer question="Le mail est-il parti ?" detail="Ovrane n'en a pas vu la preuve : regardez le dossier Envoyés de votre boîte." annuler="Plus tard"
+          action="Il est parti" occupe={agit} onAnnuler={() => setPlusTard(montre.id)} onConfirmer={() => agir('confirmer', { parti: true })}>
+          <Action disabled={agit} onClick={() => void agir('confirmer', { parti: false })}>Il n&apos;est pas parti</Action>
+        </Confirmer>
+      )}
+    </>
+  );
+  return { champs, boite, joindre: boutonJoindre, envoyer: boutonEnvoyer, questions, pied: <>{boutonJoindre}{boutonEnvoyer}{questions}</> };
 }
 
 // Corps lu en texte et posé en srcdoc d'un cadre inerte, jamais injecté.
@@ -326,7 +510,7 @@ function PastilleFil({ id, nomEntreprise }: { id: string; nomEntreprise: NomEntr
   return <span className="co-hexa" style={teinte(r?.tag)} aria-hidden="true">{initialesDe(r?.entreprise || r?.correspondant || '?')}</span>;
 }
 
-function CorpsFil({ id, dire, relire, voirFiche, voirOffre, fermer, nomEntreprise }: ProprietesFil & { id: string }) {
+function CorpsFil({ id, dire, relire, voirFiche, voirOffre, nomEntreprise }: ProprietesFil & { id: string }) {
   const lu = useFilLu(id);
   const [tour, setTour] = useState(0);
   // Messages dépliés : celui ouvert depuis la boîte, puis ceux qu'on ouvre
@@ -369,17 +553,19 @@ function CorpsFil({ id, dire, relire, voirFiche, voirOffre, fermer, nomEntrepris
   // On répond au dernier mail reçu ; un brouillon sur un plus ancien d'abord.
   const dernierRecu = [...fil].reverse().find((m) => m.sens === 'entrant');
   const aRelire = [...fil].reverse().find((m) => m.sens === 'entrant' && m.reponse) ?? dernierRecu;
-  // Un mail de la boîte perso ne se répond pas d'ici.
-  const repondable = aRelire?.repondable !== false;
+  // Boîte d'envoi renseignée et expéditeur qui lit ses réponses, dit le serveur
+  const repondable = !!aRelire?.repondable;
   const offres = lu?.offres ?? [];
   const envoi = useEnvoi({
-    id: `${uid}-envoi`, cle: `${id}|${aRelire?.message_id ?? ''}`, dire,
+    id: `${uid}-envoi`, cle: `${id}|${aRelire?.message_id ?? ''}`, actif: true, dire,
     depart: {
       destinataire: aRelire ? adresseSeule(aRelire.expediteur) : '', corps: aRelire?.reponse ?? '', repond_a: aRelire?.message_id ?? '',
       sujet: aRelire ? (aRelire.sujet?.startsWith('Re: ') ? aRelire.sujet : `Re: ${aRelire.sujet ?? ''}`) : '',
     },
+    // Parti, parfois bien après le clic : le fil se relit, sans fermer la fenêtre
     apres: () => {
-      fermer();
+      setRepondre(false);
+      setTour((t) => t + 1);
       relire();
     },
   });
@@ -421,6 +607,9 @@ function CorpsFil({ id, dire, relire, voirFiche, voirOffre, fermer, nomEntrepris
   const r = resumeFil(lu, nomEntreprise);
   const nom = r?.entreprise || r?.correspondant || '';
   const reponse = aRelire?.reponse ?? '', echec = reponse ? '' : aRelire?.reponse_erreur ?? '';
+  // Pourquoi on ne peut pas répondre, ou par où la réponse partira
+  const titreRepondre = !repondable ? (envoi.boite?.adresse === '' ? SANS_BOITE : 'Cette adresse ne lit pas les réponses')
+    : aRelire?.reponse_par === 'nouveau' ? 'Réponse en nouveau message « Re: »' : aRelire?.reponse_par === 'fil' ? 'Réponse dans le fil de votre boîte' : undefined;
   // Précédent ou suivant : la ligne voisine dans la boîte de cette page
   const voisin = (pas: number) => (e: React.MouseEvent<HTMLElement>) => {
     const lignes = [...(e.currentTarget.closest('[data-page]')?.querySelectorAll<HTMLElement>(':scope > [data-fen=boite] .ligne-m[data-objet]') ?? [])];
@@ -534,13 +723,11 @@ function CorpsFil({ id, dire, relire, voirFiche, voirOffre, fermer, nomEntrepris
         ) : (
           <>
             {lu?.relance && <Action icone={ICONES.reprendre} disabled={occupe} onClick={() => void relancer()}>{occupe ? 'Rédaction…' : 'Relancer'}</Action>}
-            {aRelire && (
-              <Action plein disabled={!repondable} title={repondable ? undefined : 'Ce mail est arrivé sur votre boîte personnelle : répondez-y depuis celle-ci.'}
-                onClick={() => setRepondre(true)}>Répondre</Action>
-            )}
+            {aRelire && <Action plein disabled={!repondable} title={titreRepondre} onClick={() => setRepondre(true)}>Répondre</Action>}
           </>
         )}
       </AuPied>
+      {envoi.questions}
     </div>
   );
 }
@@ -606,14 +793,16 @@ export function useOngletEtiqueter({ n, selection, dire, relire, fermer }: {
   };
 }
 
-// Nouveau message : il partira de la messagerie de la personne
+// Nouveau message : il part de la messagerie de la personne
 export function useOngletEcrire({ dire, apres }: { dire: Dire; apres: () => void }): Onglet {
   const [envois, setEnvois] = useState(0);
+  const { onglet, estOuvert } = usePanneau();
   const envoi = useEnvoi({
-    id: 'nouveau-envoi', cle: `nouveau-${envois}`, dire, depart: { destinataire: '', sujet: '', corps: '', repond_a: '' },
+    id: 'nouveau-envoi', cle: `nouveau-${envois}`, actif: estOuvert('ecrire'), dire, depart: { destinataire: '', sujet: '', corps: '', repond_a: '' },
     apres: () => {
       setEnvois((n) => n + 1);
-      apres();
+      // Parti sous les yeux : la fenêtre se ferme ; sinon elle reste où on est
+      if (onglet === 'ecrire') apres();
     },
   });
   return {
