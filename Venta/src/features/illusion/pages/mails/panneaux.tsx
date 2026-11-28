@@ -176,18 +176,19 @@ export function useBoite(actif = true) {
 }
 
 // Un doublon répond 409 avec l'envoi hors de `detail`, qu'appeler ne garde pas
-async function demanderEnvoi(corps: Record<string, unknown>): Promise<{ envoi?: Envoi; doublon?: string }> {
+async function demanderEnvoi(chemin: string, corps?: Record<string, unknown>): Promise<{ envoi?: Envoi; doublon?: string }> {
   let r: Response;
   try {
-    r = await fetch(`${RACINE}/mails/envoyer`, {
-      method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps),
+    r = await fetch(`${RACINE}${chemin}`, {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store',
+      ...(corps && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) }),
     });
   } catch {
     throw new ErreurIllusion(INDISPONIBLE, 0);
   }
   const lu = await r.json().catch(() => null);
   if (r.ok) return { envoi: lu?.envoi };
-  if (r.status === 409 && lu?.envoi) return { doublon: typeof lu.detail === 'string' ? lu.detail : '' };
+  if (r.status === 409 && lu?.envoi) return { envoi: lu.envoi, doublon: typeof lu.detail === 'string' ? lu.detail : '' };
   const d = lu?.detail ?? lu?.error;
   throw new ErreurIllusion(typeof d === 'string' && d ? d
     : Array.isArray(d) ? d.map((x) => [(x?.loc ?? []).filter((l: unknown) => l !== 'body').join('.'), x?.msg].filter(Boolean).join(' : ')).join(' ; ')
@@ -210,7 +211,8 @@ function useEnvoi({ id, cle, depart, actif, dire, apres }: {
   const fichiers = useRef<HTMLInputElement>(null);
   // Tirée au premier envoi du formulaire : la même clé rend le même envoi
   const cleEnvoi = useRef('');
-  const [doublon, setDoublon] = useState('');
+  // Le doublon déjà parti, et s'il vient d'une reprise ou d'un envoi
+  const [doublon, setDoublon] = useState<{ detail: string; reprise: boolean } | null>(null);
   // L'envoi incertain dont la question a été remise à plus tard
   const [plusTard, setPlusTard] = useState('');
   const boite = useBoite(actif);
@@ -278,6 +280,14 @@ function useEnvoi({ id, cle, depart, actif, dire, apres }: {
   const enCours = !envoiFini(suivi);
   // Sans boîte d'envoi ni Ovrane, rien ne peut partir : la raison en infobulle
   const raison = !boite ? '' : !boite.adresse ? SANS_BOITE : !boite.ovrane.connecte ? HORS_LIGNE : '';
+  // Doublon déjà parti : la personne tranche ; sinon l'envoi existant se suit
+  const trancher = (r: { envoi?: Envoi; doublon?: string }, reprise: boolean) => {
+    if (r.doublon !== undefined && r.envoi?.etat === 'envoye') setDoublon({ detail: r.doublon || 'Un mail identique est parti il y a moins de 24 h.', reprise });
+    else if (r.envoi) {
+      if (r.doublon) dire(r.doublon);
+      prendre(r.envoi);
+    }
+  };
   // L'envoi attend la lecture des fichiers pour ne pas partir sans ses pièces.
   const envoyer = (forcer: boolean) => {
     if (occupe || enCours) return;
@@ -288,19 +298,24 @@ function useEnvoi({ id, cle, depart, actif, dire, apres }: {
         return;
       }
       cleEnvoi.current ||= crypto.randomUUID();
-      const r = await demanderEnvoi({
+      trancher(await demanderEnvoi('/mails/envoyer', {
         destinataire: destinataire.trim(), sujet: sujet.trim(), corps, repond_a: depart.repond_a,
         pieces: pieces.current.map(({ nom, contenu }) => ({ nom, contenu })), cle: cleEnvoi.current, forcer,
-      });
-      if (r.doublon !== undefined) setDoublon(r.doublon || 'Un mail identique est parti il y a moins de 24 h.');
-      else if (r.envoi) prendre(r.envoi);
+      }), false);
     }, () => lireBoite(true));
   };
-  // Annuler, reprendre, ou dire si l'envoi incertain est parti
+  // Annuler, ou dire si l'envoi incertain est parti
   const agir = (quoi: string, corpsGeste?: unknown) => {
     if (!suivi) return;
     return gesteSuivi(async () => {
       prendre((await appeler<{ envoi: Envoi }>(`/mails/envois/${encodeURIComponent(suivi.id)}/${quoi}`, { methode: 'POST', corps: corpsGeste })).envoi);
+    });
+  };
+  // Un échec repris peut buter sur un mail identique déjà parti, comme l'envoi
+  const reprendre = (forcer: boolean) => {
+    if (!suivi) return;
+    return gesteSuivi(async () => {
+      trancher(await demanderEnvoi(`/mails/envois/${encodeURIComponent(suivi.id)}/reprendre`, forcer ? { forcer } : undefined), true);
     });
   };
   const champs = (
@@ -336,7 +351,7 @@ function useEnvoi({ id, cle, depart, actif, dire, apres }: {
         <span className={`lancement${montre.etat === 'echec' ? ' echec' : enCours ? ' en-cours' : ''}`} role="status" title={montre.erreur || undefined}>{etatEnvoi(montre)}</span>
       )}
       {montre && ANNULABLES.includes(montre.etat) && <Action disabled={agit} onClick={() => void agir('annuler')}>Annuler</Action>}
-      {montre?.etat === 'echec' && <Action icone={ICONES.reprendre} disabled={agit} onClick={() => void agir('reprendre')}>Reprendre</Action>}
+      {montre?.etat === 'echec' && <Action icone={ICONES.reprendre} disabled={agit} onClick={() => void reprendre(false)}>Reprendre</Action>}
       {montre?.etat === 'incertain' && plusTard === montre.id && <Action disabled={agit} onClick={() => setPlusTard('')}>Est-il parti ?</Action>}
       <Action plein iconeApres={ICONES.fleche_pages} type="submit" form={id} disabled={occupe || enCours || !!raison} title={raison || undefined}>{occupe ? 'Envoi…' : 'Envoyer'}</Action>
     </>
@@ -345,10 +360,10 @@ function useEnvoi({ id, cle, depart, actif, dire, apres }: {
   const questions = (
     <>
       {doublon && (
-        <Confirmer question="Renvoyer ce mail ?" detail={doublon} action="Renvoyer" onAnnuler={() => setDoublon('')}
+        <Confirmer question="Renvoyer ce mail ?" detail={doublon.detail} action="Renvoyer" onAnnuler={() => setDoublon(null)}
           onConfirmer={() => {
-            setDoublon('');
-            void envoyer(true);
+            setDoublon(null);
+            void (doublon.reprise ? reprendre(true) : envoyer(true));
           }} />
       )}
       {montre?.etat === 'incertain' && plusTard !== montre.id && (

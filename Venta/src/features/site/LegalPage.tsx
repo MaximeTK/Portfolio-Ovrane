@@ -210,6 +210,7 @@ const SECTIONS_CGU = [
   { id: 'mandat', titre: 'Candidatures en votre nom' },
   { id: 'ia', titre: 'Contenus produits par l’IA' },
   { id: 'adresses', titre: 'Adresses Ovrane' },
+  { id: 'envoi', titre: 'Envoi depuis votre messagerie' },
   { id: 'appels', titre: 'Appels' },
   { id: 'logiciel', titre: 'Logiciel Ovrane' },
   { id: 'engagements', titre: 'Vos engagements' },
@@ -293,7 +294,7 @@ export function ConditionsPage() {
         <ul className={LISTE}>
           <li>Ces contenus peuvent être inexacts, incomplets ou mal venus : relisez-les. Une candidature part sans relecture, et ce qu’elle contient vous engage.</li>
           <li>Quand un formulaire exige une donnée absente de votre profil, l’IA peut la déduire de ce que vous y avez mis : un profil complet limite ces déductions.</li>
-          <li>Les brouillons de réponse et de relance ne partent jamais seuls : vous les envoyez vous-même, depuis votre messagerie.</li>
+          <li>Les brouillons de réponse et de relance ne partent jamais seuls : c’est vous qui les envoyez, depuis Illusion › Mails ou depuis votre messagerie.</li>
           <li>Sur le site, la messagerie de l’accueil est une IA : ses réponses, générées automatiquement, peuvent se tromper.</li>
         </ul>
       </RubriqueLegale>
@@ -301,9 +302,19 @@ export function ConditionsPage() {
       <RubriqueLegale id="cgu-adresses" titre="Adresses Ovrane">
         <ul className={LISTE}>
           <li>Illusion peut vous attribuer des adresses en @ovrane.net : une adresse principale, vers laquelle vous pouvez faire suivre votre boîte, et une adresse par site pour les comptes ouverts en votre nom.</li>
-          <li>Ces adresses ne font que recevoir : aucun message ne part d’ovrane.net. Pour répondre à un recruteur, écrivez depuis votre propre messagerie.</li>
-          <li>Les messages reçus sont rangés dans Illusion › Mails. Ovrane n’accède pas à votre boîte personnelle : n’arrive dans Illusion que ce que vous faites suivre vers votre adresse principale, ou ce qu’on écrit à vos adresses Ovrane.</li>
+          <li>Ces adresses ne font que recevoir : aucun message ne part d’ovrane.net. Ce que vous envoyez depuis Illusion part de votre propre messagerie.</li>
+          <li>Les messages reçus sont rangés dans Illusion › Mails. N’y arrive que ce que vous faites suivre vers votre adresse principale, ou ce qu’on écrit à vos adresses Ovrane : Illusion ne relève pas votre boîte personnelle.</li>
           <li>Dans Illusion › Adresses, vous coupez ou réactivez une adresse ; un message envoyé à une adresse coupée est refusé.</li>
+        </ul>
+      </RubriqueLegale>
+
+      <RubriqueLegale id="cgu-envoi" titre="Envoi depuis votre messagerie">
+        <ul className={LISTE}>
+          <li>Si vous réglez une boîte d’envoi (Illusion › Réglages), « Envoyer » dans Illusion › Mails fait écrire le message dans votre messagerie web par le logiciel Ovrane, dans le navigateur qu’il pilote sur votre PC, qui l’envoie de votre adresse.</li>
+          <li>Rien ne part sans votre clic. Pour répondre, Ovrane cherche le fil dans votre boîte ; faute de le trouver, il écrit un nouveau message dont l’objet commence par « Re: ».</li>
+          <li>Une copie cachée part vers votre adresse principale Ovrane, sauf si vous la coupez. Le nombre d’envois est limité par heure et par jour.</li>
+          <li>Ovrane tape le mot de passe de votre boîte s’il est dans le coffre de votre PC, et ne le retente jamais après un refus ; sinon, vous vous connectez vous-même dans sa fenêtre.</li>
+          <li>Un envoi qui échoue laisse son brouillon dans votre boîte. Vous restez responsable des messages envoyés en votre nom et du respect des conditions de votre fournisseur de messagerie.</li>
         </ul>
       </RubriqueLegale>
 
@@ -448,10 +459,10 @@ const FICHES = [
   },
   {
     titre: 'Illusion : profil et candidatures',
-    donnees: 'Votre profil de candidature (identité, coordonnées, situation, disponibilité, autorisation de travail, permis, mobilité, parcours, compétences, langues, liens, prétentions salariales, motivations, réponses types), vos CV, lettres et notes, vos critères de recherche, l’identifiant de connexion de chaque site, les offres et entreprises suivies avec vos notes, et pour chaque candidature les réponses données au formulaire et son déroulé complet : échanges avec l’IA, texte des pages, étapes. S’y ajoutent la liste des comptes ouverts pour vous sur des sites tiers (site, adresse utilisée, date, jamais le mot de passe), vos réglages et votre consommation de modèles d’IA.',
+    donnees: 'Votre profil de candidature (identité, coordonnées, situation, disponibilité, autorisation de travail, permis, mobilité, parcours, compétences, langues, liens, prétentions salariales, motivations, réponses types), vos CV, lettres et notes, vos critères de recherche, l’identifiant de connexion de chaque site, les offres et entreprises suivies avec vos notes, et pour chaque candidature les réponses données au formulaire et son déroulé complet : échanges avec l’IA, texte des pages, étapes. Une page trop longue pour l’IA attend l’accord d’un administrateur, qui en voit l’adresse et le début du texte. S’y ajoutent la liste des comptes ouverts pour vous sur des sites tiers (site, adresse utilisée, date, jamais le mot de passe), vos réglages et votre consommation de modèles d’IA.',
     pourquoi: 'Automatiser votre recherche d’emploi : trouver des offres, préparer et envoyer vos candidatures, suivre les réponses.',
     base: 'Exécution du contrat.',
-    duree: 'Le profil, les réglages, les entreprises suivies et la liste des comptes ouverts restent jusqu’à ce que vous les supprimiez, ou votre compte. Un dossier de candidature sans activité depuis 90 jours est effacé (offre, candidature, CV et lettre, réponses, déroulé, mails et appels liés) ; il en reste un bilan sans texte (intitulé, statut, dates, compétences) qui, comme votre consommation, part avec le compte. Les analyses d’offres faites par l’IA sont gardées 180 jours après la première lecture de l’offre.',
+    duree: 'Le profil, les réglages, les entreprises suivies et la liste des comptes ouverts restent jusqu’à ce que vous les supprimiez, ou votre compte. Un dossier de candidature sans activité depuis 90 jours est effacé (offre, candidature, CV et lettre, réponses, déroulé, mails et appels liés) ; il en reste un bilan sans texte (intitulé, statut, dates, compétences) qui, comme votre consommation, part avec le compte. Les analyses d’offres faites par l’IA sont gardées 180 jours après la première lecture de l’offre. Une page trop longue pour l’IA garde son adresse et le début de son texte au plus 90 jours après son dernier blocage ; il ne reste ensuite que le verdict de l’administrateur.',
   },
   {
     titre: 'Illusion : réponses sensibles',
@@ -462,10 +473,10 @@ const FICHES = [
   },
   {
     titre: 'Illusion : mails',
-    donnees: 'Les messages reçus sur vos adresses Ovrane (expéditeur, destinataires, objet, corps, pièces jointes, message d’origine), leur classement, et les brouillons de réponse ou de relance préparés pour vous.',
-    pourquoi: 'Suivre les réponses des recruteurs et vous aider à y répondre.',
+    donnees: 'Les messages reçus sur vos adresses Ovrane (expéditeur, destinataires, objet, corps, pièces jointes, message d’origine), leur classement, les brouillons de réponse ou de relance préparés pour vous, et les messages que vous envoyez par votre boîte (destinataire, objet, corps, pièces jointes, état et preuve de l’envoi, journal). De votre boîte, Illusion ne garde que le domaine de sa page de connexion et la date de la dernière session vue.',
+    pourquoi: 'Suivre les réponses des recruteurs, vous aider à y répondre et envoyer de votre messagerie ce que vous demandez.',
     base: 'Exécution du contrat.',
-    duree: 'Avec leur dossier de candidature, sinon 90 jours après le dernier message du fil. Retirer un mail de la liste n’efface son message d’origine et ses pièces jointes qu’à ce terme.',
+    duree: 'Avec leur dossier de candidature, sinon 90 jours après le dernier message du fil. Supprimer un mail de la liste efface aussitôt son message d’origine et ses pièces jointes. Un envoi s’efface 30 jours après sa fin, ou après 90 jours sans activité ; ses pièces jointes partent dès l’envoi ou son annulation.',
   },
   {
     titre: 'Illusion : appels',
@@ -497,12 +508,13 @@ const DESTINATAIRES_POLITIQUE = [
   ['Google, Microsoft', 'si vous vous connectez par eux : ils savent que vous utilisez Ovrane, et lui transmettent votre identifiant chez eux, votre adresse e-mail et votre nom, dont il tire un pseudo'],
   ['OpenAI', 'les messages de la messagerie, avec vos derniers échanges, votre pseudo et votre nombre de visites, et, quand un recruteur arrive par le lien d’une candidature, cette candidature ; la voix, en dernier recours'],
   ['Cartesia, ElevenLabs', 'le texte des réponses dites à voix haute, qui peut contenir votre pseudo'],
-  ['Fournisseurs de modèles d’IA d’Illusion : OpenAI, Anthropic, Google (Gemini), DeepSeek, OpenRouter [À compléter : ceux réellement employés]', 'le texte dont chaque tâche a besoin : votre profil, réponses sensibles comprises, et l’offre pour juger une offre et remplir un formulaire ; le texte des pages de formulaire ; votre profil, l’identité réduite au nom, au titre et à la ville, avec l’offre et l’analyse de l’entreprise pour une lettre ; les mails à classer ou auxquels répondre ; le texte d’un appel à analyser ; les publications LinkedIn à trier. Jamais d’image ni de son'],
+  ['Fournisseurs de modèles d’IA d’Illusion : OpenAI, Anthropic, Google (Gemini), DeepSeek, OpenRouter [À compléter : ceux réellement employés]', 'le texte dont chaque tâche a besoin : votre profil, réponses sensibles comprises, et l’offre pour juger une offre et remplir un formulaire ; le texte des pages de formulaire ; votre profil, l’identité réduite au nom, au titre et à la ville, avec l’offre et l’analyse de l’entreprise pour une lettre ; les mails à classer ou auxquels répondre ; les boutons et les champs de votre messagerie, sans vos messages, quand Ovrane apprend à y écrire ; le texte d’un appel à analyser ; les publications LinkedIn à trier. Jamais d’image ni de son'],
   ['Géoplateforme de l’IGN', 'le texte que vous tapez dans un champ d’adresse d’Illusion, pour vous proposer des lieux'],
-  ['Recruteurs et sites d’emploi', 'votre candidature : les données du profil que demande le formulaire, votre CV, votre lettre, vos réponses, et les comptes ouverts en votre nom ; chacun en devient responsable pour son propre usage'],
+  ['Recruteurs et sites d’emploi', 'votre candidature : les données du profil que demande le formulaire, votre CV, votre lettre, vos réponses, les comptes ouverts en votre nom et les messages que vous leur envoyez ; chacun en devient responsable pour son propre usage'],
+  ['Votre fournisseur de messagerie', 'les messages que vous envoyez depuis Illusion, que le logiciel Ovrane écrit dans votre boîte'],
   ['LinkedIn', 'l’activité de Radar, qui lit LinkedIn dans votre navigateur avec votre session'],
   ['GitHub, Hugging Face', 'votre adresse IP, quand le logiciel Ovrane cherche ses mises à jour (GitHub) ou télécharge son modèle de transcription (Hugging Face)'],
-  ['Administrateurs d’Ovrane', 'la liste des comptes (pseudo, adresse, dates de création et de dernière visite, double authentification, rôle, état) et les mesures d’Illusion de chaque compte (offres, statuts, dates, compétences, visites des liens, durée et coût des appels)'],
+  ['Administrateurs d’Ovrane', 'la liste des comptes (pseudo, adresse, dates de création et de dernière visite, double authentification, rôle, état) et les mesures d’Illusion de chaque compte (offres, statuts, dates, compétences, visites des liens, durée et coût des appels), et les pages trop longues pour l’IA (adresse et début du texte), pour les accepter ou les refuser'],
 ];
 
 export function ConfidentialitePage() {
@@ -545,7 +557,7 @@ export function ConfidentialitePage() {
           <li>son coffre, chiffré de la même façon : les mots de passe des sites que vous y saisissez, et de quoi recalculer ceux qu’Ovrane génère. Un mot de passe généré se calcule à partir de deux moitiés de clé, l’une tirée sur votre PC, qui ne le quitte jamais, l’autre venue du serveur avec un compteur par site ; le mot de passe lui-même n’est enregistré nulle part ;</li>
           <li>le profil du navigateur piloté, avec ses propres cookies et son historique et, si vous le demandez, une copie de l’historique (choix « Sécurisé ») ou de l’historique et de tous les cookies (choix « Identique ») de votre navigateur habituel ; jamais vos mots de passe enregistrés, vos saisies automatiques ni vos cartes ;</li>
           <li>l’enregistrement d’un appel, le temps de sa transcription : effacé dès que le texte est arrivé au serveur, ou gardé jusqu’au prochain essai si l’envoi échoue ; effacé sans être transcrit si vous abandonnez l’appel ; le modèle de transcription, téléchargé une fois ;</li>
-          <li>le CV et la lettre d’une candidature, le temps de les déposer : ils sont effacés à la fin de chaque offre.</li>
+          <li>le CV et la lettre d’une candidature, ou les pièces jointes d’un mail, le temps de les déposer : ils sont effacés à la fin de chaque offre ou de chaque envoi.</li>
         </ul>
         <p className={PARAGRAPHE}>
           Le serveur ne reçoit pas vos mots de passe. Il connaît la liste des sites dont votre PC garde un mot de passe et l’identifiant de connexion de chaque
@@ -555,7 +567,8 @@ export function ConfidentialitePage() {
         <p className={PARAGRAPHE}>
           Pour décider de chaque geste, le logiciel envoie au serveur le contenu des pages qu’il pilote (textes, champs et leurs valeurs, champs cachés compris,
           jamais la valeur d’un champ de mot de passe), leur adresse et leur titre, le résultat de chaque geste, une capture de la page quand le serveur la
-          demande, et un identifiant aléatoire de votre PC.
+          demande, et un identifiant aléatoire de votre PC. Les pages de votre messagerie ne font que passer par le serveur, en mémoire, sans jamais
+          être rangées ; quand l’IA doit apprendre l’une d’elles, elle n’en reçoit que les boutons, les champs et les textes courts, chaque message réduit à sa longueur.
         </p>
         <p className={PARAGRAPHE}>
           Ce que le logiciel garde reste sur votre PC tant qu’il y est installé : se déconnecter n’efface que la session, et supprimer votre compte n’efface rien
