@@ -42,6 +42,8 @@ export type Pont = {
   // Un appel à la fois : refusé si un autre tourne déjà
   demarrer_appel(numero: number, mode: string): Promise<{ ok: boolean; erreur?: string }>;
   terminer_appel(): Promise<{ ok: boolean; erreur?: string }>;
+  // Arrêt sans transcription, l'audio effacé ; un logiciel ancien ne l'a pas
+  abandonner_appel?(): Promise<{ ok: boolean; erreur?: string }>;
   // Relance un appel en erreur
   reprendre_appel(): Promise<{ ok: boolean; erreur?: string }>;
   // La fenêtre sans barre de titre, menée par la bande ; agrandir rend l'état atteint

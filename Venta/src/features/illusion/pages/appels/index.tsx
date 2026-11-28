@@ -11,7 +11,7 @@ import { BoutonFermer, Confirmer, Panneau, type Elements, type Onglet } from '..
 import { ongletFicheOffre } from '../../partage/FicheOffre';
 import { initialesDe } from '../../partage/FicheEntreprise';
 import type { ProprietesPage } from '../liste';
-import { demarrer, oublierAvis, reprendre, terminer, useDirect, type AppelEnCours, type Mode, type Tour } from './direct';
+import { abandonner, demarrer, oublierAvis, reprendre, terminer, useDirect, type AppelEnCours, type Mode, type Tour } from './direct';
 import { useModeLogiciel } from '@/features/logiciel/contexte';
 import { useParametresOuverts, duree, useEchap, useGeste } from '../commun';
 import { Action } from '../../elements/Action';
@@ -658,7 +658,7 @@ function PanneauAppels({ admin, offres, version, dire, relire, connue, oublier, 
   const { appel } = useDirect();
   const logiciel = useModeLogiciel();
   const reglages = useOngletReglages(estOuvert('admin'), fermer, dire);
-  const nouvel = useOngletNouvel(offres, () => {
+  const [nouvel, accord] = useOngletNouvel(offres, () => {
     ouvrir('direct');
     void relire();
   }, fermer);
@@ -682,30 +682,39 @@ function PanneauAppels({ admin, offres, version, dire, relire, connue, oublier, 
   const parGeste = Object.keys(elements).some((c) => ouverts[c] !== undefined);
   // Un nouvel appel, dans le logiciel seul, quand aucun n'y tourne
   const libre = logiciel && (!appel || appel.etape === 'erreur');
-  const onglets = [...(appel ? [ongletDirect(appel, dire)] : []), ...(libre ? [nouvel] : []), ...(admin ? [reglages] : []), ...(estOuvert('filtres') ? [filtres] : [])]
+  const onglets = [...(appel ? [ongletDirect(appel, dire, relire)] : []), ...(libre ? [nouvel] : []), ...(admin ? [reglages] : []), ...(estOuvert('filtres') ? [filtres] : [])]
     .filter((o) => !parGeste || estOuvert(o.cle));
-  return <Panneau elements={elements} onglets={onglets} />;
+  return (
+    <>
+      <Panneau elements={elements} onglets={onglets} />
+      {accord}
+    </>
+  );
 }
 
-function useOngletNouvel(offres: OffreEnvoyee[], demarre: () => void, fermer: () => void): Onglet {
+// L'onglet, puis sa fenêtre d'accord : le panneau rend deux fois son corps
+function useOngletNouvel(offres: OffreEnvoyee[], demarre: () => void, fermer: () => void): [Onglet, React.ReactNode] {
   const [mode, setMode] = useState<Mode>('pc');
   const [offre, setOffre] = useState('');
   const [titre, setTitre] = useState('');
   const [erreur, setErreur] = useState('');
+  // Le micro ne s'ouvre qu'une fois l'accord de l'interlocuteur confirmé
+  const [accord, setAccord] = useState(false);
   const { occupe, geste } = useGeste(setErreur);
-  const lancer = (e: React.FormEvent) => {
+  const demander = (e: React.FormEvent) => {
     e.preventDefault();
     setErreur('');
-    return geste(async () => {
-      await demarrer({ mode, offre_cle: offre, titre: titre.trim() });
-      setTitre('');
-      demarre();
-    });
+    setAccord(true);
   };
-  return {
+  const lancer = () => geste(async () => {
+    await demarrer({ mode, offre_cle: offre, titre: titre.trim() });
+    setTitre('');
+    demarre();
+  }, () => setAccord(false));
+  const onglet: Onglet = {
     cle: 'nouvel', titre: 'Nouvel appel', groupe: 'nouvel',
     corps: (
-      <form id="nouvel-appel" className="ruby-f" aria-label="Nouvel appel" onSubmit={lancer}>
+      <form id="nouvel-appel" className="ruby-f" aria-label="Nouvel appel" onSubmit={demander}>
         {erreur && <p className="avis-f erreur" role="alert">{erreur}</p>}
         <div className="champ"><span className="lib-champ" id="lieu-appel">Où se passe l&apos;appel</span>
           <div className="lieux-f" role="radiogroup" aria-labelledby="lieu-appel">
@@ -729,18 +738,23 @@ function useOngletNouvel(offres: OffreEnvoyee[], demarre: () => void, fermer: ()
       </>
     ),
   };
+  return [onglet, accord && (
+    // Pendant l'ouverture du micro, la fenêtre attend sa fin
+    <Confirmer question="Prévenez votre interlocuteur" detail="Dites-lui : « Je prends des notes avec un outil de transcription, cela vous convient ? »"
+      annuler="Il refuse" action="Il accepte, enregistrer" occupe={occupe} onAnnuler={() => !occupe && setAccord(false)} onConfirmer={lancer} />
+  )];
 }
 
-function ongletDirect(appel: AppelEnCours, dire: Dire): Onglet {
+function ongletDirect(appel: AppelEnCours, dire: Dire, relire: () => Promise<void>): Onglet {
   return {
     cle: 'direct', titre: 'Appel en cours', label: 'Appel en cours', groupe: 'direct',
     pastille: { initiales: initialesDe(appel.offre.split(' — ')[0] || appel.titre || 'Appel'), classe: 'ap-dir' },
-    corps: <EnDirect appel={appel} dire={dire} />,
+    corps: <EnDirect appel={appel} dire={dire} relire={relire} />,
   };
 }
 
 // L'appel en cours : voyant et durée, puis les étapes du logiciel une à une.
-function EnDirect({ appel, dire }: { appel: AppelEnCours; dire: Dire }) {
+function EnDirect({ appel, dire, relire }: { appel: AppelEnCours; dire: Dire; relire: () => Promise<void> }) {
   const enregistre = appel.etape === 'enregistre';
   const lieu = appel.mode === 'pc' ? "Sur le PC · micro et son de l'appel" : 'Téléphone en haut-parleur · micro seul';
   const pourcent = appel.etape === 'modele' || appel.etape === 'transcrit' ? `${Math.round(appel.progression)} %` : '';
@@ -757,16 +771,14 @@ function EnDirect({ appel, dire }: { appel: AppelEnCours; dire: Dire }) {
           <div className="dr-bloc">
             <p className="avis-f erreur" role="alert">{appel.erreur || 'Erreur du logiciel Ovrane.'}</p>
             <p className="dr-lieu">{[lieu, appel.offre].filter(Boolean).join(' · ')}</p>
-            <PiedDirect erreur dire={dire} />
+            <PiedDirect erreur numero={appel.numero} dire={dire} relire={relire} />
           </div>
         ) : enregistre ? (
           <div className="dr-bloc">
             <span className="dr-voyant"><span className="voyant" aria-hidden="true" />Enregistrement</span>
             <Minuteur debut={appel.debut} className="dr-temps mono" />
             <p className="dr-lieu">{[lieu, appel.offre].filter(Boolean).join(' · ')}</p>
-            {/* L'annonce dite à voix haute vaut prévention (C. pén., art. 226-1). */}
-            <blockquote className="dr-annonce"><span className="cap">À dire en premier</span>« Je prends des notes avec un outil de transcription, cela vous convient ? »<small>S&apos;il refuse, terminez l&apos;appel puis supprimez-le.</small></blockquote>
-            <PiedDirect erreur={false} dire={dire} />
+            <PiedDirect erreur={false} numero={appel.numero} dire={dire} relire={relire} />
           </div>
         ) : (
           <div className="dr-bloc">
@@ -788,14 +800,29 @@ function EnDirect({ appel, dire }: { appel: AppelEnCours; dire: Dire }) {
   );
 }
 
-// Terminer pendant l'enregistrement, Réessayer après une erreur
-function PiedDirect({ erreur, dire }: { erreur: boolean; dire: Dire }) {
+// Terminer ou abandonner pendant l'enregistrement, Réessayer après une erreur
+function PiedDirect({ erreur, numero, dire, relire }: { erreur: boolean; numero: number; dire: Dire; relire: () => Promise<void> }) {
   const { occupe, geste } = useGeste((t) => dire(t, true));
+  const [confirmer, setConfirmer] = useState(false);
+  const abandon = () => geste(async () => {
+    await abandonner(numero);
+    dire("Appel abandonné : rien n'a été gardé.");
+  }, () => {
+    setConfirmer(false);
+    return relire();
+  });
   return erreur ? (
     <Action plein icone={ICONES.reprendre} disabled={occupe} onClick={() => void geste(reprendre)}>Réessayer</Action>
   ) : (
-    <Action className="dr-terminer" icone={ICONES.arreter} disabled={occupe} onClick={() => void geste(terminer)}>{occupe ? 'Clôture…' : "Terminer l'appel"}
-    </Action>
+    <div className="dr-gestes">
+      <Action className="dr-terminer" icone={ICONES.arreter} disabled={occupe} onClick={() => void geste(terminer)}>{occupe ? 'Clôture…' : "Terminer l'appel"}
+      </Action>
+      <Action rouge aria-haspopup="dialog" disabled={occupe} onClick={() => setConfirmer(true)}>Abandonner</Action>
+      {confirmer && (
+        <Confirmer question="Abandonner l'enregistrement ?" detail="L'audio est effacé de ce PC sans être transcrit, et l'appel est retiré d'Illusion." action="Abandonner"
+          occupe={occupe} onAnnuler={() => setConfirmer(false)} onConfirmer={abandon} />
+      )}
+    </div>
   );
 }
 

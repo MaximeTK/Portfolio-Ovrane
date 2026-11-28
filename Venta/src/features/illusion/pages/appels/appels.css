@@ -104,10 +104,8 @@
 .ov .dr-bloc .dr-temps{font-size:3.5rem;line-height:3.75rem;font-weight:300;color:var(--texte)}
 .ov:is(.th-verre,.th-sombre) .dr-bloc .dr-temps{text-shadow:0 0 18px rgb(var(--encre) / .45)}
 .ov .dr-lieu{max-width:420px;margin:0 !important;font-size:.875rem;line-height:1.25rem;color:var(--texte-2)}
-.ov .dr-annonce{display:flex;flex-direction:column;gap:6px;max-width:420px;margin:0;padding:12px 16px;border:1px solid var(--filet);background:var(--surface-basse);font-size:.875rem;line-height:1.25rem;color:var(--texte)}
-.ov.th-plein .dr-annonce{border-radius:12px}
-.ov :is(.dr-annonce,.dr-jauge) .cap{font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
-.ov .dr-annonce small{font-size:.75rem;line-height:1rem;color:var(--texte-2)}
+.ov .dr-jauge .cap{font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
+.ov .dr-gestes{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .ov .action.dr-terminer{border:1px solid var(--erreur);color:var(--texte)}
 .ov .action.dr-terminer .ico{color:var(--erreur)}
 .ov .dr-jauge{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:8px 12px;width:min(100%,380px);text-align:left}

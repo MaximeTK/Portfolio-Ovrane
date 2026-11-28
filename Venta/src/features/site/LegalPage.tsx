@@ -313,9 +313,10 @@ export function ConditionsPage() {
           passé depuis le PC, le son qu’il diffuse. Le son est transcrit sur votre PC, puis effacé une fois le texte transmis à Illusion.
         </p>
         <p className={PARAGRAPHE}>
-          Dès le début de l’appel, prévenez votre interlocuteur et demandez son accord, par exemple avec la phrase proposée : « Je prends des notes avec
-          un outil de transcription, cela vous convient ? ». S’il refuse, terminez l’appel puis supprimez-le. Enregistrer sans son accord des paroles
-          prononcées à titre privé est puni par l’article 226-1 du Code pénal.
+          Avant d’enregistrer, prévenez votre interlocuteur et demandez son accord : Ovrane vous montre la phrase « Je prends des notes avec un outil de
+          transcription, cela vous convient ? » et n’ouvre le micro qu’une fois son accord confirmé. S’il refuse, rien n’est enregistré ; s’il change
+          d’avis pendant l’appel, « Abandonner » efface l’enregistrement sans le transcrire. Enregistrer sans son accord des paroles prononcées à titre
+          privé est puni par l’article 226-1 du Code pénal.
         </p>
       </RubriqueLegale>
 
@@ -543,7 +544,7 @@ export function ConfidentialitePage() {
           <li>ses réglages, et le jeton de votre session Illusion, chiffré par Windows (DPAPI) pour votre seule session Windows ;</li>
           <li>son coffre, chiffré de la même façon : les mots de passe des sites que vous y saisissez, et de quoi recalculer ceux qu’Ovrane génère. Un mot de passe généré se calcule à partir de deux moitiés de clé, l’une tirée sur votre PC, qui ne le quitte jamais, l’autre venue du serveur avec un compteur par site ; le mot de passe lui-même n’est enregistré nulle part ;</li>
           <li>le profil du navigateur piloté, avec ses propres cookies et son historique et, si vous le demandez, une copie de l’historique (choix « Sécurisé ») ou de l’historique et de tous les cookies (choix « Identique ») de votre navigateur habituel ; jamais vos mots de passe enregistrés, vos saisies automatiques ni vos cartes ;</li>
-          <li>l’enregistrement d’un appel, le temps de sa transcription : effacé dès que le texte est arrivé au serveur, ou gardé jusqu’au prochain essai si l’envoi échoue ; le modèle de transcription, téléchargé une fois ;</li>
+          <li>l’enregistrement d’un appel, le temps de sa transcription : effacé dès que le texte est arrivé au serveur, ou gardé jusqu’au prochain essai si l’envoi échoue ; effacé sans être transcrit si vous abandonnez l’appel ; le modèle de transcription, téléchargé une fois ;</li>
           <li>le CV et la lettre d’une candidature, le temps de les déposer : ils sont effacés à la fin de chaque offre.</li>
         </ul>
         <p className={PARAGRAPHE}>

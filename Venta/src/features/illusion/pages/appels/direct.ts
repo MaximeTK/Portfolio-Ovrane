@@ -101,3 +101,10 @@ export async function demarrer(demande: { mode: Mode; offre_cle: string; titre: 
 
 export const terminer = () => piloter((api) => api.terminer_appel());
 export const reprendre = () => piloter((api) => api.reprendre_appel());
+
+// Il refuse en cours d'appel : l'audio s'efface au PC, puis l'appel au serveur
+export async function abandonner(numero: number) {
+  await piloter((api) => api.abandonner_appel?.() ?? Promise.resolve({ ok: false, erreur: 'Mettez à jour le logiciel Ovrane.' }));
+  ouverts.delete(numero);
+  await appeler(`/appels/${numero}`, { methode: 'DELETE' });
+}
