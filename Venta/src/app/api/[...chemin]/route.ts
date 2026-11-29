@@ -40,6 +40,7 @@ const ROUTES = new Set([
   'GET chat/history',
   'GET preferences',
   'POST preferences',
+  'POST retours',
   'POST tracking/visit',
 ]);
 

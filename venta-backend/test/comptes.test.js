@@ -64,7 +64,7 @@ const autreCode = (code) => (code === '000000' ? '000001' : '000000');
 
 test('inscription ouverte : conditions, adresse non jetable et preuve de travail exigées, compte en attente et sa session', async () => {
   await avecBrevo(async (mails) => {
-    const corps = { pseudo: 'Ouvert', email: 'ouvert@exemple.fr', password: 'un-mot-de-passe-long', conditions: true };
+    const corps = { email: 'ouvert@exemple.fr', password: 'un-mot-de-passe-long', conditions: true };
     const inscription = (body) => appeler('/api/auth/register', { method: 'POST', body: { ...corps, ...body } });
     for (const conditions of [undefined, false, 'true']) {
       assert.deepEqual((await inscription({ conditions })).json, { error: ERROR_MESSAGES.conditionsRequises }, String(conditions));
@@ -78,7 +78,7 @@ test('inscription ouverte : conditions, adresse non jetable et preuve de travail
     // Format du contrat sous « defi » ; celui des visiteurs, à plat, vaut aussi
     const cree = await inscription({ defi: { defi: refus.json.defi, solution } });
     assert.equal(cree.status, 200, JSON.stringify(cree.json));
-    assert.deepEqual(cree.json.compte, { pseudo: 'Ouvert', email: 'ouvert@exemple.fr', emailVerifie: false, role: 'utilisateur', etat: 'actif',
+    assert.deepEqual(cree.json.compte, { pseudo: 'ouvert', email: 'ouvert@exemple.fr', emailVerifie: false, role: 'utilisateur', etat: 'actif',
       deuxiemeFacteur: false, fournisseurs: [], motDePasse: true, emailEnAttente: null });
     assert.match(cree.json.session.jeton, /^[A-Za-z0-9_-]{43}$/);
     const ouvert = base.users.find((u) => u.email === 'ouvert@exemple.fr');
@@ -86,11 +86,11 @@ test('inscription ouverte : conditions, adresse non jetable et preuve de travail
     assert.equal(ouvert.conditionsVersion, VERSION_CONDITIONS);
     assert.match(VERSION_CONDITIONS, /^\d{4}-\d{2}-\d{2}$/, 'date en vigueur des conditions, AAAA-MM-JJ');
     assert.ok(Math.abs(ouvert.verifierAvantLe - Date.now() - 7 * UN_JOUR) < 60_000, 'supprimé dans 7 jours sans vérification');
-    const resservi = await inscription({ pseudo: 'Autre', email: 'autre-ouvert@exemple.fr', defi: refus.json.defi, solution });
+    const resservi = await inscription({ email: 'autre-ouvert@exemple.fr', defi: refus.json.defi, solution });
     assert.equal(resservi.status, 403, 'un défi, un compte');
 
     const [mail] = await mails(1);
-    assert.deepEqual([mail.to, mail.subject], [[{ email: 'ouvert@exemple.fr' }], MAILS.verification('Ouvert', '', '').sujet]);
+    assert.deepEqual([mail.to, mail.subject], [[{ email: 'ouvert@exemple.fr' }], MAILS.verification('ouvert', '', '').sujet]);
     assert.match(codeDe(mail), /^\d{6}$/);
     assert.match(mail.textContent, /\/connexion#verif=[A-Za-z0-9_-]{43}/);
     const demande = base.verifications.find((v) => v.utilisateur === ouvert.id);
@@ -100,7 +100,7 @@ test('inscription ouverte : conditions, adresse non jetable et preuve de travail
 
 test('vérification par code : 5 essais, 30 minutes, un nouvel envoi annule l\'ancien ; renvois espacés d\'une minute, 3 par heure', async () => {
   await avecBrevo(async (mails) => {
-    const inscrit = await inscrire({ pseudo: 'Codee', email: 'codee@exemple.fr', password: 'un-mot-de-passe-long' });
+    const inscrit = await inscrire({ email: 'codee@exemple.fr', password: 'un-mot-de-passe-long' });
     const session = inscrit.json.session.jeton;
     const premier = codeDe((await mails(1))[0]);
     const verifier = (code) => appeler('/api/auth/verifier-code', { method: 'POST', session, body: { code } });
@@ -160,9 +160,9 @@ const codeFaux = (cle) => {
 
 test('connexion en deux étapes : code de l\'application ou de secours, servi une fois, cinq essais, cinq minutes ; le code collé passe encore', async () => {
   compte('Eve', 'mot-de-passe-d-eve');
-  const { cle, codesSecours } = await activer2fa(await sessionDe('eve', 'mot-de-passe-d-eve'));
+  const { cle, codesSecours } = await activer2fa(await sessionDe('eve@exemple.fr', 'mot-de-passe-d-eve'));
   const etape = async () => {
-    const res = await connexion('eve', 'mot-de-passe-d-eve');
+    const res = await connexion('eve@exemple.fr', 'mot-de-passe-d-eve');
     assert.deepEqual([res.status, Object.keys(res.json).sort()], [200, ['deuxiemeFacteur', 'etape']]);
     return res.json.etape;
   };
@@ -186,15 +186,15 @@ test('connexion en deux étapes : code de l\'application ou de secours, servi un
   base.jetons.find((j) => j._id === sha256(echue)).expireLe = new Date(Date.now() - 1000);
   assert.deepEqual((await code(echue, codesSecours[1])).json, { error: ERROR_MESSAGES.etapeInvalide }, 'cinq minutes');
 
-  const colle = await connexion('eve', `mot-de-passe-d-eve${codeTotp(cle, pasActuel() + 1)}`);
+  const colle = await connexion('eve@exemple.fr', `mot-de-passe-d-eve${codeTotp(cle, pasActuel() + 1)}`);
   assert.equal(colle.status, 200, 'ancien client : code collé, session aussitôt');
   assert.ok(colle.json.session.jeton);
 });
 
 test('étape du code : dix codes ratés par compte et par quart d\'heure, toutes étapes et IP confondues ; un compte sans mot de passe ne fait pas d\'erreur', async () => {
   compte('Kim', 'mot-de-passe-de-kim');
-  const { cle } = await activer2fa(await sessionDe('kim', 'mot-de-passe-de-kim'));
-  const etape = async () => (await connexion('kim', 'mot-de-passe-de-kim')).json.etape;
+  const { cle } = await activer2fa(await sessionDe('kim@exemple.fr', 'mot-de-passe-de-kim'));
+  const etape = async () => (await connexion('kim@exemple.fr', 'mot-de-passe-de-kim')).json.etape;
   const code = (e, c) => poster('/api/auth/login/code', undefined, { etape: e, code: c });
   for (let i = 0; i < 2; i += 1) {
     const e = await etape();
@@ -203,13 +203,58 @@ test('étape du code : dix codes ratés par compte et par quart d\'heure, toutes
   assert.equal((await code(await etape(), codeTotp(cle, pasActuel()))).status, 429, 'même juste, au-delà de dix échecs');
 
   compte('Sanskim', 'inutile-mot-de-passe', { passwordHash: null, deuxiemeFacteur: { activeLe: new Date() } });
-  assert.equal((await connexion('sanskim', 'nimporte-quoi-123456')).status, 401);
+  assert.equal((await connexion('sanskim@exemple.fr', 'nimporte-quoi-123456')).status, 401);
+});
+
+test('code exigé : le mot de passe juste n\'ouvre ni session ni marque d\'appareil avant le code', async () => {
+  const theo = compte('Theo', 'mot-de-passe-de-theo');
+  const { cle } = await activer2fa(await sessionDe('theo@exemple.fr', 'mot-de-passe-de-theo'));
+  const sessions = () => base.sessions.filter((s) => s.utilisateur === theo.id).length;
+  const avant = sessions();
+  const etape = await connexion('theo@exemple.fr', 'mot-de-passe-de-theo');
+  assert.deepEqual([etape.status, Object.keys(etape.json).sort()], [200, ['deuxiemeFacteur', 'etape']], 'ni session ni appareil');
+  assert.equal(sessions(), avant, 'aucune session en base avant le code');
+  const entree = await poster('/api/auth/login/code', undefined, { etape: etape.json.etape, code: codeTotp(cle, pasActuel()) });
+  assert.ok(entree.json.session.jeton && entree.json.appareil.jeton, JSON.stringify(entree.json));
+  assert.equal(sessions(), avant + 1);
+});
+
+test('double authentification commencée, jamais activée : la connexion ne demande aucun code', async () => {
+  const tess = compte('Tess', 'mot-de-passe-de-tess');
+  const session = await sessionDe('tess@exemple.fr', 'mot-de-passe-de-tess');
+  assert.equal((await poster('/api/auth/2fa/commencer', session)).status, 200);
+  assert.ok(profil(tess.id).deuxiemeFacteur.attente && !profil(tess.id).deuxiemeFacteur.activeLe, 'secret en attente seulement');
+  const res = await connexion('tess@exemple.fr', 'mot-de-passe-de-tess');
+  assert.equal(res.status, 200, JSON.stringify(res.json));
+  assert.ok(res.json.session.jeton && !('etape' in res.json) && !('deuxiemeFacteur' in res.json), 'la session, sans étape du code');
+  assert.equal(res.json.compte.deuxiemeFacteur, false);
+});
+
+test('inscription par l\'adresse seule : pseudo tiré de sa partie locale, valide et unique, modifiable ensuite', async () => {
+  compte('Lina', 'mot-de-passe-de-lina');
+  // Pseudo d'avant renommé : l'identifiant né de lui reste pris
+  base.users.push({ id: sha256('name:yvon').slice(0, 16), name: 'Yvon Renomme', nameNormalized: 'yvon renomme', email: 'yvon@ancien.fr' });
+  const pseudos = {};
+  for (const email of ['Lina@exemple.org', 'yvon@exemple.fr', 'Élodie.Martin+ovrane@exemple.fr', `${'a'.repeat(30)}@exemple.fr`, '+++@exemple.fr', 'choix@exemple.fr']) {
+    const inscrit = await inscrire({ email, password: 'un-mot-de-passe-long', ...(email.startsWith('choix') ? { pseudo: 'Choisi' } : {}) });
+    assert.equal(inscrit.status, 200, `${email} ${JSON.stringify(inscrit.json)}`);
+    pseudos[email] = inscrit.json.compte.pseudo;
+    assert.match(pseudos[email], /^[a-zA-Z0-9\s\-_]{1,25}$/, email);
+  }
+  assert.match(pseudos['Lina@exemple.org'], /^Lina \d{4}$/, 'pris par un autre compte : un suffixe court');
+  assert.match(pseudos['yvon@exemple.fr'], /^yvon \d{4}$/);
+  assert.deepEqual([pseudos['Élodie.Martin+ovrane@exemple.fr'], pseudos[`${'a'.repeat(30)}@exemple.fr`], pseudos['+++@exemple.fr'], pseudos['choix@exemple.fr']],
+    ['ElodieMartinovrane', 'a'.repeat(20), 'Ovrane', 'choix'], 'sans accents ni signes, 20 caractères au plus ; un pseudo donné ne compte pas');
+  const ids = base.users.filter((u) => u.email?.endsWith('@exemple.org') || u.email?.startsWith('yvon@')).map((u) => u.id);
+  assert.equal(new Set(ids).size, ids.length, 'chaque compte a son identifiant');
+  const session = (await connexion('choix@exemple.fr', 'un-mot-de-passe-long')).json.session.jeton;
+  assert.deepEqual((await poster('/api/auth/pseudo', session, { pseudo: 'Mon Choix' })).json, { pseudo: 'Mon Choix' });
 });
 
 test('double authentification depuis le compte : QR en SVG, dix codes de secours hachés, avis et journal ; renouvelée ou coupée avec mot de passe et code, jamais pour un admin', async () => {
   await avecBrevo(async (mails) => {
     const zed = compte('Zed', 'mot-de-passe-de-zed');
-    const session = await sessionDe('zed', 'mot-de-passe-de-zed');
+    const session = await sessionDe('zed@exemple.fr', 'mot-de-passe-de-zed');
     const commence = await poster('/api/auth/2fa/commencer', session);
     assert.match(commence.json.qr, /^data:image\/svg\+xml;base64,/);
     assert.match(Buffer.from(commence.json.qr.split(',')[1], 'base64').toString(), /^<svg[\s\S]*<\/svg>\s*$/);
@@ -249,7 +294,7 @@ test('double authentification depuis le compte : QR en SVG, dix codes de secours
 
 test('preuve récente : dix minutes après la connexion, le mot de passe est redemandé et reprouve la session ; un passage du logiciel ne prouve rien', async () => {
   const ana = compte('Ana', 'mot-de-passe-d-ana');
-  const session = await sessionDe('ana', 'mot-de-passe-d-ana');
+  const session = await sessionDe('ana@exemple.fr', 'mot-de-passe-d-ana');
   const commencer = (body) => poster('/api/auth/2fa/commencer', session, body);
   assert.equal((await commencer()).status, 200, 'connectée à l\'instant');
   sessionEnBase(session).preuveLe = new Date(Date.now() - 11 * 60_000);
@@ -271,7 +316,7 @@ test('preuve récente : dix minutes après la connexion, le mot de passe est red
 
 test('mot de passe : « actuel » et le code à part, ou collé par un ancien client ; sans mot de passe, la session récente en pose un', async () => {
   compte('Yan', 'mot-de-passe-de-yan');
-  const { cle, session } = await activer2fa(await sessionDe('yan', 'mot-de-passe-de-yan'));
+  const { cle, session } = await activer2fa(await sessionDe('yan@exemple.fr', 'mot-de-passe-de-yan'));
   const changer = (body, s) => poster('/api/auth/mot-de-passe', s, body);
   const vieille = () => new Date(Date.now() - 11 * 60_000);
   sessionEnBase(session).preuveLe = vieille();
@@ -356,15 +401,15 @@ test('admin : rôle donné sur preuve à une adresse prouvée, le dernier admin 
     assert.deepEqual((await geste(chef.id, 'role', { role: 'utilisateur' })).json, { error: ERROR_MESSAGES.dernierAdmin });
     assert.deepEqual((await geste(chef.id, 'etat', { etat: 'suspendu' })).json, { error: ERROR_MESSAGES.adminNonSuspendu });
 
-    const sessionLou = await sessionDe('loup', 'mot-de-passe-du-loup');
+    const sessionLou = await sessionDe('loup@exemple.fr', 'mot-de-passe-du-loup');
     assert.equal((await geste(lou.id, 'etat', { etat: 'gele' })).status, 400);
     assert.deepEqual((await geste(lou.id, 'etat', { etat: 'suspendu' })).json, { id: lou.id, etat: 'suspendu' });
     assert.deepEqual((await appeler('/api/auth/compte', { session: sessionLou })).json, { compte: null }, 'sessions fermées');
-    const refus = await connexion('loup', 'mot-de-passe-du-loup');
+    const refus = await connexion('loup@exemple.fr', 'mot-de-passe-du-loup');
     assert.deepEqual([refus.status, refus.json], [403, { error: ERROR_MESSAGES.compteSuspendu }]);
-    assert.equal((await connexion('loup', 'mauvais-mot-de-passe')).status, 401, 'la suspension ne se lit qu\'avec le bon mot de passe');
+    assert.equal((await connexion('loup@exemple.fr', 'mauvais-mot-de-passe')).status, 401, 'la suspension ne se lit qu\'avec le bon mot de passe');
     assert.deepEqual((await geste(lou.id, 'etat', { etat: 'actif' })).json, { id: lou.id, etat: 'actif' });
-    assert.equal((await connexion('loup', 'mot-de-passe-du-loup')).status, 200);
+    assert.equal((await connexion('loup@exemple.fr', 'mot-de-passe-du-loup')).status, 200);
     assert.deepEqual(base.journal.filter((l) => l.compte === lou.id).map((l) => l.action), ['role-admin', 'role-utilisateur', 'compte-suspendu', 'compte-reactive']);
 
     assert.deepEqual((await geste(lou.id, 'verification', {})).json, { error: ERROR_MESSAGES.dejaVerifiee });
@@ -405,11 +450,11 @@ test('sessions : chacune avec son appareil, sa création, sa dernière vue et la
 
   const ivo = compte('Ivo', 'mot-de-passe-d-ivo');
   const autre = compte('Autrui', 'mot-de-passe-d-autrui');
-  const ouvrir = async (ua) => (await connexion('ivo', 'mot-de-passe-d-ivo', { headers: { 'User-Agent': ua } })).json.session.jeton;
+  const ouvrir = async (ua) => (await connexion('ivo@exemple.fr', 'mot-de-passe-d-ivo', { headers: { 'User-Agent': ua } })).json.session.jeton;
   const s1 = await ouvrir(CHROME);
   const s2 = await ouvrir('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
   const s3 = await ouvrir('Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0');
-  const sAutre = await sessionDe('autrui', 'mot-de-passe-d-autrui');
+  const sAutre = await sessionDe('autrui@exemple.fr', 'mot-de-passe-d-autrui');
   sessionEnBase(s2).vuLe = new Date(Date.now() - UN_JOUR);
   sessionEnBase(s3).vuLe = new Date(Date.now() - 3600_000);
 
@@ -447,7 +492,7 @@ async function sansIllusion(appel) {
 test('changement d\'adresse : lien d\'une heure à la nouvelle, Illusion renomme d\'abord, sinon rien ne change ; l\'ancienne peut annuler 7 jours', async () => {
   await avecBrevo(async (mails) => {
     const max = compte('Maxou', 'mot-de-passe-de-maxou', { emailVerifieLe: new Date() });
-    const session = await sessionDe('maxou', 'mot-de-passe-de-maxou');
+    const session = await sessionDe('maxou@exemple.fr', 'mot-de-passe-de-maxou');
     const demander = (body) => poster('/api/auth/email', session, body);
     assert.deepEqual((await demander({ nouvelle: 'pas-une-adresse' })).json, { error: ERROR_MESSAGES.emailInvalid });
     assert.deepEqual((await demander({ nouvelle: 'maxou@yopmail.com' })).json, { error: ERROR_MESSAGES.emailJetable });
@@ -496,7 +541,7 @@ test('changement d\'adresse : une adresse prise reçoit un avis sans que la rép
   await avecBrevo(async (mails) => {
     const alpha = compte('Alpha', 'mot-de-passe-d-alpha');
     compte('Beta', 'mot-de-passe-de-beta');
-    const session = await sessionDe('alpha', 'mot-de-passe-d-alpha');
+    const session = await sessionDe('alpha@exemple.fr', 'mot-de-passe-d-alpha');
     assert.deepEqual((await poster('/api/auth/email', session, { nouvelle: 'beta@exemple.fr' })).json, { envoye: true, emailEnAttente: 'beta@exemple.fr' });
     const [mail] = await mails(1);
     assert.deepEqual([mail.to, mail.subject], [[{ email: 'beta@exemple.fr' }], MAILS.emailDejaPris('').sujet]);
@@ -510,8 +555,8 @@ test('changement d\'adresse : une adresse prise reçoit un avis sans que la rép
 test('« Ce n\'était pas moi » : chaque avis porte son lien, qui ferme toutes les sessions et envoie un lien de réinitialisation, une seule fois', async () => {
   await avecBrevo(async (mails) => {
     compte('Pia', 'mot-de-passe-de-pia');
-    const autre = await sessionDe('pia', 'mot-de-passe-de-pia');
-    const change = await poster('/api/auth/mot-de-passe', await sessionDe('pia', 'mot-de-passe-de-pia'), { actuel: 'mot-de-passe-de-pia', nouveau: 'nouveau-mot-de-pia' });
+    const autre = await sessionDe('pia@exemple.fr', 'mot-de-passe-de-pia');
+    const change = await poster('/api/auth/mot-de-passe', await sessionDe('pia@exemple.fr', 'mot-de-passe-de-pia'), { actuel: 'mot-de-passe-de-pia', nouveau: 'nouveau-mot-de-pia' });
     const neuve = change.json.session.jeton;
     const [avis] = await mails(1);
     const jeton = /\/connexion#pas-moi=([A-Za-z0-9_-]{43})/.exec(avis.textContent)[1];
@@ -551,9 +596,10 @@ test('« Ce n\'était pas moi » : les fournisseurs rattachés ces 7 derniers jo
 test('suppression : Illusion d\'abord, sinon rien ne part ; puis le compte, ses sessions et ses jetons, et un e-mail ; le dernier admin reste', async () => {
   await avecBrevo(async (mails) => {
     const rex = compte('Rex', 'mot-de-passe-de-rex', { emailVerifieLe: new Date() });
-    const session = await sessionDe('rex', 'mot-de-passe-de-rex');
-    const autre = await sessionDe('rex', 'mot-de-passe-de-rex');
+    const session = await sessionDe('rex@exemple.fr', 'mot-de-passe-de-rex');
+    const autre = await sessionDe('rex@exemple.fr', 'mot-de-passe-de-rex');
     base.jetons.push({ _id: 'jeton-de-rex', nature: 'pas-moi', utilisateur: rex.id, expireLe: new Date(Date.now() + UN_JOUR) });
+    base.retours.push({ _id: 'retour-de-rex', compte: rex.id, sorte: 'aide', texte: 'Au secours', date: new Date() });
     const supprimer = (body) => poster('/api/auth/supprimer', session, body);
     assert.equal((await sansIllusion(supprimer)).status, 503);
     illusion.statut = 500;
@@ -566,6 +612,7 @@ test('suppression : Illusion d\'abord, sinon rien ne part ; puis le compte, ses 
     assert.deepEqual([illusion.recues.at(-1).url, illusion.recues.at(-1).headers['x-ovrane-utilisateur']], ['/api/compte/supprimer', 'rex@exemple.fr']);
     assert.equal(profil(rex.id), undefined);
     assert.ok(!base.sessions.some((s) => s.utilisateur === rex.id) && !base.jetons.some((j) => j.utilisateur === rex.id));
+    assert.ok(!base.retours.some((r) => r.compte === rex.id), 'ses messages d\'aide partent avec lui');
     assert.equal((await appeler('/api/auth/compte', { session: autre })).json.compte, null);
     const [mail] = await mails(1);
     assert.deepEqual([mail.to, mail.subject], [[{ email: 'rex@exemple.fr' }], MAILS.compteSupprime('').sujet]);
@@ -699,6 +746,16 @@ test('Google : compte neuf déjà vérifié avec les conditions, sinon 409 ; con
     'nonce vérifié');
 });
 
+test('Google : un pseudo quitté par un compte renommé garde son identifiant ; le compte neuf prend un suffixe', async () => {
+  const ancien = crypto.createHash('sha256').update('name:zoe durand').digest('hex').slice(0, 16);
+  base.users.push({ id: ancien, name: 'Zoe Renommee', nameNormalized: 'zoe renommee', email: 'zoe.ancienne@exemple.fr', emailVerifieLe: new Date() });
+  const identite = { sub: 'google-sub-zoe', email: 'zoe.neuve@exemple.fr', email_verified: true, name: 'Zoé Durand' };
+  const { retour } = await passerPar('google', identite, { conditions: true });
+  assert.equal(retour.status, 200, JSON.stringify(retour.json));
+  assert.match(retour.json.compte.pseudo, /^Zoe Durand \d{4}$/);
+  assert.notEqual(retour.json.activeUserId, ancien);
+});
+
 test('adresse déjà inscrite : le mot de passe Ovrane, une fois, rattache le fournisseur ; avec la double authentification, par l\'étape du code', async () => {
   await avecBrevo(async (mails) => {
     const nina = compte('Nina', 'mot-de-passe-de-nina');
@@ -717,7 +774,7 @@ test('adresse déjà inscrite : le mot de passe Ovrane, une fois, rattache le fo
     assert.ok(base.journal.some((l) => l.compte === nina.id && l.action === 'rattache-google'));
 
     const oto = compte('Oto', 'mot-de-passe-d-oto');
-    const { cle } = await activer2fa(await sessionDe('oto', 'mot-de-passe-d-oto'));
+    const { cle } = await activer2fa(await sessionDe('oto@exemple.fr', 'mot-de-passe-d-oto'));
     const liaison = (await passerPar('microsoft', { sub: 'ms-sub-oto', email: 'oto@exemple.fr', name: 'Oto' })).retour.json;
     const etape = (await poster('/api/auth/oauth/lier', undefined, { jeton: liaison.lier, motDePasse: 'mot-de-passe-d-oto' })).json;
     assert.deepEqual(Object.keys(etape).sort(), ['deuxiemeFacteur', 'etape']);
@@ -735,7 +792,7 @@ test('adresse déjà inscrite : le mot de passe Ovrane, une fois, rattache le fo
 
 test('rattacher un fournisseur : la preuve des gestes sensibles, mot de passe (et code) ou session prouvée depuis moins de 10 minutes', async () => {
   compte('Remi', 'mot-de-passe-de-remi');
-  const session = await sessionDe('remi', 'mot-de-passe-de-remi');
+  const session = await sessionDe('remi@exemple.fr', 'mot-de-passe-de-remi');
   const debut = (body) => poster('/api/auth/oauth/debut', session, { fournisseur: 'google', mode: 'rattacher', ...body });
   assert.ok((await debut()).json.url, 'connecté à l\'instant');
   sessionEnBase(session).preuveLe = new Date(Date.now() - 11 * 60_000);

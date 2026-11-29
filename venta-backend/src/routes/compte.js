@@ -7,6 +7,7 @@ import { Jeton } from '../models/Jeton.js';
 import { Verification } from '../models/Verification.js';
 import { Reinitialisation } from '../models/Reinitialisation.js';
 import { Passage } from '../models/Passage.js';
+import { Retour } from '../models/Retour.js';
 import { AutorisationLogiciel } from '../models/AutorisationLogiciel.js';
 import { empreinte, oublierComptes, sessionsDe } from '../services/sessions.js';
 import { activerDeuxiemeFacteur, nouveauxCodesSecours, preparerDeuxiemeFacteur } from '../services/deuxiemeFacteur.js';
@@ -247,6 +248,7 @@ export function setupCompteRoutes(app) {
       if (refusIllusion(res, await appelerIllusion('/api/compte/supprimer', compte))) return;
       await User.deleteOne({ id: compte.id });
       await Promise.all([Session, Jeton, Verification, Reinitialisation, Passage].map((Modele) => Modele.deleteMany({ utilisateur: compte.id })));
+      await Retour.deleteMany({ compte: compte.id });
       oublierComptes();
       journaliser(req, compte.id, 'compte-supprime');
       res.json({ supprime: true, deconnexion: true });

@@ -106,11 +106,10 @@ export const ERROR_MESSAGES = {
   pseudoInvalid: 'Pseudo invalide (lettres, chiffres, espace, tiret, underscore, max 25 caractères).',
   pseudoPris: 'Ce pseudo est déjà utilisé.',
   photoInvalide: 'Photo refusée : une image JPEG, PNG ou WebP, plus légère.',
-  // Le même message que le pseudo ou l'email soit pris
-  accountTaken: 'Ce pseudo ou cet email est déjà utilisé.',
-  loginRequired: 'Identifiant et mot de passe requis.',
+  accountTaken: 'Un compte Ovrane utilise déjà cette adresse.',
+  loginRequired: 'E-mail et mot de passe requis.',
   // Le même message que le compte existe ou non
-  invalidCredentials: 'Identifiant ou mot de passe incorrect.',
+  invalidCredentials: 'E-mail ou mot de passe incorrect.',
   reinitInvalide: 'Ce lien est invalide, déjà utilisé ou expiré. Demandez-en un nouveau.',
   passageInvalide: 'Ce passage du logiciel est invalide, déjà utilisé ou expiré.',
   logicielInvalide: 'Demande du logiciel invalide : relancez la connexion depuis Ovrane.exe.',
@@ -146,6 +145,9 @@ export const ERROR_MESSAGES = {
   dernierAdmin: 'Le dernier admin ne peut pas être retiré.',
   adminNonSuspendu: 'Retirez d\'abord l\'accès admin de ce compte.',
   dejaVerifiee: 'Cette adresse est déjà vérifiée.',
+
+  // Aide et commentaires
+  retourInvalide: 'Message vide ou trop long : 4 000 caractères au plus.',
 
   // Chat et TTS
   promptRequired: 'Prompt requis',
@@ -239,6 +241,15 @@ export const MAILS = {
       echapper(phrase),
       ...(pasMoi ? ['Ce n\'était pas vous ? Ce lien, valable 7 jours, ferme toutes vos sessions et vous envoie de quoi choisir un nouveau mot de passe :',
         `<a href="${echapper(pasMoi)}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#0a0a0e;color:#ffffff;text-decoration:none;font-weight:600">Ce n'était pas moi</a>`] : []),
+    ]),
+  }),
+  // Aide ou commentaire d'un compte, aux admins : le texte tel qu'écrit
+  retour: ({ sorte, texte, page, email, pseudo }) => ({
+    sujet: `${sorte === 'aide' ? 'Demande d\'aide' : 'Commentaire'} de ${pseudo || email}`,
+    texte: `${pseudo || email} (${email}) écrit depuis ${page ? `la page ${page}` : 'Illusion'} :\n\n${texte}`,
+    html: paragraphes([
+      `<b>${echapper(pseudo || email)}</b> (${echapper(email)}) écrit depuis ${page ? `la page ${echapper(page)}` : 'Illusion'} :`,
+      `<span style="white-space:pre-wrap">${echapper(texte)}</span>`,
     ]),
   }),
 };

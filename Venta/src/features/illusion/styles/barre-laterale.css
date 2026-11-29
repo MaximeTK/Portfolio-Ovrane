@@ -1,4 +1,4 @@
-/* Barre latérale d’Illusion : pages, onglets ouverts, œil, réglages. */
+/* Barre latérale d’Illusion : pages, onglets ouverts, œil, compte. */
 
 /* Place à gauche de la scène : la barre s'y pose, ou passe par-dessus. */
 .ov .barre-place{position:relative;z-index:3;flex:none;width:232px}
@@ -53,7 +53,11 @@
 .ov .bl-lib{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ov .barre-laterale .bl-lien:hover{background:var(--surface-basse);color:var(--texte)}
 .ov .barre-laterale .bl-lien[aria-current=page]{background:var(--primaire-doux);color:var(--sur-primaire-doux)}
-.ov .bl-sep{flex:none;padding:12px 11px 4px;font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
+/* Administration : son nom et sa flèche replient ou déplient ses pages. */
+.ov .barre-laterale .bl-sep{flex:none;display:flex;align-items:center;justify-content:space-between;width:100%;height:30px;margin-top:8px;padding:0 10px 0 11px;font-size:.75rem;font-weight:500;line-height:1rem;text-align:left;color:var(--texte-2)}
+.ov .barre-laterale .bl-sep:hover{color:var(--texte)}
+.ov .barre-laterale .bl-sep svg{flex:none;width:14px;height:14px;transition:rotate .2s}
+.ov .barre-laterale .bl-sep[aria-expanded=false] svg{rotate:-90deg}
 
 /* Onglets par provenance : la page en tête, ses fiches et ses fenêtres réduites. */
 .ov .bl-groupe{flex:none;display:flex;flex-direction:column;gap:2px}
@@ -85,11 +89,43 @@
 .ov .barre-laterale .carte-ouverte:is(:hover,:focus-within,.actif) .co-fermer{display:grid}
 @media (hover:none){.ov .barre-laterale .co-fermer{display:grid}}
 
-/* Pied : réglages et compte. */
+/* Pied : le compte ; un clic ouvre son menu, au-dessus de sa ligne. */
 .ov .bl-pied{flex:none;display:flex;flex-direction:column;gap:2px;margin-top:4px;padding-top:6px;border-top:1px solid var(--filet)}
 .ov .bl-avatar{display:grid;place-items:center;flex:none;width:22px;height:20px;margin:0 -2px;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);background:color-mix(in srgb,currentColor 20%,transparent);font-size:9px;font-weight:600;line-height:1}
 /* La photo du compte remplit l'hexagone, sans se déformer. */
 .ov img.bl-avatar{object-fit:cover}
+/* Dans la barre et son menu, la photo est ronde. */
+.ov :is(.barre-laterale,.bl-menu) .bl-avatar{height:22px;clip-path:circle(50%)}
+.ov .barre-laterale .bl-compte>svg{width:14px;height:14px;margin-left:auto;transition:rotate .2s}
+.ov .barre-laterale .bl-compte[aria-expanded=true]{anchor-name:--bl-compte;background:var(--surface-basse);color:var(--texte)}
+.ov .barre-laterale .bl-compte[aria-expanded=true]>svg{rotate:180deg}
+
+/* Menu du compte : en verre au-dessus de sa ligne, ses sous-menus à côté. */
+.ov .menu.bl-menu{position:fixed;position-anchor:--bl-compte;inset:auto;bottom:anchor(top);left:anchor(left);width:max-content;min-width:anchor-size(width);max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);margin:0 0 6px;border:0;background:none}
+.ov.trame .bl-menu .menu-option{gap:12px;height:38px;padding:0 14px;text-decoration:none}
+.ov .bl-menu .menu-option svg{flex:none;width:18px;height:18px}
+.ov .bl-menu .menu-option .fin{display:grid;margin-left:auto;padding-left:20px;color:var(--texte-2)}
+.ov .bl-menu .menu-option .fin svg{width:14px;height:14px}
+.ov .bl-menu [data-sous] .fin svg{rotate:-90deg}
+.ov.trame .bl-menu .menu-option[aria-expanded=true]{background:var(--surface-moyenne)}
+.ov.trame .bl-menu .menu-option[aria-disabled=true]{opacity:.45;background:none;cursor:default}
+.ov .bl-menu:focus{outline:none}
+.ov .bl-menu-tete{display:flex;align-items:center;gap:10px;margin:0;padding:6px 14px 8px;font-size:.8125rem;line-height:1.25rem;white-space:nowrap;color:var(--texte-2)}
+.ov .bl-filet{flex:none;height:1px;margin:6px 12px;border:0;background:var(--filet)}
+.ov .bl-menu [data-sous=langue][aria-expanded=true]{anchor-name:--bl-langue}
+.ov .bl-menu [data-sous=plus][aria-expanded=true]{anchor-name:--bl-plus}
+.ov .bl-menu [data-sous=legal][aria-expanded=true]{anchor-name:--bl-legal}
+/* Un sous-menu à droite de sa ligne ; au téléphone, dessous ou dessus. */
+.ov .menu.bl-sous{inset:auto;top:anchor(top);left:anchor(right);min-width:200px;margin:-8px 0 0 4px;position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline}
+.ov .bl-sous[data-de=langue]{position-anchor:--bl-langue}
+.ov .bl-sous[data-de=plus]{position-anchor:--bl-plus}
+.ov .bl-sous[data-de=legal]{position-anchor:--bl-legal}
+@media (max-width:599px){.ov .menu.bl-sous{top:anchor(bottom);left:anchor(left);min-width:anchor-size(width);margin:2px 0 0 16px;position-try-fallbacks:flip-block}}
+
+/* Aide et commentaires : la modale de Confirmer, sans signe, plus large. */
+.ov .confirmer-f.retour-f{width:min(520px,calc(100vw - 32px))}
+.ov .retour-f :is(.confirmer-champs,.confirmer-detail){margin-left:0}
+.ov .retour-f .champ{margin-bottom:8px}
 
 /* Rail : les icônes seules ; les noms restent aux lecteurs d'écran. */
 .ov:not(.avec-bande) .rail .bl-outils{flex-direction:column;gap:6px}
@@ -104,7 +140,9 @@
 .ov .rail .bl-defile{gap:0}
 .ov .rail .barre-laterale :is(.bl-lien,.carte-ouverte){justify-content:center;padding:0}
 .ov .rail .bl-lib{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.ov .rail .bl-sep{height:1px;margin:8px 6px;padding:0;overflow:hidden;background:var(--filet);font-size:0}
+/* Administration en rail : un filet, puis sa flèche seule, centrée. */
+.ov .rail .barre-laterale .bl-sep{justify-content:center;width:auto;height:24px;margin:8px 6px 0;padding:0;border-top:1px solid var(--filet)}
+.ov .rail .barre-laterale .bl-compte>svg{display:none}
 .ov .rail .bl-reduire svg{transform:scaleX(-1)}
 /* Une fiche du rail : son hexagone seul, une fenêtre réduite son icône. */
 .ov .rail .barre-laterale .co-ouvrir{flex:none;justify-content:center;width:44px;padding:0}

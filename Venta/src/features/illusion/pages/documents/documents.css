@@ -8,21 +8,22 @@
 .ov :is(.docs-galerie,.docs-fiche) .eo[class*=ep-]{color:var(--t)}
 .ov:not(.th-clair) :is(.docs-galerie,.docs-fiche) .eo[class*=ep-]::before{opacity:1;box-shadow:0 0 6px currentColor}
 
-/* Types : un choix par type et son compte, Tout sélectionner à droite */
+/* Types : le carré qui coche tout, puis un choix par type et son compte */
 .ov .docs-galerie .types-d{flex:none;display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 8px 4px 16px;border-bottom:1px solid var(--filet);container-type:inline-size}
 .ov .docs-galerie .types-g{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px}
 .ov .docs-galerie .types-g .choix{flex:none;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;font-size:.875rem;font-weight:500;color:var(--texte-2);white-space:nowrap;cursor:pointer}
 .ov .docs-galerie .types-g .choix b{font-size:.75rem;font-weight:500;color:var(--texte-2)}
 .ov .docs-galerie .types-g .choix.actif{color:var(--sur-primaire-doux)}
 .ov .docs-galerie .types-g .choix.actif b{color:inherit}
-.ov .docs-galerie .tout-d{flex:none}
-@container (max-width:519px){.ov .docs-galerie .tout-d .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+.ov .docs-galerie .tout-d{flex:none;width:32px;height:32px;margin-left:-8px}
+.ov .docs-galerie .tout-d:disabled{opacity:.35;cursor:default}
+.ov .docs-galerie .tout-d.hexa:disabled::before{border-color:var(--case-bord)}
 /* Sélection : le compte, Supprimer, puis la croix qui la vide */
 .ov .docs-galerie .bande-sel{flex:none;display:flex;align-items:center;gap:4px;min-height:52px;padding:4px 6px 4px 16px;border-bottom:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--primaire);font-size:.875rem;color:var(--texte)}
 .ov .docs-galerie .bande-sel .bs-n{margin-right:12px}
 .ov .docs-galerie .bande-sel>.f-btn{margin-left:auto}
 
-/* Séparer par et l'ordre, avant Tout sélectionner ; sans libellé à l'étroit */
+/* Séparer par et l'ordre, à droite ; sans libellé à l'étroit */
 .ov .docs-galerie :is(.separer-d,.ordre-d){flex:none}
 .ov .docs-galerie .ordre-d svg{width:16px;height:16px}
 @container (max-width:519px){.ov .docs-galerie :is(.separer-d .lib,.ordre-d span){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}

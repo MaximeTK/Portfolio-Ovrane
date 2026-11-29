@@ -1,28 +1,34 @@
-/* Page Compte : identité, adresse, sécurité, appareils et session, en colonnes. */
-.ov [data-fen=compte]{display:flex;flex-direction:column}
-.ov [data-fen=compte] .titre-groupe{cursor:default;color:rgb(var(--encre))}
-.ov [data-fen=compte] .form-colonnes{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px 28px;padding:14px 20px 14px 24px}
-.ov [data-fen=compte] .colonne-f{min-width:0}
-.ov [data-fen=compte] .colonne-f form{display:flex;flex-direction:column;align-items:stretch}
-.ov [data-fen=compte] .section-f .action{align-self:flex-start}
-/* La photo en hexagone, comme celle de la barre latérale. */
-.ov [data-fen=compte] .photo-c{display:flex;align-items:center;gap:18px}
-.ov [data-fen=compte] .photo-c .bl-avatar{width:88px;height:80px;margin:0;font-size:24px}
-.ov [data-fen=compte] .gestes-c{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
-/* Gestes en ligne ; le changement d'adresse en attente avant le formulaire. */
-.ov [data-fen=compte] .gestes-c.ligne{flex-direction:row;flex-wrap:wrap}
-.ov [data-fen=compte] .attente-c{margin-bottom:12px}
-/* Double authentification : QR sur blanc pour la lecture, codes sur deux colonnes. */
-.ov [data-fen=compte] .qr-c{align-self:flex-start;width:168px;height:168px;margin-bottom:12px;padding:8px;background:#fff}
-.ov [data-fen=compte] :is(.mono-c,.codes-c){font-family:var(--font-geist-mono),ui-monospace,monospace}
-.ov [data-fen=compte] .codes-c{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin-bottom:12px;font-size:var(--t-corps,12.5px);color:rgb(var(--encre))}
-/* Appareils : le nom, puis la dernière activité ; le geste à droite. */
-.ov [data-fen=compte] .appareils-c{margin-bottom:12px}
-.ov [data-fen=compte] .app-c{display:flex;flex-direction:column;min-width:0;padding:6px 0}
-.ov [data-fen=compte] .app-c b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ov [data-fen=compte] .app-c small{font-size:var(--t-petit,11px);color:rgb(var(--encre) / var(--opaque, .6))}
-/* L'avis du dernier geste, au bas de la fenêtre ; un clic le ferme. */
-.ov [data-fen=compte] .avis{position:absolute;left:14px;right:14px;bottom:14px;z-index:6;margin:0;padding:9px 12px;border-left:2px solid rgb(var(--encre));background:rgb(var(--sombre-14) / .92);font-size:var(--t-corps,12.5px);line-height:1.4;color:rgb(var(--encre));cursor:pointer;overflow-wrap:anywhere}
-.ov [data-fen=compte] .avis.erreur{border-left-color:rgb(var(--rouge-3));color:rgb(var(--rouge-2))}
-.ov.trame [data-fen=compte] .avis{border-left:0;border-radius:12px;background:var(--surface);box-shadow:var(--ombre-3);font-size:.875rem;line-height:1.25rem;color:var(--texte)}
-.ov.trame [data-fen=compte] .avis.erreur{background:var(--erreur-douce);color:var(--sur-erreur-douce)}
+/* Mon compte, dans les Réglages : les valeurs en texte, le crayon à droite. */
+.ov.trame [data-fen=reglages] .contenu .section-f>.champ.valeur-l{grid-template-columns:auto minmax(0,1fr)}
+/* Sans aide sous les libellés : libellé et commande centrés sur la ligne. */
+.ov.trame [data-fen=reglages] .contenu .compte-r .section-f>.champ>:is(label,.lib-champ){grid-row:1 / span 2}
+.ov [data-fen=reglages] .valeur-c{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%}
+/* Crayon et gestes alignés par leur dessin sur le bord droit de la ligne. */
+.ov.trame [data-fen=reglages] .contenu .champ>.valeur-c{margin-right:-13px}
+.ov.trame [data-fen=reglages] .contenu .champ>.gestes-c{margin-right:-8px}
+.ov [data-fen=reglages] .val-c{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.875rem;color:var(--texte-2)}
+/* La photo et les initiales en rond, quelle que soit la forme du thème. */
+.ov [data-fen=reglages] .avatar-c{display:grid;place-items:center;flex:none;width:40px;height:40px;margin-right:8px;clip-path:circle(50%);background:color-mix(in srgb,currentColor 16%,transparent);object-fit:cover;font-size:.875rem;font-weight:600;line-height:1;color:var(--texte)}
+/* En édition : le champ, Annuler et Enregistrer sur la ligne. */
+.ov [data-fen=reglages] .edition-c{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+.ov [data-fen=reglages] .edition-c .saisie{flex:none;width:260px}
+/* L'état (Défini, Active) au bord des libellés, comme leur texte. */
+.ov [data-fen=reglages] .compte-r .lib-champ>.eo{padding-left:0}
+/* Appareils : le nom, puis la dernière activité dessous. */
+.ov.trame [data-fen=reglages] .contenu .champ.app-l>.lib-champ{flex-direction:column;align-items:flex-start}
+.ov [data-fen=reglages] .app-l small{font-size:.75rem;font-weight:400;line-height:1rem;color:var(--texte-2)}
+.ov [data-fen=reglages] .gestes-c{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+/* Téléphone : le champ en édition passe sous son libellé, sur la ligne. */
+.ov.trame [data-fen=reglages][data-l=xs] .contenu .section-f>.champ.valeur-l>.edition-c{grid-column:1 / -1;grid-row:3;justify-self:stretch;margin-top:8px}
+.ov [data-fen=reglages][data-l=xs] .edition-c .saisie{flex:1 1 100%;width:auto}
+.ov.trame [data-fen=reglages][data-l=xs] .contenu .champ>.gestes-c{justify-content:flex-start;margin-left:-8px}
+/* Modales à étapes : signe neutre, fil des étapes, QR et codes. */
+.ov .etapes-c:not(.danger) .confirmer-signe{color:var(--texte)}
+.ov .etapes-c .confirmer-gestes{flex-wrap:wrap}
+.ov .pas-c{display:flex;gap:4px;margin:14px 0 0 36px;padding:0;list-style:none}
+.ov .pas-c>li{flex:1;height:3px;background:var(--filet)}
+.ov .pas-c>li.fait{background:var(--texte)}
+.ov .etapes-c .qr-c{display:block;width:168px;height:168px;margin:0 0 12px;padding:8px;background:#fff}
+.ov .etapes-c :is(.secret-c,.codes-c){font-family:var(--font-geist-mono),ui-monospace,monospace}
+.ov .etapes-c .secret-c{font-size:.8125rem}
+.ov .etapes-c .codes-c{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;margin:0;padding:0;list-style:none;font-size:.875rem;color:var(--texte);user-select:text}

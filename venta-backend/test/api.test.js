@@ -246,7 +246,8 @@ test('migration ancienId : un ancien visiteur repris une seule fois, jamais un c
 
 test('inscription puis connexion : rotation de la session, déconnexion qui la révoque', async () => {
   const v = await visiteur();
-  const inscrit = await inscrire({ pseudo: 'Lea', email: 'lea@exemple.fr', password: 'un-mot-de-passe-long' }, { session: v.session });
+  // Le pseudo naît de l'adresse telle que tapée
+  const inscrit = await inscrire({ email: 'Lea@exemple.fr', password: 'un-mot-de-passe-long' }, { session: v.session });
   assert.equal(inscrit.status, 200, JSON.stringify(inscrit.json));
   assert.deepEqual(inscrit.json.userProfile, { name: 'Lea', visitCount: 1, isNewUser: true, messageCount: 0 });
   const lea = base.users.find((user) => user.name === 'Lea');
@@ -275,7 +276,7 @@ test('compte : pseudo et e-mail du compte de la session, null pour un visiteur, 
   assert.deepEqual((await appeler('/api/auth/compte', { session: v.session })).json, { compte: null });
   assert.deepEqual((await appeler('/api/auth/compte')).json, { compte: null });
   compte('Anna', 'mot-de-passe-d-anna');
-  const { jeton } = (await appeler('/api/auth/login', { method: 'POST', body: { identifier: 'anna', password: 'mot-de-passe-d-anna' } })).json.session;
+  const { jeton } = (await appeler('/api/auth/login', { method: 'POST', body: { identifier: 'anna@exemple.fr', password: 'mot-de-passe-d-anna' } })).json.session;
   assert.deepEqual((await appeler('/api/auth/compte', { session: jeton })).json, { compte: vu('Anna', 'anna@exemple.fr') });
   await appeler('/api/auth/logout', { method: 'POST', session: jeton });
   assert.deepEqual((await appeler('/api/auth/compte', { session: jeton })).json, { compte: null });
@@ -283,7 +284,7 @@ test('compte : pseudo et e-mail du compte de la session, null pour un visiteur, 
 
 test('compte : mot de passe changé avec l\'actuel, sessions fermées puis une neuve ; pseudo et photo du compte', async () => {
   const lou = compte('Lou', 'ancien-mot-de-passe');
-  const ouvrir = async (password) => (await appeler('/api/auth/login', { method: 'POST', body: { identifier: 'lou', password } })).json.session?.jeton;
+  const ouvrir = async (password) => (await appeler('/api/auth/login', { method: 'POST', body: { identifier: 'lou@exemple.fr', password } })).json.session?.jeton;
   const s1 = await ouvrir('ancien-mot-de-passe');
   const s2 = await ouvrir('ancien-mot-de-passe');
   const changer = (session, body) => appeler('/api/auth/mot-de-passe', { method: 'POST', session, body });
@@ -322,18 +323,17 @@ test('compte : mot de passe changé avec l\'actuel, sessions fermées puis une n
 
 test('connexion et inscription : même message que le compte existe ou non, mot de passe de 12 caractères dont 5 différents, 72 octets au plus', async () => {
   compte('Zoe', 'mot-de-passe-de-zoe');
-  const inconnu = await appeler('/api/auth/login', { method: 'POST', body: { identifier: 'personne', password: 'mot-de-passe-de-zoe' } });
-  const mauvais = await appeler('/api/auth/login', { method: 'POST', body: { identifier: 'zoe', password: 'mauvais-mot-de-passe' } });
+  const inconnu = await appeler('/api/auth/login', { method: 'POST', body: { identifier: 'personne@exemple.fr', password: 'mot-de-passe-de-zoe' } });
+  const mauvais = await appeler('/api/auth/login', { method: 'POST', body: { identifier: 'zoe@exemple.fr', password: 'mauvais-mot-de-passe' } });
   for (const res of [inconnu, mauvais]) assert.deepEqual([res.status, res.json], [401, { error: ERROR_MESSAGES.invalidCredentials }]);
   assert.equal((await appeler('/api/auth/login', { method: 'POST', body: { identifier: { $ne: null }, password: { $ne: null } } })).status, 401);
 
-  const nouveau = (body) => inscrire({ pseudo: 'Nouveau', email: 'nouveau@exemple.fr', password: 'un-mot-de-passe-long', ...body });
+  const nouveau = (body) => inscrire({ email: 'nouveau@exemple.fr', password: 'un-mot-de-passe-long', ...body });
   // Trop court, trop peu de caractères différents, plus de 72 octets
   for (const password of ['abcdefghijk', 'x'.repeat(12), 'abab'.repeat(3), 'abcdé'.repeat(15), 'abcdefgh'.repeat(9) + 'i', 123456789012]) {
     assert.deepEqual((await nouveau({ password })).json, { error: ERROR_MESSAGES.passwordLength }, String(password));
   }
   assert.deepEqual((await nouveau({ conditions: 'oui' })).json, { error: ERROR_MESSAGES.conditionsRequises });
-  assert.deepEqual((await nouveau({ pseudo: 'zoe' })).json, { error: ERROR_MESSAGES.accountTaken });
   assert.deepEqual((await nouveau({ email: 'ZOE@exemple.fr' })).json, { error: ERROR_MESSAGES.accountTaken });
   assert.equal((await nouveau({ password: 'abcdefghijkl' })).status, 200, '12 caractères différents suffisent');
 });
@@ -344,7 +344,7 @@ const reinitialiser = (jeton, password = 'nouveau-mot-de-passe') => appeler('/ap
 test('mot de passe oublié : même réponse, lien par Brevo à usage unique, le dernier seul valable, sessions du compte fermées', async () => {
   await avecBrevo(async (mails) => {
     const marc = compte('Marc', 'ancien-mot-de-passe');
-    const login = (password) => appeler('/api/auth/login', { method: 'POST', body: { identifier: 'marc', password } });
+    const login = (password) => appeler('/api/auth/login', { method: 'POST', body: { identifier: 'marc@exemple.fr', password } });
     const { jeton: session } = (await login('ancien-mot-de-passe')).json.session;
 
     const inconnu = await appeler('/api/auth/oubli', { method: 'POST', body: { email: 'personne@exemple.fr' } });
@@ -429,7 +429,7 @@ test('limite par identifiant : seuls les échecs comptent, et le titulaire passe
   const titulaire = compte('Titulaire', 'mot-de-passe-du-titulaire');
   compte('Autre', 'mot-de-passe-de-l-autre');
   const connexion = (password, ip, appareil) => appeler('/api/auth/login', { method: 'POST', ip,
-    headers: appareil ? { 'X-Ovrane-Appareil': appareil } : {}, body: { identifier: 'titulaire', password } });
+    headers: appareil ? { 'X-Ovrane-Appareil': appareil } : {}, body: { identifier: 'titulaire@exemple.fr', password } });
   const reussies = [];
   for (let i = 0; i < 12; i += 1) reussies.push(await connexion('mot-de-passe-du-titulaire', `198.51.110.${i}`));
   assert.ok(reussies.every((r) => r.status === 200), 'une connexion réussie ne compte pas');
@@ -440,7 +440,7 @@ test('limite par identifiant : seuls les échecs comptent, et le titulaire passe
   // Un tiers épuise les 10 échecs depuis dix IP : appareil inconnu bloqué
   for (let i = 0; i < 10; i += 1) assert.equal((await connexion('mauvais-mot-de-passe', `198.51.111.${i}`)).status, 401);
   assert.equal((await connexion('mot-de-passe-du-titulaire', '198.51.112.1')).status, 429);
-  const marqueAutre = (await appeler('/api/auth/login', { method: 'POST', body: { identifier: 'autre', password: 'mot-de-passe-de-l-autre' } })).json.appareil.jeton;
+  const marqueAutre = (await appeler('/api/auth/login', { method: 'POST', body: { identifier: 'autre@exemple.fr', password: 'mot-de-passe-de-l-autre' } })).json.appareil.jeton;
   const [id, echeance, signature] = appareil.jeton.split('.');
   for (const fausse of [marqueAutre, `${id}.${Number(echeance) + 1}.${signature}`, `${id}.${Date.now() - 1000}.${signature}`, `${appareil.jeton}.x`]) {
     assert.equal((await connexion('mot-de-passe-du-titulaire', '198.51.112.2', fausse)).status, 429, fausse);
@@ -733,12 +733,13 @@ test('IP relayée : une IPv6 compte pour son /64, une valeur qui n\'est pas une 
   assert.notEqual(base.logs.at(-1).ip, 'pas-une-ip');
 });
 
-test('connexion : pseudo aux espaces multiples, retrouvé comme à l\'inscription', async () => {
-  const inscrit = await inscrire({ pseudo: 'Jean  Pierre', email: 'jp@exemple.fr', password: 'un-mot-de-passe-long' });
+test('connexion par l\'adresse seule, tapée en toutes casses ; le pseudo, même juste, n\'ouvre rien', async () => {
+  const inscrit = await inscrire({ email: 'jp@exemple.fr', password: 'un-mot-de-passe-long' });
   assert.equal(inscrit.status, 200, JSON.stringify(inscrit.json));
-  const connecte = await appeler('/api/auth/login', { method: 'POST', body: { identifier: 'jean  pierre', password: 'un-mot-de-passe-long' } });
-  assert.equal(connecte.json.activeUserId, inscrit.json.activeUserId);
-  assert.equal((await inscrire({ pseudo: 'X', email: `${'a.'.repeat(200)}@exemple.fr`, password: 'un-mot-de-passe-long' })).status, 400);
+  const connexion = (identifier) => appeler('/api/auth/login', { method: 'POST', body: { identifier, password: 'un-mot-de-passe-long' } });
+  assert.equal((await connexion(' JP@Exemple.fr ')).json.activeUserId, inscrit.json.activeUserId);
+  assert.deepEqual((await connexion(inscrit.json.compte.pseudo)).json, { error: ERROR_MESSAGES.invalidCredentials });
+  assert.equal((await inscrire({ email: `${'a.'.repeat(200)}@exemple.fr`, password: 'un-mot-de-passe-long' })).status, 400);
 });
 
 test('configuration : le serveur refuse de démarrer sans NODE_ENV connu ni secret en production', async () => {
@@ -872,7 +873,7 @@ test('purge : les empreintes d\'IP d\'avant s\'effacent aussi des comptes actifs
 
 test('vérification de l\'adresse : lien envoyé à l\'inscription, à usage unique, dit par le compte', async () => {
   await avecBrevo(async (mails) => {
-    const inscrit = await inscrire({ pseudo: 'Verif', email: 'verif@exemple.fr', password: 'un-mot-de-passe-long' });
+    const inscrit = await inscrire({ email: 'Verif@exemple.fr', password: 'un-mot-de-passe-long' });
     const session = inscrit.json.session.jeton;
     const compteDe = async () => (await appeler('/api/auth/compte', { session })).json.compte;
     assert.equal((await compteDe()).emailVerifie, false);
@@ -893,16 +894,16 @@ test('vérification de l\'adresse : lien envoyé à l\'inscription, à usage uni
   });
 });
 
-test('limite par compte : pseudo et e-mail comptent ensemble, un nouveau mot de passe annule les marques d\'appareil', async () => {
+test('limite par compte : l\'adresse en toutes casses compte une fois, un nouveau mot de passe annule les marques d\'appareil', async () => {
   const ines = compte('Ines', 'mot-de-passe-d-ines');
   const essai = (identifier, password, ip, appareil) => appeler('/api/auth/login', { method: 'POST', ip,
     headers: appareil ? { 'X-Ovrane-Appareil': appareil } : {}, body: { identifier, password } });
-  const { appareil } = (await essai('ines', 'mot-de-passe-d-ines', '198.51.130.1')).json;
-  for (let i = 0; i < 10; i += 1) assert.equal((await essai(i % 2 ? 'ines' : 'ines@exemple.fr', 'mauvais-mot-de-passe', `198.51.131.${i}`)).status, 401);
-  assert.equal((await essai('ines@exemple.fr', 'mot-de-passe-d-ines', '198.51.132.1')).status, 429, 'un seul compteur pour le compte');
-  assert.equal((await essai('ines', 'mot-de-passe-d-ines', '198.51.132.2', appareil.jeton)).status, 200, 'appareil connu');
+  const { appareil } = (await essai('ines@exemple.fr', 'mot-de-passe-d-ines', '198.51.130.1')).json;
+  for (let i = 0; i < 10; i += 1) assert.equal((await essai(i % 2 ? ' INES@exemple.fr' : 'ines@exemple.fr', 'mauvais-mot-de-passe', `198.51.131.${i}`)).status, 401);
+  assert.equal((await essai('Ines@Exemple.fr', 'mot-de-passe-d-ines', '198.51.132.1')).status, 429, 'un seul compteur pour le compte');
+  assert.equal((await essai('ines@exemple.fr', 'mot-de-passe-d-ines', '198.51.132.2', appareil.jeton)).status, 200, 'appareil connu');
   profil(ines.id).passwordHash = bcrypt.hashSync('nouveau-mot-d-ines', 4);
-  assert.equal((await essai('ines', 'nouveau-mot-d-ines', '198.51.132.3', appareil.jeton)).status, 429, 'marque d\'avant le changement');
+  assert.equal((await essai('ines@exemple.fr', 'nouveau-mot-d-ines', '198.51.132.3', appareil.jeton)).status, 429, 'marque d\'avant le changement');
 });
 
 test('connexion : deux calculs bcrypt à la fois au plus, les suivants refusés aussitôt', async () => {
@@ -983,7 +984,7 @@ test('second facteur : activé par un premier code, puis étape du code ou code 
   config.illusion.secret = 'secret-illusion-de-test';
   try {
     const sam = compte('Sam', 'mot-de-passe-de-sam');
-    const connexion = (password) => appeler('/api/auth/login', { method: 'POST', body: { identifier: 'sam', password } });
+    const connexion = (password) => appeler('/api/auth/login', { method: 'POST', body: { identifier: 'sam@exemple.fr', password } });
     const { jeton: ancienne } = (await connexion('mot-de-passe-de-sam')).json.session;
     assert.equal(await preparerDeuxiemeFacteur('personne@exemple.fr'), null);
     const { secret, uri } = await preparerDeuxiemeFacteur('sam@exemple.fr');
@@ -1019,7 +1020,7 @@ test('journal : échec de connexion, premier dépassement de limite et réinitia
   const avertissements = t.mock.method(console, 'warn', () => {});
   const infos = t.mock.method(console, 'log', () => {});
   const ip = '198.51.170.1';
-  for (let i = 0; i < 12; i += 1) await appeler('/api/auth/login', { method: 'POST', ip, body: { identifier: 'noe', password: 'mauvais-mot-de-passe' } });
+  for (let i = 0; i < 12; i += 1) await appeler('/api/auth/login', { method: 'POST', ip, body: { identifier: 'noe@exemple.fr', password: 'mauvais-mot-de-passe' } });
   const lien = crypto.randomBytes(32).toString('base64url');
   base.reinitialisations.push({ _id: sha256(lien), utilisateur: noe.id, creeLe: new Date(), expireLe: new Date(Date.now() + 60_000) });
   assert.deepEqual((await reinitialiser(lien)).json, { reinitialise: true });

@@ -22,7 +22,7 @@
 .ov [data-fen=reglages] .rg-aide{max-width:760px;margin:6px 0 0;font-size:.875rem;line-height:1.25rem;color:var(--texte-2)}
 .ov [data-fen=reglages] .rg-retour{display:none}
 .ov [data-fen=reglages] .zone>.defile{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto}
-.ov [data-fen=reglages] .contenu,.ov [data-fen=reglages] .contenu :is(.apparence,.logiciel){display:flex;flex-direction:column;gap:32px}
+.ov [data-fen=reglages] .contenu,.ov [data-fen=reglages] .contenu :is(.apparence,.logiciel,.compte-r){display:flex;flex-direction:column;gap:32px}
 .ov [data-fen=reglages] .contenu{max-width:840px;padding:20px 32px 40px}
 .ov.trame [data-fen=reglages] .contenu .section-f{margin:0;padding:0;border:0;scroll-margin-top:12px}
 .ov.trame [data-fen=reglages] .contenu .section-f>h3{display:flex;align-items:center;min-height:32px;margin:0 0 4px;font-size:1rem;font-weight:500;line-height:1.5rem;color:var(--texte)}
@@ -41,6 +41,9 @@
 .ov.trame [data-fen=reglages] .contenu .champ.seul:not(.carte-f *)>:not(label,.lib-champ,.aide-champ){grid-column:1;grid-row:auto;justify-self:start}
 .ov [data-fen=reglages] .contenu .champ:not(.large,.carte-f *,.mots-f *)>:is(input.saisie:not([type=number]),select.saisie,.secret){width:280px}
 .ov [data-fen=reglages] .contenu .champ:not(.large,.carte-f *,.mots-f *)>input.saisie[type=number]{width:96px}
+/* Une action en texte s'aligne par son texte sur les bords de la ligne. */
+.ov.trame [data-fen=reglages] .contenu .champ.seul>.action:not(.enregistrer){margin-left:-8px}
+.ov.trame [data-fen=reglages] .contenu .champ:not(.seul,.large)>.action:not(.enregistrer){margin-right:-8px}
 .ov [data-fen=reglages] .contenu .mots-f{padding:10px 0;border-top:1px solid var(--filet)}
 .ov [data-fen=reglages] .contenu .grille-2{display:block}
 /* Bascule à deux choix : deux segments accolés, le choisi en teinte douce. */
@@ -68,8 +71,8 @@
 .ov [data-fen=reglages][data-l=xs] .rg-titre{font-size:1.125rem;font-weight:500;line-height:1.5rem}
 .ov [data-fen=reglages][data-l=xs] .rg-aide{padding-left:12px}
 .ov [data-fen=reglages][data-l=xs] .contenu{max-width:none;padding:8px 16px 32px}
-.ov.trame [data-fen=reglages][data-l=xs] .contenu .champ:not(.carte-f *,.mots-f *,:has(>.action,>.couleurs)){grid-template-columns:minmax(0,1fr)}
-.ov.trame [data-fen=reglages][data-l=xs] .contenu .champ:not(.carte-f *,.mots-f *,:has(>.action,>.couleurs))>:not(label,.lib-champ,.aide-champ){grid-column:1;grid-row:auto;justify-self:stretch;margin-top:8px}
+.ov.trame [data-fen=reglages][data-l=xs] .contenu .champ:not(.carte-f *,.mots-f *,:has(>.action,>.couleurs,>.valeur-c)){grid-template-columns:minmax(0,1fr)}
+.ov.trame [data-fen=reglages][data-l=xs] .contenu .champ:not(.carte-f *,.mots-f *,:has(>.action,>.couleurs,>.valeur-c))>:not(label,.lib-champ,.aide-champ){grid-column:1;grid-row:auto;justify-self:stretch;margin-top:8px}
 .ov [data-fen=reglages][data-l=xs] .contenu .champ:not(.large,.carte-f *,.mots-f *)>:is(input.saisie:not([type=number]),select.saisie,.secret){width:100%}
 .ov :is([data-fen=reglages],[data-fen=jobboards],[data-fen=mes-jobboards]) .aide-groupe{padding:12px 20px 0 24px;font-size:var(--t-petit,11.5px);line-height:1.45;color:rgb(var(--encre) / var(--opaque, .55))}
 /* Pied du groupe : l'état des changements à gauche, Enregistrer à droite. */

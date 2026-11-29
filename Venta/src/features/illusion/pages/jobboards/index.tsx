@@ -8,7 +8,11 @@ import { Fenetre, usePanneau, type ArbreDepart } from '../../dock/Dock';
 import { AuPied, BoutonFermer, Confirmer, Panneau, type Elements, type Onglet } from '../../dock/Panneau';
 import { PageDock } from '../../activite/PageDock';
 import { useSondage } from '../../activite/sondage';
-import { AIDE_ACTIF, AIDE_ORDRE, AIDE_POSTE, AIDE_TESTER, domaine, ligneNeuve, lignesDe, versEnvoi, type Essai, type Identifiant, type Ligne } from '../reglages/comptes';
+import {
+  AIDE_ACTIF, AIDE_MANUEL, AIDE_ORDRE, AIDE_POSTE, AIDE_SANS_PONT, AIDE_SE_CONNECTER, AIDE_TESTER, CONNEXIONS, domaine, ligneNeuve, lignesDe, versEnvoi,
+  type Connexion, type Essai, type Identifiant, type Ligne,
+} from '../reglages/comptes';
+import { ABSENT } from '@/features/logiciel/pont';
 import { egal, useFormParametres } from '../reglages/useFormParametres';
 import { useEchap, useGeste, useLecture, useParametresOuverts } from '../commun';
 import type { ProprietesPage } from '../liste';
@@ -42,6 +46,15 @@ const ARBRE: ArbreDepart = (zone, style, { ecart, fixe }) => {
 };
 // Deux champs par ajout : le dialogue part bas, le dock l'agrandit au besoin
 const DIALOGUE = { flot: [460, 320] as [number, number] };
+// Le pont du logiciel arrive après la page ; hors du logiciel, il manque
+const suivrePont = (f: () => void) => {
+  window.addEventListener('pywebviewready', f);
+  return () => window.removeEventListener('pywebviewready', f);
+};
+type Rendu = { ok: boolean; erreur?: string };
+// Le coffre de ce PC, en écriture seule : jamais le serveur
+const rangerMot = (site: string, mot: string): Promise<Rendu> =>
+  window.pywebview?.api?.ranger_mot_de_passe?.(site, mot).catch(() => ({ ok: false, erreur: ABSENT })) ?? Promise.resolve({ ok: false, erreur: AIDE_SANS_PONT });
 
 export default function PageJobboards({ compte }: ProprietesPage) {
   // Sans minimum au téléphone : la liste s'efface derrière la fiche ouverte
@@ -133,7 +146,7 @@ function useComptes(dire: Dire) {
       // Le coffre suit sans refaire les lignes : la saisie en cours garde sa place
       setLignes((ls) => ls.map((l) => {
         const c = p.identifiants.find((i) => i.site === l.site.trim());
-        return c ? { ...l, enregistre: !!c.secret } : l;
+        return c ? { ...l, enregistre: !!c.secret, ajoute_le: c.ajoute_le ?? l.ajoute_le } : l;
       }));
     });
   };
@@ -206,9 +219,9 @@ function useMesJobboards(dire: Dire) {
 }
 
 // Compte ouvert par Ovrane pour une candidature : jamais son mot de passe
-type CompteCree = { id: string; site: string; adresse: string; cree_le: string; entreprise: string };
+type CompteCree = { id: string; site: string; adresse: string; cree_le: string; entreprise: string; masque?: boolean };
 
-// Comptes créés par Ovrane : lus une fois, un oubli les retire sur place
+// Comptes créés par Ovrane : lus une fois, masqués ou remontrés, jamais effacés
 function useComptesCrees(dire: Dire) {
   const { lu, setLu, erreur, relire } = useLecture<{ comptes: CompteCree[] }>('jobboards', 'crees', '/comptes-crees');
   useEffect(() => {
@@ -217,15 +230,15 @@ function useComptesCrees(dire: Dire) {
   useEffect(() => {
     if (erreur) dire(erreur, true);
   }, [erreur, dire]);
-  const oublier = async (id: string) => {
+  const masquer = async (id: string, masque: boolean) => {
     try {
-      await appeler(`/comptes-crees/${encodeURIComponent(id)}`, { methode: 'DELETE' });
-      setLu((l) => l && { comptes: l.comptes.filter((x) => x.id !== id) });
+      await appeler(`/comptes-crees/${encodeURIComponent(id)}`, { methode: 'PUT', corps: { masque } });
+      setLu((l) => l && { comptes: l.comptes.map((x) => (x.id === id ? { ...x, masque } : x)) });
     } catch (e) {
       dire(message(e), true);
     }
   };
-  return { lu, erreur, oublier };
+  return { lu, erreur, masquer };
 }
 
 // Verdict du dernier test d'un compte, et sa teinte
@@ -240,8 +253,13 @@ const statut = (e?: Essai) => (e?.en_cours ? `Test en cours… ${e.depuis_s ?? 0
 // Sans accents ni casse : « welcome » trouve « Welcome »
 const plat = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-type Vue = 'tous' | Verdict | 'eteints' | 'crees' | 'mes';
+type Vue = 'tous' | Verdict | 'eteints' | 'crees' | 'masques' | 'mes';
 type Suppression = { quoi: 'comptes' | 'mes'; uids: number[] } | null;
+// Retrait : les mots de passe partent, sites et adresses restent
+const RETRAIT = {
+  un: ["Retirer ce compte d'Ovrane ?", "Son mot de passe sera supprimé de ce PC ; le site et l'adresse restent dans vos comptes."],
+  plusieurs: ["Retirer ces comptes d'Ovrane ?", 'Leurs mots de passe seront supprimés de ce PC ; les sites et les adresses restent dans vos comptes.'],
+};
 
 function Jobboards({ admin }: { admin: boolean }) {
   const { onglet, objet, ouvrir, fermer, estOuvert } = usePanneau();
@@ -253,13 +271,18 @@ function Jobboards({ admin }: { admin: boolean }) {
   // Onglet, recherche et brouillons des ajouts gardés d'une visite à l'autre
   const [vue, setVue] = useState<Vue>(() => repris('jobboards:vue', 'tous'));
   const [saisie, setSaisie] = useState(() => repris('jobboards:saisie', ''));
-  const [neufCompte, setNeufCompte] = useState(() => repris('jobboards:neufCompte', { site: '', identifiant: '' }));
+  const [neufCompte, setNeufCompte] = useState(() => repris('jobboards:neufCompte', { site: '', identifiant: '', connexion: '' as '' | Connexion }));
   const [neufJb, setNeufJb] = useState(() => repris('jobboards:neufJb', { nom: '', url: '' }));
   useGarder('jobboards', { vue, saisie, neufCompte, neufJb });
+  // Le mot de passe tapé ne se garde nulle part, brouillon compris
+  const [mdp, setMdp] = useState('');
+  const rangeur = useSyncExternalStore(suivrePont, () => typeof window.pywebview?.api?.ranger_mot_de_passe === 'function', () => false);
+  const retireur = useSyncExternalStore(suivrePont, () => typeof window.pywebview?.api?.retirer_mot_de_passe === 'function', () => false);
+  // Sans le pont, Ovrane ne peut rien garder : la personne se connecte
+  const connexionNeuve: Connexion = neufCompte.connexion && (neufCompte.connexion !== 'ovrane' || rangeur) ? neufCompte.connexion : rangeur ? 'ovrane' : 'premiere';
   const [choixComptes, setChoixComptes] = useState<Set<number>>(new Set());
   const [choixMes, setChoixMes] = useState<Set<number>>(new Set());
   const [suppression, setSuppression] = useState<Suppression>(null);
-  const [oubli, setOubli] = useState<CompteCree | null>(null);
   // Un site ou une adresse renommés gardent leur fiche le temps qu'elle les suive
   const renomme = useRef<Record<string, number>>({});
   const vol = useRef<number | null>(null);
@@ -267,24 +290,30 @@ function Jobboards({ admin }: { admin: boolean }) {
   // Échap ferme la confirmation, sinon le panneau
   useEchap(() => {
     if (suppression) setSuppression(null);
-    else if (oubli) setOubli(null);
     else if (onglet) fermer();
   });
 
   const q = plat(saisie.trim());
   const trouve = (...t: string[]) => !q || plat(t.join(' ')).includes(q);
-  const comptes = c.lignes.filter((l) => trouve(l.site, l.identifiant));
+  const tousComptes = c.lignes.filter((l) => trouve(l.site, l.identifiant));
   const mes = m.lignes.filter((l) => trouve(l.nom, l.url));
-  const crees = (cr.lu?.comptes ?? []).filter((x) => trouve(x.site, x.adresse, x.entreprise));
+  const tousCrees = (cr.lu?.comptes ?? []).filter((x) => trouve(x.site, x.adresse, x.entreprise));
+  // Une ligne masquée ne vit plus que dans l'onglet Masqués : jamais effacée
+  const surMasques = vue === 'masques';
+  const comptes = tousComptes.filter((l) => l.masque === surMasques);
+  const crees = tousCrees.filter((x) => !!x.masque === surMasques);
   const verdictDe = (l: Ligne) => verdict(c.essais[l.site]);
-  const montre = (l: Ligne) => vue === 'tous' || (vue === 'eteints' ? !l.actif : verdictDe(l) === vue);
+  const montre = (l: Ligne) => vue === 'tous' || surMasques || (vue === 'eteints' ? !l.actif : verdictDe(l) === vue);
   const groupes = VERDICTS.map((v) => ({ ...v, lignes: comptes.filter((l) => verdictDe(l) === v.cle && montre(l)) })).filter((g) => g.lignes.length);
-  const creesVus = vue === 'tous' || vue === 'crees' ? crees : [];
+  const creesVus = vue === 'tous' || vue === 'crees' || surMasques ? crees : [];
+  const visiblesC = tousComptes.filter((l) => !l.masque);
+  const nCrees = tousCrees.filter((x) => !x.masque).length;
   const onglets = [
-    { cle: 'tous', libelle: 'Tous', classe: '', n: comptes.length + crees.length },
-    ...VERDICTS.map((v) => ({ cle: v.cle, libelle: v.onglet, classe: `j-${v.cle}`, n: comptes.filter((l) => verdictDe(l) === v.cle).length })),
-    { cle: 'eteints', libelle: 'Éteints', classe: 'eca', n: comptes.filter((l) => !l.actif).length },
-    { cle: 'crees', libelle: 'Créés par Ovrane', classe: 'j-crees', n: crees.length },
+    { cle: 'tous', libelle: 'Tous', classe: '', n: visiblesC.length + nCrees },
+    ...VERDICTS.map((v) => ({ cle: v.cle, libelle: v.onglet, classe: `j-${v.cle}`, n: visiblesC.filter((l) => verdictDe(l) === v.cle).length })),
+    { cle: 'eteints', libelle: 'Éteints', classe: 'eca', n: visiblesC.filter((l) => !l.actif).length },
+    { cle: 'crees', libelle: 'Créés par Ovrane', classe: 'j-crees', n: nCrees },
+    { cle: 'masques', libelle: 'Masqués', classe: '', n: tousComptes.length - visiblesC.length + tousCrees.length - nCrees },
     { cle: 'mes', libelle: 'Mes jobboards', classe: '', n: mes.length },
   ];
   const surMes = vue === 'mes';
@@ -315,24 +344,54 @@ function Jobboards({ admin }: { admin: boolean }) {
     ouvrir('jobboard', url);
   };
 
-  // Retirés de la liste tout de suite ; leur fiche ouverte se ferme
-  const supprimer = ({ quoi, uids }: NonNullable<Suppression>) => {
-    const ouverte = quoi === 'comptes' ? c.lignes.find((l) => onglet === 'compte' && l.site === objet) : m.lignes.find((l) => onglet === 'jobboard' && objet !== null && meme(objet, l.url));
-    if (quoi === 'comptes') c.setLignes((ls) => ls.filter((l) => !uids.includes(l.uid)));
-    else void m.supprimer(uids);
-    (quoi === 'comptes' ? setChoixComptes : setChoixMes)((s) => new Set([...s].filter((u) => !uids.includes(u))));
-    if (ouverte && uids.includes(ouverte.uid)) fermer();
+  // Le coffre de ce PC perd leurs mots de passe ; les lignes restent
+  const retirer = async (uids: number[]) => {
+    const api = window.pywebview?.api;
+    if (!api?.retirer_mot_de_passe) return dire(AIDE_SANS_PONT, true);
+    const vises = c.lignes.filter((l) => uids.includes(l.uid));
+    const rendus = await Promise.all(vises.map((l) => api.retirer_mot_de_passe!(l.site).catch((): Rendu => ({ ok: false, erreur: ABSENT }))));
+    const faits = vises.filter((_, i) => rendus[i].ok).map((l) => l.uid);
+    c.setLignes((ls) => ls.map((l) => (faits.includes(l.uid) ? { ...l, au_poste: false } : l)));
+    setChoixComptes((s) => new Set([...s].filter((u) => !faits.includes(u))));
+    const rate = rendus.find((r) => !r.ok);
+    dire(rate ? rate.erreur || ABSENT : faits.length > 1 ? `${faits.length} mots de passe supprimés de ce PC.` : 'Mot de passe supprimé de ce PC.', !!rate);
+  };
+  // Les jobboards quittent la liste tout de suite ; leur fiche ouverte se ferme
+  const supprimer = async ({ quoi, uids }: NonNullable<Suppression>) => {
+    if (quoi === 'comptes') await retirer(uids);
+    else {
+      const ouverte = m.lignes.find((l) => onglet === 'jobboard' && objet !== null && meme(objet, l.url));
+      void m.supprimer(uids);
+      setChoixMes((s) => new Set([...s].filter((u) => !uids.includes(u))));
+      if (ouverte && uids.includes(ouverte.uid)) fermer();
+    }
     setSuppression(null);
   };
+  // Masquée, une ligne reste au serveur et se retrouve dans l'onglet Masqués
+  const masquerComptes = (uids: number[], masque: boolean) => {
+    c.setLignes((ls) => ls.map((l) => (uids.includes(l.uid) ? { ...l, masque } : l)));
+    setChoixComptes((s) => new Set([...s].filter((u) => !uids.includes(u))));
+  };
 
-  const ajouterCompte = () => {
+  const ajouterCompte = async () => {
     const site = domaine(neufCompte.site);
     if (!site) return;
     if (c.lignes.some((l) => l.site === site)) return dire(`${site} a déjà sa ligne.`, true);
-    c.setLignes((ls) => [...ls, ligneNeuve(site, neufCompte.identifiant.trim(), true)]);
-    setNeufCompte({ site: '', identifiant: '' });
+    // « ovrane » : rangé d'abord, sinon rien ne s'ajoute
+    const range = connexionNeuve === 'ovrane' ? await rangerMot(site, mdp) : null;
+    if (range && !range.ok) return dire(range.erreur || AIDE_SANS_PONT, true);
+    c.setLignes((ls) => [...ls, ligneNeuve(site, neufCompte.identifiant.trim(), true, connexionNeuve, !!range)]);
+    setMdp('');
+    setNeufCompte((x) => ({ ...x, site: '', identifiant: '' }));
     setVue('tous');
     fermer();
+  };
+  // Tapé dans la fiche : le coffre de ce PC le garde, la ligne le dit
+  const rangerDansFiche = async (l: Ligne, mot: string) => {
+    const range = await rangerMot(l.site, mot);
+    if (!range.ok) return dire(range.erreur || AIDE_SANS_PONT, true);
+    poserCompte(l.uid, { au_poste: true });
+    dire('Mot de passe rangé sur ce PC.');
   };
   const ajouterJobboard = () => {
     const url = neufJb.url.trim();
@@ -361,7 +420,8 @@ function Jobboards({ admin }: { admin: boolean }) {
         cle: 'compte', titre: `Compte · ${l.site}`, label: `Compte ${l.site}`,
         pastille: { initiales: initialesDe(l.site), classe: `j-${v}` },
         corps: <FicheCompte l={l} essai={c.essais[l.site]} enCours={c.testEnCours} tester={c.tester} arreter={c.arreter} poser={(champ) => poserCompte(l.uid, champ)}
-          renommer={(s) => renommerSite(l, s)} supprimer={() => setSuppression({ quoi: 'comptes', uids: [l.uid] })} />,
+          renommer={(s) => renommerSite(l, s)} rangeur={rangeur} ranger={(mot) => rangerDansFiche(l, mot)}
+          retireur={retireur} retirer={() => setSuppression({ quoi: 'comptes', uids: [l.uid] })} />,
       };
     },
     jobboard: (url) => {
@@ -380,10 +440,20 @@ function Jobboards({ admin }: { admin: boolean }) {
   const ajouts: Onglet[] = [
     {
       cle: 'nouveau-compte', titre: 'Ajouter un compte', label: 'Ajouter un compte', groupe: 'nouveau-compte', pied: true,
-      corps: <FormAjout pret={!!domaine(neufCompte.site)} ajouter={ajouterCompte} champs={(id) => (
+      corps: <FormAjout pret={!!domaine(neufCompte.site) && (connexionNeuve !== 'ovrane' || !!mdp)} ajouter={ajouterCompte} champs={(id) => (
         <>
           <ChampSaisie id={`${id}-site`} libelle="Site" required autoComplete="off" placeholder="linkedin.com" value={neufCompte.site} onChange={(e) => setNeufCompte((x) => ({ ...x, site: e.target.value }))} />
           <ChampSaisie id={`${id}-ident`} libelle="Identifiant" autoComplete="off" placeholder="identifiant ou e-mail" value={neufCompte.identifiant} onChange={(e) => setNeufCompte((x) => ({ ...x, identifiant: e.target.value }))} />
+          <ChampListe id={`${id}-connexion`} libelle="Connexion" value={connexionNeuve} onChange={(e) => setNeufCompte((x) => ({ ...x, connexion: e.target.value as Connexion }))}>
+            {CONNEXIONS.map(([v, nom]) => <option key={v} value={v} disabled={v === 'ovrane' && !rangeur} title={v === 'ovrane' && !rangeur ? AIDE_SANS_PONT : undefined}>{nom}</option>)}
+          </ChampListe>
+          {connexionNeuve === 'ovrane' && (
+            <ChampSaisie id={`${id}-mdp`} libelle="Mot de passe" type="password" required autoComplete="new-password" value={mdp} onChange={(e) => setMdp(e.target.value)} />
+          )}
+          <div className="jb-mentions">
+            <p>{"Aucun mot de passe n'est lu, transmis ou enregistré hors de votre ordinateur, tout est chiffré localement, vous ne serez jamais forcé d'utiliser votre vrai compte pour utiliser Ovrane."}</p>
+            <p>Nous recommandons de toujours utiliser un compte secondaire jetable ou de laisser Ovrane créer les comptes automatiquement, via un mail défini dans vos paramètres ou bien via le mail @ovrane.net fourni lors de votre inscription.</p>
+          </div>
         </>
       )} />,
     },
@@ -429,18 +499,22 @@ function Jobboards({ admin }: { admin: boolean }) {
           <div className="bande-sel" role="group" aria-label="Sélection">
             <span className="bs-n">{n} sélectionné{n > 1 ? 's' : ''}</span>
             {!toutes && <Action className="bs-tout" onClick={() => cocher(visibles, true)}>Tout sélectionner</Action>}
-            <ActionSupprimer n={n} title={surMes ? `Supprimer ${n} jobboard(s)` : `Supprimer ${n} compte(s)`} aria-haspopup="dialog" onClick={() => setSuppression({ quoi: surMes ? 'mes' : 'comptes', uids: [...choix] })} />
+            {surMes ? (
+              <ActionSupprimer n={n} title={`Supprimer ${n} jobboard(s)`} aria-haspopup="dialog" onClick={() => setSuppression({ quoi: 'mes', uids: [...choix] })} />
+            ) : (
+              <>
+                <Action icone={ICONES.oeil} onClick={() => masquerComptes([...choix], !surMasques)}>{surMasques ? 'Afficher' : 'Masquer'}</Action>
+                <Action rouge icone={ICONES.supprimer} disabled={!retireur} title={retireur ? `Retirer ${n} compte(s) d'Ovrane` : AIDE_SANS_PONT} aria-haspopup="dialog"
+                  onClick={() => setSuppression({ quoi: 'comptes', uids: [...choix] })}><span><span className="txt">Retirer </span>({n})</span></Action>
+              </>
+            )}
             <BoutonFermer titre="Tout désélectionner" onClick={() => (surMes ? setChoixMes : setChoixComptes)(new Set())} />
           </div>
         )}
         {suppression && (
-          <Confirmer question={suppression.quoi === 'comptes' ? `Supprimer ${suppression.uids.length > 1 ? `${suppression.uids.length} comptes` : 'ce compte'} ?` : `Supprimer ${suppression.uids.length > 1 ? `${suppression.uids.length} jobboards` : 'ce jobboard'} ?`}
-            detail={suppression.quoi === 'comptes' ? 'Leurs mots de passe quittent le coffre.' : 'Ils ne seront plus fouillés pour vous.'} action="Supprimer"
-            onAnnuler={() => setSuppression(null)} onConfirmer={() => supprimer(suppression)} />
-        )}
-        {oubli && (
-          <Confirmer question="Oublier ce compte ?" detail={`${oubli.adresse} · ${oubli.site}`} action="Supprimer"
-            onAnnuler={() => setOubli(null)} onConfirmer={() => cr.oublier(oubli.id).then(() => setOubli(null))} />
+          <Confirmer question={suppression.quoi === 'comptes' ? RETRAIT[suppression.uids.length > 1 ? 'plusieurs' : 'un'][0] : `Supprimer ${suppression.uids.length > 1 ? `${suppression.uids.length} jobboards` : 'ce jobboard'} ?`}
+            detail={suppression.quoi === 'comptes' ? RETRAIT[suppression.uids.length > 1 ? 'plusieurs' : 'un'][1] : 'Ils ne seront plus fouillés pour vous.'}
+            action={suppression.quoi === 'comptes' ? 'Retirer' : 'Supprimer'} onAnnuler={() => setSuppression(null)} onConfirmer={() => supprimer(suppression)} />
         )}
         <div className="defile jb-defile">
           {surMes ? (
@@ -530,14 +604,15 @@ function Jobboards({ admin }: { admin: boolean }) {
                         <span className="jb-etat"><span className="mono">{jourMois(x.cree_le)}</span>{x.entreprise && <span className="jb-dom" title={x.entreprise}>{x.entreprise}</span>}</span>
                         <Action className="jb-copier" icone={ICONES.dupliquer} title="Copier l'adresse" aria-label={`Copier l'adresse ${x.adresse}`}
                           onClick={() => void navigator.clipboard.writeText(x.adresse).then(() => dire('Adresse copiée.'), () => dire('Copie refusée par le navigateur.', true))} />
-                        <Action className="jb-oublier" icone={ICONES.supprimer} title="Supprimer" aria-label={`Supprimer le compte ${x.site}`} aria-haspopup="dialog" onClick={() => setOubli(x)} />
+                        <Action className="jb-oublier" icone={ICONES.oeil} title={x.masque ? 'Afficher' : 'Masquer'} aria-label={`${x.masque ? 'Afficher' : 'Masquer'} le compte ${x.site}`}
+                          onClick={() => void cr.masquer(x.id, !x.masque)} />
                       </div>
                     ))}
                   </div>
                 </section>
               )}
               {!groupes.length && !creesVus.length && (
-                <p className="vide-liste">{vue === 'crees' ? cr.erreur || (cr.lu ? 'Aucun compte créé par Ovrane' : 'Lecture des comptes…') : c.lus ? 'Aucun compte' : 'Lecture des comptes…'}</p>
+                <p className="vide-liste">{vue === 'crees' ? cr.erreur || (cr.lu ? 'Aucun compte créé par Ovrane' : 'Lecture des comptes…') : surMasques ? 'Aucun compte masqué' : c.lus ? 'Aucun compte' : 'Lecture des comptes…'}</p>
               )}
             </>
           )}
@@ -670,14 +745,21 @@ function Valeur({ valeur, poser, ...input }: Omit<ComponentPropsWithoutRef<'inpu
   );
 }
 
-// Fiche d'un compte : sa session, son compte, puis le retrait
-function FicheCompte({ l, essai, enCours, tester, arreter, poser, renommer, supprimer }: {
+// Fiche d'un compte : sa session, son compte, puis le retrait et le masquage
+function FicheCompte({ l, essai, enCours, tester, arreter, poser, renommer, rangeur, ranger, retireur, retirer }: {
   l: Ligne; essai?: Essai; enCours: string; tester: (site: string) => void; arreter: (site: string) => void; poser: (champ: Partial<Ligne>) => void;
-  renommer: (site: string) => boolean | void; supprimer: () => void;
+  renommer: (site: string) => boolean | void; rangeur: boolean; ranger: (mot: string) => Promise<void>; retireur: boolean; retirer: () => void;
 }) {
   const v = verdict(essai);
   const teste = essai?.teste_le && essai.ok !== null ? `${quand(essai.teste_le)}${essai.duree_s ? ` · ${essai.duree_s} s` : ''}` : '';
   const garde = l.au_poste ? 'Sur ce poste' : l.enregistre ? 'Coffre' : '';
+  // Tapé ici, il part au coffre de ce PC en quittant le champ, puis s'efface
+  const [mot, setMot] = useState('');
+  const poserMot = () => {
+    if (!mot) return;
+    void ranger(mot);
+    setMot('');
+  };
   return (
     <div className={`jb-fiche j-${v}`}>
       <TeteFiche sorte="compte" objet={l.site} classe={`j-${v}`} titre={l.site}
@@ -689,20 +771,41 @@ function FicheCompte({ l, essai, enCours, tester, arreter, poser, renommer, supp
           {v === 'ko' && !essai?.en_cours && essai?.detail && <p className="jb-s-motif">{essai.detail}</p>}
           {essai?.en_cours ? (
             <Action className="jb-tester" icone={ICONES.arret} disabled={essai.arret} onClick={() => arreter(l.site)}>{essai.arret ? 'Arrêt du test…' : 'Arrêter le test'}</Action>
+          ) : l.connexion === 'manuel' ? (
+            <Action className="jb-tester" icone={ICONES.marche} disabled title={AIDE_MANUEL}>Tester la connexion</Action>
           ) : (
-            <Action className="jb-tester" icone={ICONES.marche} disabled={enCours !== ''} title={enCours ? `Test en cours : ${enCours}` : AIDE_TESTER} onClick={() => tester(l.site)}>Tester la connexion</Action>
+            <Action className="jb-tester" icone={ICONES.marche} disabled={enCours !== ''} title={enCours ? `Test en cours : ${enCours}` : l.connexion === 'premiere' ? AIDE_SE_CONNECTER : AIDE_TESTER}
+              onClick={() => tester(l.site)}>{l.connexion === 'premiere' ? 'Se connecter' : 'Tester la connexion'}</Action>
           )}
         </section>
         <section className="jb-bloc" aria-label="Compte">
           <h3 className="jb-cap">Compte</h3>
           <ul className="liste-f">
             <li><span className="lib-champ">Identifiant</span><Valeur className="jb-val mono" aria-label={`Identifiant · ${l.site}`} placeholder="identifiant ou e-mail" valeur={l.identifiant} poser={(v2) => poser({ identifiant: v2.trim() })} /></li>
-            <li title={AIDE_POSTE}><span className="lib-champ">Mot de passe</span><span className="d jb-mdp">{garde && <span className="mono" aria-label="Enregistré">••••••••</span>}<span className="jb-garde">{garde || 'Aucun'}</span></span></li>
+            <li><span className="lib-champ">Connexion</span>
+              <select className="saisie jb-choix" aria-label={`Connexion · ${l.site}`} value={l.connexion} onChange={(e) => poser({ connexion: e.target.value as Connexion })}>
+                {CONNEXIONS.map(([c, nom]) => <option key={c} value={c}>{nom}</option>)}
+              </select>
+            </li>
+            {(l.connexion === 'ovrane' || garde) && (
+              <li title={rangeur ? undefined : AIDE_POSTE}><span className="lib-champ">Mot de passe</span>
+                {rangeur && l.connexion === 'ovrane' ? (
+                  <input className="jb-val mono" type="password" autoComplete="new-password" maxLength={LIMITES.ligne} aria-label={`Mot de passe · ${l.site}`}
+                    placeholder={garde ? '••••••••' : 'mot de passe'} value={mot} onChange={(e) => setMot(e.target.value)} onBlur={poserMot}
+                    onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+                ) : garde && <span className="d mono" aria-label="Enregistré">••••••••</span>}
+                <span className={`jb-garde${garde ? '' : ' d'}`}>{garde || 'Aucun'}</span>
+              </li>
+            )}
             <li><span className="lib-champ">Site</span><Valeur aria-label="Site" placeholder="linkedin.com" valeur={l.site} poser={renommer} /></li>
             <li><span className="lib-champ">Actif</span><label className="inter seul" title={AIDE_ACTIF}><input type="checkbox" aria-label={`Compte ${l.site} actif`} checked={l.actif} onChange={(e) => poser({ actif: e.target.checked })} /></label></li>
+            {l.ajoute_le && <li><span className="lib-champ">Ajouté le</span><span className="d mono">{jourMois(l.ajoute_le)}</span></li>}
           </ul>
         </section>
-        <div className="jb-pied"><Action className="jb-suppr" icone={ICONES.supprimer} onClick={supprimer}>Supprimer le compte</Action></div>
+        <div className="jb-pied">
+          <Action className="jb-suppr" icone={ICONES.supprimer} disabled={!retireur} title={retireur ? undefined : AIDE_SANS_PONT} aria-haspopup="dialog" onClick={retirer}>{"Retirer d'Ovrane"}</Action>
+          <Action className="jb-masquer" icone={ICONES.oeil} onClick={() => poser({ masque: !l.masque })}>{l.masque ? 'Afficher le compte' : 'Masquer le compte'}</Action>
+        </div>
       </div>
     </div>
   );

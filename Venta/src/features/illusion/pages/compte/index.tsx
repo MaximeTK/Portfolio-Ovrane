@@ -1,27 +1,32 @@
 'use client';
 
 import './compte.css';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Children, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type ComponentPropsWithoutRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { create } from 'zustand';
 import { lireJson } from '@/lib/reseau';
 import { FOURNISSEURS, INDISPONIBLE } from '@/lib/messages';
+import { useUIStore, vueIllusion } from '@/lib/uiStore';
 import { useModeLogiciel } from '@/features/logiciel/contexte';
 import { deconnecterTout } from '@/features/logiciel/pont';
+import { Verre } from '@/features/fenetres/Verre';
+import { appeler } from '../../api';
 import { aOublier, effacerBrouillons } from '../../stockage';
-import { Fenetre } from '../../dock/Dock';
 import { Confirmer } from '../../dock/Panneau';
-import { PageDock } from '../../activite/PageDock';
 import { Action } from '../../elements/Action';
-import { ChampSaisie, SectionFiche } from '../../elements/Champ';
-import { useAvis, type Dire } from '../../elements/Avis';
+import { Champ, ChampSaisie, SectionFiche } from '../../elements/Champ';
+import { ICONES } from '../../elements/icones';
+import type { Dire } from '../../elements/Avis';
 import { jourEtHeure, message } from '../../elements/format';
-import type { ProprietesPage } from '../liste';
 
 export type CompteOvrane = {
   pseudo: string; email: string; photo?: string; role?: 'admin' | 'utilisateur'; etat?: string; emailVerifie?: boolean;
   deuxiemeFacteur?: boolean; fournisseurs?: string[]; motDePasse?: boolean; emailEnAttente?: string | null;
 };
 type Appareil = { id: string; appareil: string; creeLe: string; vuLe: string; courante: boolean };
+type Qr = { qr: string; secret: string };
+// Les modales du compte : mot de passe, ou geste de la double authentification
+type Processus = { sorte: 'mdp' } | { sorte: 'activer'; qr: Qr | null } | { sorte: 'desactiver' | 'secours' };
 
 // Le compte Ovrane de la session : la page et la barre latérale le lisent
 export const useCompteOvrane = create<{ compte: CompteOvrane | null; relire: () => Promise<void> }>((set) => ({
@@ -125,31 +130,374 @@ async function reduire(f: File) {
   return toile.toDataURL('image/jpeg', 0.85);
 }
 
-export default function PageCompte({ compte }: ProprietesPage) {
-  return (
-    <PageDock id="compte" principal="compte" panneau={null}>
-      <Compte nom={compte.pseudo || compte.email} />
-    </PageDock>
+// L'adresse de l'ancienne page Compte ouvre les Réglages sur Mon compte
+export default function PageCompte() {
+  useEffect(() => {
+    const vue = vueIllusion('reglages', 'groupe=compte');
+    // Après l'entrée d'historique de « compte », qui devient celle des Réglages
+    const t = window.setTimeout(() => {
+      window.history.replaceState({ page: vue }, '', `/${vue}`);
+      useUIStore.getState().setPage(vue);
+    });
+    return () => window.clearTimeout(t);
+  }, []);
+  return null;
+}
+
+// Modale à étapes, du dessin de Confirmer : Échap ou le voile l'annulent
+function Modale({ titre, icone = ICONES.bouclier, danger, etape, etapes, detail, erreur, gestes, valider, annuler, children }: {
+  titre: string; icone?: ReactNode; danger?: boolean; etape: string; etapes: string[]; detail?: ReactNode; erreur?: string;
+  gestes: ReactNode; valider: () => void; annuler: () => void; children?: ReactNode;
+}) {
+  const [hote, setHote] = useState<HTMLElement | null>(null);
+  const boite = useRef<HTMLDialogElement>(null);
+  // Vrai si le geste part du voile : un glisser parti de la fenêtre n'annule rien
+  const debut = useRef(false);
+  const id = useId();
+  // La vue qui se ferme (retour à l'accueil du site) emporte la modale
+  const annulerVue = useRef(annuler);
+  useEffect(() => {
+    annulerVue.current = annuler;
+  });
+  useEffect(() => useUIStore.subscribe((s, avant) => {
+    if (avant.page && !s.page) annulerVue.current();
+  }), []);
+  useEffect(() => setHote(document.querySelector<HTMLElement>('.ov') ?? document.body), []);
+  useLayoutEffect(() => {
+    const d = boite.current;
+    if (!d) return;
+    d.showModal();
+    d.style.setProperty('--fw', `${d.offsetWidth}px`);
+    d.style.setProperty('--fh', `${d.offsetHeight}px`);
+    return () => d.close();
+  }, [hote]);
+  // À chaque étape, le focus va à sa première saisie, sinon à son dernier geste
+  useLayoutEffect(() => {
+    const d = boite.current;
+    (d?.querySelector<HTMLElement>('.confirmer-champs input:not([hidden],[readonly])') ?? d?.querySelector<HTMLElement>('.confirmer-gestes .action:last-child'))?.focus();
+  }, [hote, etape]);
+  // Une erreur rend le focus à la première saisie de l'étape
+  useLayoutEffect(() => {
+    if (erreur) boite.current?.querySelector<HTMLElement>('.confirmer-champs input:not([hidden],[readonly])')?.focus();
+  }, [erreur]);
+  if (!hote) return null;
+  const rang = etapes.indexOf(etape);
+  const dehors = (e: React.MouseEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  return createPortal(
+    <Verre as="dialog" ref={boite} className={`confirmer-f etapes-c${danger ? ' danger' : ''}`} aria-labelledby={`${id}t`}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        annuler();
+      }}
+      onCancel={(e) => {
+        e.preventDefault();
+        annuler();
+      }}
+      onPointerDown={(e) => {
+        debut.current = e.target === e.currentTarget && dehors(e);
+      }}
+      onClick={(e) => {
+        if (debut.current && e.target === e.currentTarget && dehors(e)) annuler();
+      }}>
+      <span className="ouv-ligne" aria-hidden="true" />
+      <span className="ouv-ligne" aria-hidden="true" />
+      <h2 id={`${id}t`} className="confirmer-titre"><span className="confirmer-signe">{icone}</span><span>{titre}</span></h2>
+      {etapes.length > 1 && (
+        <ol className="pas-c" aria-label={`Étape ${rang + 1} sur ${etapes.length}`}>
+          {etapes.map((x, i) => <li key={x} className={i <= rang ? 'fait' : undefined} />)}
+        </ol>
+      )}
+      {detail && <p className="confirmer-detail">{detail}</p>}
+      {(Children.toArray(children).length > 0 || erreur) && (
+        <form className="confirmer-champs" noValidate onSubmit={(e) => {
+          // Portée hors de la page, mais l'événement remonterait jusqu'à son formulaire
+          e.preventDefault();
+          e.stopPropagation();
+          valider();
+        }}>
+          {children}
+          {erreur && <p role="alert" className="erreur-c">{erreur}</p>}
+          <button type="submit" hidden />
+        </form>
+      )}
+      <div className="confirmer-gestes">{gestes}</div>
+    </Verre>,
+    hote,
   );
 }
 
-// Le compte connecté à Ovrane : identité, adresse, sécurité, appareils, session
-function Compte({ nom }: { nom: string }) {
-  const { dire, vue } = useAvis('avis', true);
+// Changer le mot de passe, ou en définir un : l'actuel, le nouveau, la fin
+function ProcessusMotDePasse({ compte, fermer, relire }: { compte: CompteOvrane; fermer: () => void; relire: () => unknown }) {
+  // Le compte du départ : la fin dit « défini » même après la relecture
+  const [{ sansMdp, deuxf, email }] = useState(() => ({ sansMdp: compte.motDePasse === false, deuxf: compte.motDePasse !== false && !!compte.deuxiemeFacteur, email: compte.email }));
+  const etapes = sansMdp ? ['nouveau', 'fin'] : ['actuel', 'nouveau', 'fin'];
+  const [etape, setEtape] = useState(etapes[0]);
+  const [saisie, setSaisie] = useState({ actuel: '', code: '', nouveau: '', confirmation: '' });
+  const [erreur, setErreur] = useState('');
+  const [occupe, setOccupe] = useState(false);
+  const poser = (cle: keyof typeof saisie) => (e: ChangeEvent<HTMLInputElement>) => {
+    setSaisie((s) => ({ ...s, [cle]: cle === 'code' ? e.target.value.trim() : e.target.value }));
+    setErreur('');
+  };
+  const pret = etape === 'actuel' ? !!saisie.actuel && (!deuxf || !!saisie.code) : etape !== 'nouveau' || (!!saisie.nouveau && !!saisie.confirmation && !occupe);
+  // Un seul appel, au bout de l'étape 2 ; un refus de preuve ramène à l'étape 1
+  const valider = async () => {
+    if (!pret) return;
+    if (etape === 'actuel') return setEtape('nouveau');
+    if (etape === 'fin') return fermer();
+    const { nouveau } = saisie;
+    // La règle du serveur : 12 caractères dont 5 différents, 72 octets au plus
+    if (nouveau.length < 12 || new Set(nouveau).size < 5 || new TextEncoder().encode(nouveau).length > 72) {
+      return setErreur('Le mot de passe doit contenir de 12 à 72 caractères, dont 5 différents au moins.');
+    }
+    if (nouveau !== saisie.confirmation) return setErreur('Les deux mots de passe diffèrent.');
+    setOccupe(true);
+    try {
+      await demander('/api/auth/mot-de-passe', { actuel: sansMdp ? '' : saisie.actuel, nouveau, ...(deuxf ? { code: saisie.code } : {}) });
+      setEtape('fin');
+      void relire();
+    } catch (e) {
+      if ((e as { preuve?: boolean }).preuve && !sansMdp) {
+        setSaisie((s) => ({ ...s, actuel: '', code: '' }));
+        setEtape('actuel');
+      }
+      setErreur(message(e));
+    } finally {
+      setOccupe(false);
+    }
+  };
+  const titre = etape === 'fin' ? (sansMdp ? 'Mot de passe défini' : 'Mot de passe changé') : sansMdp ? 'Définir un mot de passe' : 'Changer le mot de passe';
+  const pourGestionnaire = <input type="text" autoComplete="username" value={email} readOnly hidden />;
+  return (
+    // Pendant l'envoi, rien ne ferme la modale : sa fin doit se montrer
+    <Modale titre={titre} etape={etape} etapes={etapes} erreur={erreur} valider={() => void valider()} annuler={occupe ? () => undefined : fermer}
+      detail={etape === 'fin' && 'Vos autres sessions sont fermées.'}
+      gestes={etape === 'fin' ? <Action plein className="enregistrer" onClick={fermer}>Terminé</Action> : (
+        <>
+          {etape === 'nouveau' && !sansMdp ? <Action disabled={occupe} onClick={() => {
+            setErreur('');
+            setEtape('actuel');
+          }}>Retour</Action> : <Action disabled={occupe} onClick={fermer}>Annuler</Action>}
+          <Action plein className="enregistrer" disabled={!pret} onClick={() => void valider()}>
+            {etape === 'actuel' ? 'Continuer' : sansMdp ? 'Définir' : 'Changer'}
+          </Action>
+        </>
+      )}>
+      {etape === 'actuel' && (
+        <>
+          {pourGestionnaire}
+          <ChampSaisie id="mdp-actuel" libelle="Mot de passe actuel" type="password" autoComplete="current-password" maxLength={128} value={saisie.actuel} onChange={poser('actuel')} />
+          {deuxf && <ChampSaisie id="mdp-code" libelle="Code d'authentification" autoComplete="one-time-code" maxLength={32} value={saisie.code} onChange={poser('code')} />}
+        </>
+      )}
+      {etape === 'nouveau' && (
+        <>
+          {pourGestionnaire}
+          <ChampSaisie id="mdp-nouveau" libelle="Nouveau mot de passe" type="password" autoComplete="new-password" maxLength={72} placeholder="12 caractères, dont 5 différents"
+            value={saisie.nouveau} onChange={poser('nouveau')} />
+          <ChampSaisie id="mdp-confirmation" libelle="Confirmation" type="password" autoComplete="new-password" maxLength={72} value={saisie.confirmation} onChange={poser('confirmation')} />
+        </>
+      )}
+    </Modale>
+  );
+}
+
+// Double authentification : l'activer, la désactiver, ou renouveler ses codes
+function ProcessusDeuxFacteurs({ sorte, qr: qrDepart, compte, fermer, dire, relire }: {
+  sorte: 'activer' | 'desactiver' | 'secours'; qr: Qr | null; compte: CompteOvrane; fermer: () => void; dire: Dire; relire: () => unknown;
+}) {
+  // Le compte du départ : la relecture après l'activation ne change pas l'étape
+  const [depart] = useState(compte);
+  const [avecPreuve, setAvecPreuve] = useState(sorte !== 'activer' || !qrDepart);
+  const etapes = sorte === 'activer' ? [...(avecPreuve ? ['preuve'] : []), 'qr', 'codes', 'fin'] : sorte === 'secours' ? ['preuve', 'codes'] : ['preuve'];
+  const [etape, setEtape] = useState(etapes[0]);
+  const [qr, setQr] = useState(qrDepart);
+  const [preuve, setPreuve] = useState(SANS_PREUVE);
+  const [premier, setPremier] = useState('');
+  const [codes, setCodes] = useState<string[]>([]);
+  const [copies, setCopies] = useState(false);
+  const [erreur, setErreur] = useState('');
+  const [occupe, setOccupe] = useState(false);
+  // Le geste qu'une preuve manquante a suspendu, rejoué une fois prouvée
+  const [reprise, setReprise] = useState<((p: object) => Promise<void>) | null>(null);
+
+  const commencer = async (p: object) => {
+    setQr(await demander<Qr>('/api/auth/2fa/commencer', p));
+    setEtape('qr');
+  };
+  const activer = async (p: object) => {
+    const r = await demander<{ codesSecours?: string[] }>('/api/auth/2fa/activer', { ...p, code: premier });
+    setCodes(r.codesSecours ?? []);
+    setEtape('codes');
+    // Les autres sessions ferment, celle-ci renaît : compte et appareils relus
+    void relire();
+  };
+  const desactiver = async (p: object) => {
+    await demander('/api/auth/2fa/desactiver', p);
+    fermer();
+    dire('Double authentification désactivée.');
+    void relire();
+  };
+  const renouveler = async (p: object) => {
+    const r = await demander<{ codesSecours?: string[] }>('/api/auth/2fa/secours', p);
+    setCodes(r.codesSecours ?? []);
+    setEtape('codes');
+  };
+  const tenter = async (geste: (p: object) => Promise<void>) => {
+    setOccupe(true);
+    setErreur('');
+    try {
+      await geste(corpsPreuve(preuve));
+      setReprise(null);
+    } catch (e) {
+      // Sans preuve, l'étape 1 la demande, puis le même geste repart
+      if ((e as { preuve?: boolean }).preuve && etape !== 'preuve' && depart.motDePasse !== false) {
+        setReprise(() => geste);
+        setAvecPreuve(true);
+        setEtape('preuve');
+      }
+      setErreur(message(e));
+    } finally {
+      setOccupe(false);
+    }
+  };
+  const pret = !occupe && (etape === 'preuve' ? preuvePrete(depart, preuve) : etape !== 'qr' || premier.length === 6);
+  const valider = () => {
+    if (!pret) return;
+    if (etape === 'preuve') void tenter(reprise ?? (sorte === 'activer' ? commencer : sorte === 'secours' ? renouveler : desactiver));
+    else if (etape === 'qr') void tenter(activer);
+    else if (etape === 'codes' && sorte === 'activer') setEtape('fin');
+    else fermer();
+  };
+  // Les codes en fichier texte, pris dans la modale : la page derrière est inerte
+  const telecharger = (dans: Element | null) => {
+    const adresse = URL.createObjectURL(new Blob([`${codes.join('\r\n')}\r\n`], { type: 'text/plain' }));
+    const lien = document.createElement('a');
+    lien.href = adresse;
+    lien.download = 'codes-secours-ovrane.txt';
+    (dans ?? document.body).append(lien);
+    lien.click();
+    lien.remove();
+    setTimeout(() => URL.revokeObjectURL(adresse), 10_000);
+  };
+
+  const titre = etape === 'qr' ? 'Scanner le QR code' : etape === 'codes' ? 'Codes de secours' : etape === 'fin' ? 'Double authentification activée'
+    : sorte === 'desactiver' ? 'Désactiver la double authentification ?' : sorte === 'secours' ? 'Nouveaux codes de secours' : 'Confirmer votre identité';
+  const detail = etape === 'codes' ? 'Montrés une seule fois : gardez-les hors de l’ordinateur.' : etape === 'fin' ? 'Vos autres sessions sont fermées.'
+    : etape === 'preuve' && sorte === 'secours' ? 'Les anciens codes ne vaudront plus.' : undefined;
+  const suite = etape === 'preuve' ? (sorte === 'desactiver' ? 'Désactiver' : 'Continuer') : etape === 'qr' ? 'Activer' : etape === 'codes' && sorte === 'activer' ? 'Continuer' : 'Terminé';
+  return (
+    <Modale titre={titre} icone={sorte === 'desactiver' ? ICONES.attention : undefined} danger={sorte === 'desactiver'} etape={etape} etapes={etapes}
+      detail={detail} erreur={erreur} valider={valider}
+      // Ni pendant l'envoi ni sur les codes, montrés une fois : Échap n'y peut rien
+      annuler={etape === 'codes' || occupe ? () => undefined : fermer}
+      gestes={(
+        <>
+          {etape === 'codes' ? (
+            <>
+              <Action onClick={() => void navigator.clipboard.writeText(codes.join('\n')).then(() => setCopies(true), () => setErreur('Copie refusée par le navigateur.'))}>
+                {copies ? 'Copiés' : 'Copier'}
+              </Action>
+              <Action onClick={(e) => telecharger(e.currentTarget.closest('dialog'))}>Télécharger</Action>
+            </>
+          ) : etape !== 'fin' && <Action disabled={occupe} onClick={fermer}>Annuler</Action>}
+          <Action plein className={sorte === 'desactiver' ? 'rouge-plein' : 'enregistrer'} disabled={!pret} onClick={valider}>{suite}</Action>
+        </>
+      )}>
+      {etape === 'preuve' && (
+        <>
+          <input type="text" autoComplete="username" value={depart.email} readOnly hidden />
+          <ChampsPreuve id="deuxf" compte={depart} preuve={preuve} poser={(p) => {
+            setPreuve(p);
+            setErreur('');
+          }} />
+        </>
+      )}
+      {etape === 'qr' && qr && (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="qr-c" src={qr.qr} alt="QR code à scanner avec votre application d'authentification" />
+          <ChampSaisie id="deuxf-cle" libelle="Clé" className="saisie secret-c mono" value={qr.secret} readOnly />
+          <ChampSaisie id="deuxf-premier" libelle="Code à 6 chiffres" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={premier}
+            onChange={(e) => {
+              setPremier(e.target.value.replace(/\D/g, ''));
+              setErreur('');
+            }}
+            // Collé (« 123 456 »), le code serait coupé par maxLength avant le tri
+            onPaste={(e) => {
+              e.preventDefault();
+              setPremier(e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6));
+            }} />
+        </>
+      )}
+      {etape === 'codes' && <ul className="codes-c mono" aria-label="Codes de secours">{codes.map((c) => <li key={c}>{c}</li>)}</ul>}
+    </Modale>
+  );
+}
+
+// Une valeur en texte ; le crayon en fait un champ, Échap ou Annuler la rend
+function Modifiable({ id, libelle, modifier, valeur, occupe, garder, ...saisie }: Omit<ComponentPropsWithoutRef<'input'>, 'id'> & {
+  id: string; libelle: string; modifier: string; valeur: string; occupe: boolean; garder: (v: string, fermer: () => void) => void;
+}) {
+  const [edition, setEdition] = useState<string | null>(null);
+  const crayon = useRef<HTMLButtonElement>(null);
+  const ouvert = useRef(false);
+  // Champ refermé : le focus revient au crayon
+  useEffect(() => {
+    if (edition === null && ouvert.current) crayon.current?.focus();
+    ouvert.current = edition !== null;
+  }, [edition]);
+  if (edition === null) {
+    return (
+      <Champ groupe libelle={libelle} className="valeur-l">
+        <span className="valeur-c">
+          <span className="val-c" title={valeur}>{valeur}</span>
+          <Action ref={crayon} icone={ICONES.crayon} title={modifier} aria-label={modifier} disabled={occupe} onClick={() => setEdition(valeur)} />
+        </span>
+      </Champ>
+    );
+  }
+  // L'adresse ne change pas de casse : seul un vrai changement s'enregistre
+  const norme = (x: string) => (saisie.type === 'email' ? x.toLowerCase() : x);
+  const v = edition.trim();
+  const change = !!v && norme(v) !== norme(valeur);
+  const fermer = () => setEdition(null);
+  return (
+    <Champ pour={id} libelle={libelle} className="valeur-l">
+      <form className="edition-c" noValidate onSubmit={(e) => {
+        e.preventDefault();
+        if (change && !occupe) garder(v, fermer);
+      }}>
+        <input id={id} className="saisie" autoFocus value={edition} onChange={(e) => setEdition(e.target.value)} {...saisie}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape') return;
+            // Échap rend la valeur ; la fenêtre ne le voit pas
+            e.preventDefault();
+            e.stopPropagation();
+            fermer();
+          }} />
+        <Action onClick={fermer}>Annuler</Action>
+        <Action type="submit" plein className="enregistrer" disabled={!change || occupe}>Enregistrer</Action>
+      </form>
+    </Champ>
+  );
+}
+
+// Mon compte, groupe des Réglages : identité, sécurité, appareils, session
+export function ReglagesCompte({ dire }: { dire: Dire }) {
   const logiciel = useModeLogiciel();
   const lu = useCompteOvrane((s) => s.compte);
-  const [pseudo, setPseudo] = useState<string | null>(null);
-  // null : la nouvelle adresse suit celle en attente
-  const [adresse, setAdresse] = useState<string | null>(null);
-  const [mdp, setMdp] = useState({ actuel: '', nouveau: '', code: '' });
-  // Double authentification : QR à scanner, puis codes de secours montrés une fois
-  const [enrolement, setEnrolement] = useState<{ qr: string; secret: string } | null>(null);
-  const [premier, setPremier] = useState('');
-  const [codes, setCodes] = useState<string[] | null>(null);
-  const [preuve2fa, setPreuve2fa] = useState(SANS_PREUVE);
+  const [lecture, setLecture] = useState(true);
   const [disponibles, setDisponibles] = useState<string[]>([]);
   const [appareils, setAppareils] = useState<Appareil[]>([]);
   const [erreurAppareils, setErreurAppareils] = useState('');
+  const [adresseOvrane, setAdresseOvrane] = useState('');
+  const [processus, setProcessus] = useState<Processus | null>(null);
+  const [prepare, setPrepare] = useState(false);
   const [suppression, setSuppression] = useState(false);
   const fichier = useRef<HTMLInputElement>(null);
 
@@ -158,17 +506,20 @@ function Compte({ nom }: { nom: string }) {
     setErreurAppareils('');
   }, (e) => setErreurAppareils(message(e))), []);
   useEffect(() => {
-    void useCompteOvrane.getState().relire();
+    void useCompteOvrane.getState().relire().finally(() => setLecture(false));
     void relireAppareils();
     demander<string[]>('/api/auth/oauth/fournisseurs').then((liste) => setDisponibles(Array.isArray(liste) ? liste : []), () => undefined);
+    // L'adresse principale d'Illusion, en réception seule ; sans façade, aucune
+    appeler<{ suivi: { adresse: string } | null }>('/adresses/suivi').then((r) => setAdresseOvrane(r?.suivi?.adresse ?? ''), () => undefined);
   }, [relireAppareils]);
   // Mot de passe changé, 2FA activée : les autres sessions ferment, la liste suit
-  const { occupe, agir, modale } = useGestes(lu, dire, () => Promise.all([useCompteOvrane.getState().relire(), relireAppareils()]));
-  const affiche = lu?.pseudo ?? nom;
-  const nouvelle = adresse ?? lu?.emailEnAttente ?? '';
-  const renvoi = !!lu?.emailEnAttente && nouvelle.trim().toLowerCase() === lu.emailEnAttente.toLowerCase();
-  const sansMdp = lu?.motDePasse === false;
-  const liens = [...new Set([...disponibles, ...(lu?.fournisseurs ?? [])])];
+  const relire = useCallback(() => Promise.all([useCompteOvrane.getState().relire(), relireAppareils()]), [relireAppareils]);
+  const { occupe, agir, modale } = useGestes(lu, dire, relire);
+  if (!lu) return <p className="aide-groupe">{lecture ? 'Lecture du compte…' : INDISPONIBLE}</p>;
+  const affiche = lu.pseudo || lu.email;
+  const sansMdp = lu.motDePasse === false;
+  const liens = [...new Set([...disponibles, ...(lu.fournisseurs ?? [])])];
+  const fermer = () => setProcessus(null);
 
   const poserPhoto = (photo: string | null) => agir(async () => {
     await demander('/api/auth/photo', { photo });
@@ -189,15 +540,6 @@ function Compte({ nom }: { nom: string }) {
     window.location.assign(url);
     return `Ouverture de ${FOURNISSEURS[f] ?? f}…`;
   });
-  // Activation ou nouveaux codes : les dix codes de secours, montrés une fois
-  const codesSecours = (chemin: string, corps: object, avis: string) => agir(async (p) => {
-    const r = await demander<{ codesSecours?: string[] }>(chemin, { ...corps, ...p });
-    setEnrolement(null);
-    setPremier('');
-    setPreuve2fa(SANS_PREUVE);
-    setCodes(r.codesSecours ?? []);
-    return avis;
-  });
   const supprimer = () => agir(async (p) => {
     await demander('/api/auth/supprimer', p);
     effacerBrouillons();
@@ -205,230 +547,124 @@ function Compte({ nom }: { nom: string }) {
     else window.location.assign('/');
     return 'Compte supprimé.';
   });
+  // Le secret d'abord : refusé faute de preuve, la modale commence par elle
+  const activer = async () => {
+    setPrepare(true);
+    try {
+      setProcessus({ sorte: 'activer', qr: await demander<Qr>('/api/auth/2fa/commencer', {}) });
+    } catch (e) {
+      if ((e as { preuve?: boolean }).preuve && !sansMdp) setProcessus({ sorte: 'activer', qr: null });
+      else dire(message(e), true);
+    } finally {
+      setPrepare(false);
+    }
+  };
 
   return (
-    <Fenetre id="compte" aria-label="Compte" titrePrise="Glisser pour détacher le compte">
-      <div className="outils">
-        <p className="filtre titre-groupe"><span>Compte</span></p>
-      </div>
-      <div className="defile">
-        <div className="form-colonnes">
-          <div className="colonne-f">
-            <SectionFiche titre="Photo">
-              <div className="photo-c">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {lu?.photo ? <img className="bl-avatar" src={lu.photo} alt="" /> : <span className="bl-avatar" aria-hidden="true">{initialesDe(affiche)}</span>}
-                <div className="gestes-c">
-                  <Action disabled={occupe} onClick={() => fichier.current?.click()}>Changer la photo</Action>
-                  {lu?.photo && <Action disabled={occupe} onClick={() => void poserPhoto(null)}>Retirer</Action>}
-                </div>
-                <input ref={fichier} type="file" accept="image/png,image/jpeg,image/webp" hidden aria-label="Photo du compte"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = '';
-                    if (f) void reduire(f).then(poserPhoto, (err) => dire(message(err), true));
-                  }} />
-              </div>
-            </SectionFiche>
-          </div>
-          <div className="colonne-f">
-            <SectionFiche titre="Identité">
-              <ChampSaisie id="compte-pseudo" libelle="Pseudo" maxLength={25} autoComplete="nickname" value={pseudo ?? affiche}
-                onChange={(e) => setPseudo(e.target.value)} />
-              <ChampSaisie id="compte-email" libelle="E-mail" type="email" value={lu?.email ?? ''} readOnly />
-              <Action plein className="enregistrer" disabled={occupe || pseudo === null || !pseudo.trim() || pseudo.trim() === affiche}
-                onClick={() => void agir(async () => {
-                  const r = await demander<{ pseudo: string }>('/api/auth/pseudo', { pseudo });
-                  setPseudo(null);
-                  return `Pseudo enregistré : ${r.pseudo}.`;
-                })}>
-                Enregistrer
-              </Action>
-            </SectionFiche>
-          </div>
-          <div className="colonne-f">
-            <SectionFiche titre="Adresse">
-              {lu?.emailEnAttente && (
-                <div className="attente-c">
-                  <p className="texte-f">Changement en attente : <b>{lu.emailEnAttente}</b></p>
-                  <Action disabled={occupe} onClick={() => void agir(async () => {
-                    await demander('/api/auth/email', undefined, 'DELETE');
-                    setAdresse(null);
-                    return 'Changement d’adresse abandonné.';
-                  })}>Annuler le changement</Action>
-                </div>
-              )}
-              <form onSubmit={(e) => {
-                e.preventDefault();
-                void agir(async (p) => {
-                  await demander('/api/auth/email', { nouvelle: nouvelle.trim(), ...p });
-                  setAdresse(null);
-                  return `Un lien de confirmation vient de partir vers ${nouvelle.trim()}. Il vaut 1 heure.`;
-                });
-              }}>
-                <ChampSaisie id="compte-nouvelle" libelle="Nouvelle adresse" type="email" autoComplete="email" maxLength={254} value={nouvelle}
-                  onChange={(e) => setAdresse(e.target.value)} />
-                <Action type="submit" disabled={occupe || !nouvelle.trim() || nouvelle.trim().toLowerCase() === lu?.email}>
-                  {renvoi ? 'Renvoyer le lien' : 'Changer l’adresse'}
-                </Action>
-              </form>
-            </SectionFiche>
-          </div>
-          <div className="colonne-f">
-            <SectionFiche titre="Mot de passe">
-              <form onSubmit={(e) => {
-                e.preventDefault();
-                void agir(async (p) => {
-                  // Sans mot de passe encore, la session récente suffit à en définir un
-                  await demander('/api/auth/mot-de-passe', { actuel: sansMdp ? '' : mdp.actuel, nouveau: mdp.nouveau, ...(mdp.code ? { code: mdp.code } : {}), ...p });
-                  setMdp({ actuel: '', nouveau: '', code: '' });
-                  return sansMdp ? 'Mot de passe défini : vos autres sessions sont fermées.' : 'Mot de passe changé : vos autres sessions sont fermées.';
-                });
-              }}>
-                <input type="text" autoComplete="username" value={lu?.email ?? ''} readOnly hidden />
-                {!sansMdp && (
-                  <ChampSaisie id="compte-actuel" libelle="Mot de passe actuel" type="password" autoComplete="current-password" maxLength={128}
-                    value={mdp.actuel} onChange={(e) => setMdp((m) => ({ ...m, actuel: e.target.value }))} />
+    <div className="compte-r">
+      <SectionFiche titre="Identité">
+        <Champ groupe libelle="Photo" className="valeur-l">
+          <span className="valeur-c">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {lu.photo ? <img className="avatar-c" src={lu.photo} alt="" /> : <span className="avatar-c" aria-hidden="true">{initialesDe(affiche)}</span>}
+            <Action icone={ICONES.crayon} title="Changer la photo" aria-label="Changer la photo" disabled={occupe} onClick={() => fichier.current?.click()} />
+            {lu.photo && <Action icone={ICONES.supprimer} title="Retirer la photo" aria-label="Retirer la photo" disabled={occupe} onClick={() => void poserPhoto(null)} />}
+            <input ref={fichier} type="file" accept="image/png,image/jpeg,image/webp" hidden aria-label="Photo du compte"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (f) void reduire(f).then(poserPhoto, (err) => dire(message(err), true));
+              }} />
+          </span>
+        </Champ>
+        <Modifiable id="compte-pseudo" libelle="Pseudo" modifier="Modifier le pseudo" valeur={affiche} occupe={occupe} maxLength={25} autoComplete="nickname"
+          garder={(v, fermerChamp) => void agir(async () => {
+            const r = await demander<{ pseudo: string }>('/api/auth/pseudo', { pseudo: v });
+            // Le pseudo neuf s'affiche aussitôt, sans attendre la relecture
+            useCompteOvrane.setState((s) => ({ compte: s.compte && { ...s.compte, pseudo: r.pseudo } }));
+            fermerChamp();
+            return `Pseudo enregistré : ${r.pseudo}.`;
+          })} />
+        <Modifiable id="compte-email" libelle="E-mail" modifier="Changer l’adresse e-mail" valeur={lu.email} occupe={occupe} type="email" maxLength={254} autoComplete="email"
+          garder={(v, fermerChamp) => void agir(async (p) => {
+            await demander('/api/auth/email', { nouvelle: v, ...p });
+            fermerChamp();
+            return `Un lien de confirmation vient de partir vers ${v}. Il vaut 1 heure.`;
+          })} />
+        {lu.emailEnAttente && (
+          <Champ groupe libelle={<span>En attente de confirmation : <b>{lu.emailEnAttente}</b></span>}>
+            <Action disabled={occupe} onClick={() => void agir(async () => {
+              await demander('/api/auth/email', undefined, 'DELETE');
+              return 'Changement d’adresse abandonné.';
+            })}>Annuler le changement</Action>
+          </Champ>
+        )}
+        {adresseOvrane && <Champ groupe libelle="Adresse Ovrane" className="valeur-l"><span className="val-c" title={adresseOvrane}>{adresseOvrane}</span></Champ>}
+      </SectionFiche>
+      <SectionFiche titre="Mot de passe">
+        <Champ groupe libelle={<span className={`eo${sansMdp ? '' : ' env'}`}>{sansMdp ? 'Aucun' : 'Défini'}</span>}>
+          <Action aria-haspopup="dialog" disabled={occupe} onClick={() => setProcessus({ sorte: 'mdp' })}>
+            {sansMdp ? 'Définir un mot de passe' : 'Changer le mot de passe'}
+          </Action>
+        </Champ>
+      </SectionFiche>
+      <SectionFiche titre="Double authentification">
+        <Champ groupe libelle={<span className={`eo${lu.deuxiemeFacteur ? ' env' : ''}`}>{lu.deuxiemeFacteur ? 'Active' : 'Inactive'}</span>}>
+          {lu.deuxiemeFacteur ? (
+            <span className="gestes-c">
+              <Action aria-haspopup="dialog" disabled={occupe} onClick={() => setProcessus({ sorte: 'secours' })}>Nouveaux codes de secours</Action>
+              <Action rouge aria-haspopup="dialog" disabled={occupe} onClick={() => setProcessus({ sorte: 'desactiver' })}>Désactiver</Action>
+            </span>
+          ) : <Action aria-haspopup="dialog" disabled={occupe || prepare} onClick={() => void activer()}>Activer</Action>}
+        </Champ>
+      </SectionFiche>
+      {liens.length > 0 && (
+        <SectionFiche titre="Connexions">
+          {liens.map((f) => {
+            const nomF = FOURNISSEURS[f] ?? f;
+            return (
+              <Champ key={f} groupe libelle={nomF}>
+                {lu.fournisseurs?.includes(f) ? (
+                  <Action disabled={occupe} aria-label={`Détacher ${nomF}`} onClick={() => void agir(async () => {
+                    await demander(`/api/auth/oauth/${f}`, undefined, 'DELETE');
+                    return `${nomF} détaché.`;
+                  })}>Détacher</Action>
+                ) : !logiciel && disponibles.includes(f) && (
+                  <Action disabled={occupe} aria-label={`Rattacher ${nomF}`} onClick={() => void rattacher(f)}>Rattacher</Action>
                 )}
-                {!sansMdp && lu?.deuxiemeFacteur && (
-                  <ChampSaisie id="compte-mdp-code" libelle="Code d'authentification" autoComplete="one-time-code" maxLength={32}
-                    value={mdp.code} onChange={(e) => setMdp((m) => ({ ...m, code: e.target.value.trim() }))} />
-                )}
-                <ChampSaisie id="compte-nouveau" libelle="Nouveau mot de passe" type="password" autoComplete="new-password" minLength={12} maxLength={72}
-                  value={mdp.nouveau} onChange={(e) => setMdp((m) => ({ ...m, nouveau: e.target.value }))} />
-                <Action type="submit" disabled={occupe || !lu || (!sansMdp && (!mdp.actuel || (!!lu.deuxiemeFacteur && !mdp.code))) || mdp.nouveau.length < 12}>
-                  {sansMdp ? 'Définir le mot de passe' : 'Changer le mot de passe'}
-                </Action>
-              </form>
-            </SectionFiche>
+              </Champ>
+            );
+          })}
+        </SectionFiche>
+      )}
+      <SectionFiche titre="Appareils">
+        {erreurAppareils && <p className="texte-f">{erreurAppareils}</p>}
+        {appareils.map((a) => (
+          <Champ key={a.id} groupe className="app-l" titre={`Connecté le ${jourEtHeure(a.creeLe)}`}
+            libelle={<><b>{a.appareil}</b><small>{a.courante ? 'Cet appareil' : `Vu le ${jourEtHeure(a.vuLe)}`}</small></>}>
+            {!a.courante && (
+              <Action disabled={occupe} aria-label={`Déconnecter ${a.appareil}`} onClick={() => void agir(async () => {
+                await demander(`/api/auth/sessions/${encodeURIComponent(a.id)}`, undefined, 'DELETE');
+                return `${a.appareil} : déconnecté.`;
+              })}>Déconnecter</Action>
+            )}
+          </Champ>
+        ))}
+        {appareils.some((a) => !a.courante) && (
+          <div className="champ seul">
+            <Action disabled={occupe} onClick={() => void agir(async () => {
+              const { fermees = 0 } = await demander<{ fermees?: number }>('/api/auth/sessions/fermer-tout', {});
+              return fermees > 1 ? `${fermees} autres appareils sont déconnectés.` : 'L’autre appareil est déconnecté.';
+            })}>Déconnecter partout ailleurs</Action>
           </div>
-          <div className="colonne-f">
-            <SectionFiche titre="Double authentification">
-              {codes ? (
-                <>
-                  <ul className="codes-c" aria-label="Codes de secours">{codes.map((c) => <li key={c}>{c}</li>)}</ul>
-                  <div className="gestes-c ligne">
-                    <Action onClick={() => void navigator.clipboard.writeText(codes.join('\n')).then(() => dire('Codes copiés.'), () => dire('Copie refusée par le navigateur.', true))}>
-                      Copier
-                    </Action>
-                    <Action onClick={() => setCodes(null)}>Terminé</Action>
-                  </div>
-                </>
-              ) : enrolement ? (
-                <form onSubmit={(e) => {
-                  e.preventDefault();
-                  void codesSecours('/api/auth/2fa/activer', { code: premier }, 'Double authentification activée : gardez ces codes hors de l’ordinateur.');
-                }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img className="qr-c" src={enrolement.qr} alt="QR code à scanner avec votre application d'authentification" />
-                  <ChampSaisie id="compte-cle" libelle="Clé" className="saisie mono-c" value={enrolement.secret} readOnly />
-                  <ChampSaisie id="compte-premier" libelle="Premier code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={premier}
-                    onChange={(e) => setPremier(e.target.value.replace(/\D/g, ''))}
-                    // Collé (« 123 456 »), le code serait coupé par maxLength avant le tri
-                    onPaste={(e) => {
-                      e.preventDefault();
-                      setPremier(e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6));
-                    }} />
-                  <div className="gestes-c ligne">
-                    <Action type="submit" disabled={occupe || premier.length !== 6}>Activer</Action>
-                    <Action onClick={() => {
-                      setEnrolement(null);
-                      setPremier('');
-                    }}>Annuler</Action>
-                  </div>
-                </form>
-              ) : lu?.deuxiemeFacteur ? (
-                <>
-                  <p className="texte-f"><span className="eo env">Active</span></p>
-                  <ChampsPreuve id="compte-2fa" compte={lu} preuve={preuve2fa} poser={setPreuve2fa} />
-                  <div className="gestes-c ligne">
-                    <Action disabled={occupe || !preuvePrete(lu, preuve2fa)}
-                      onClick={() => void codesSecours('/api/auth/2fa/secours', corpsPreuve(preuve2fa), 'Nouveaux codes de secours : les anciens ne valent plus.')}>
-                      Nouveaux codes de secours
-                    </Action>
-                    <Action rouge disabled={occupe || !preuvePrete(lu, preuve2fa)} onClick={() => void agir(async (p) => {
-                      await demander('/api/auth/2fa/desactiver', { ...corpsPreuve(preuve2fa), ...p });
-                      setPreuve2fa(SANS_PREUVE);
-                      return 'Double authentification désactivée.';
-                    })}>
-                      Désactiver
-                    </Action>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p className="texte-f"><span className="eo">Inactive</span></p>
-                  <Action disabled={occupe || !lu} onClick={() => void agir(async (p) => {
-                    setEnrolement(await demander<{ qr: string; secret: string }>('/api/auth/2fa/commencer', p));
-                    return 'Scannez le QR code, puis entrez le premier code.';
-                  })}>
-                    Activer
-                  </Action>
-                </>
-              )}
-            </SectionFiche>
-          </div>
-          {liens.length > 0 && (
-            <div className="colonne-f">
-              <SectionFiche titre="Connexions">
-                <ul className="liste-f">
-                  {liens.map((f) => {
-                    const nomF = FOURNISSEURS[f] ?? f;
-                    return (
-                      <li key={f}>
-                        <span>{nomF}</span>
-                        {lu?.fournisseurs?.includes(f) ? (
-                          <Action className="d" disabled={occupe} onClick={() => void agir(async () => {
-                            await demander(`/api/auth/oauth/${f}`, undefined, 'DELETE');
-                            return `${nomF} détaché.`;
-                          })}>Détacher {nomF}</Action>
-                        ) : !logiciel && disponibles.includes(f) && (
-                          <Action className="d" disabled={occupe} onClick={() => void rattacher(f)}>Rattacher {nomF}</Action>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </SectionFiche>
-            </div>
-          )}
-          <div className="colonne-f">
-            <SectionFiche titre="Appareils">
-              {erreurAppareils && <p className="texte-f">{erreurAppareils}</p>}
-              <ul className="liste-f appareils-c">
-                {appareils.map((a) => (
-                  <li key={a.id}>
-                    <span className="app-c" title={`Connecté le ${jourEtHeure(a.creeLe)}`}>
-                      <b>{a.appareil}</b>
-                      <small>{a.courante ? 'Cet appareil' : `Vu le ${jourEtHeure(a.vuLe)}`}</small>
-                    </span>
-                    {!a.courante && (
-                      <Action className="d" disabled={occupe} onClick={() => void agir(async () => {
-                        await demander(`/api/auth/sessions/${encodeURIComponent(a.id)}`, undefined, 'DELETE');
-                        return `${a.appareil} : déconnecté.`;
-                      })}>Déconnecter</Action>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {appareils.some((a) => !a.courante) && (
-                <Action disabled={occupe} onClick={() => void agir(async () => {
-                  const { fermees = 0 } = await demander<{ fermees?: number }>('/api/auth/sessions/fermer-tout', {});
-                  return fermees > 1 ? `${fermees} autres appareils sont déconnectés.` : 'L’autre appareil est déconnecté.';
-                })}>Déconnecter partout ailleurs</Action>
-              )}
-            </SectionFiche>
-          </div>
-          <div className="colonne-f">
-            <SectionFiche titre="Session">
-              <Action rouge disabled={occupe} onClick={() => void deconnecter()}>Se déconnecter</Action>
-            </SectionFiche>
-            <SectionFiche titre="Suppression">
-              <Action rouge disabled={occupe} aria-haspopup="dialog" onClick={() => setSuppression(true)}>Supprimer mon compte</Action>
-            </SectionFiche>
-          </div>
-        </div>
-      </div>
+        )}
+      </SectionFiche>
+      <SectionFiche titre="Session">
+        <div className="champ seul"><Action rouge disabled={occupe} onClick={() => void deconnecter()}>Se déconnecter</Action></div>
+      </SectionFiche>
+      <SectionFiche titre="Suppression">
+        <div className="champ seul"><Action rouge disabled={occupe} aria-haspopup="dialog" onClick={() => setSuppression(true)}>Supprimer mon compte</Action></div>
+      </SectionFiche>
       {suppression && (
         <Confirmer question="Supprimer votre compte ?" detail="Le compte, ses sessions et toutes ses données d'Illusion sont effacés aussitôt. Cette action ne s'annule pas."
           action="Supprimer" onAnnuler={() => setSuppression(false)} onConfirmer={() => {
@@ -436,8 +672,11 @@ function Compte({ nom }: { nom: string }) {
             return supprimer();
           }} />
       )}
+      {processus?.sorte === 'mdp' && <ProcessusMotDePasse compte={lu} fermer={fermer} relire={relire} />}
+      {processus && processus.sorte !== 'mdp' && (
+        <ProcessusDeuxFacteurs sorte={processus.sorte} qr={processus.sorte === 'activer' ? processus.qr : null} compte={lu} fermer={fermer} dire={dire} relire={relire} />
+      )}
       {modale}
-      {vue}
-    </Fenetre>
+    </div>
   );
 }

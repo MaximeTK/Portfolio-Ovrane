@@ -13,6 +13,8 @@ const FONDU = '2500ms cubic-bezier(0.4, 0, 0.2, 1)';
 export function Background({ children }: { children: React.ReactNode }) {
   const currentPalette = useBackgroundStore((state) => state.currentPalette);
   const fond = useBackgroundStore((state) => state.fond);
+  // Sous le noir du hub du logiciel, le fond se pose sans fondu
+  const arrivee = useBackgroundStore((state) => state.arrivee);
   const toileRef = useRef<HTMLCanvasElement>(null);
   const photo = fond.startsWith('photo:') ? fond.slice(6) : null;
   // Photos posées : la nouvelle se fond sur l'ancienne, retirée ensuite
@@ -28,7 +30,11 @@ export function Background({ children }: { children: React.ReactNode }) {
     return lancerFond(toile, () => useBackgroundStore.getState().currentPalette,
       // Sous le noir de Tron, il ne se dessine plus
       () => (lire() === 'organique' || lire() === 'bokeh') && document.documentElement.dataset.theme !== 'tron',
-      () => useUIStore.getState().page !== null, () => useUIStore.getState().appState === 'awake', () => lire() === 'organique');
+      () => useUIStore.getState().page !== null, () => useUIStore.getState().appState === 'awake', () => lire() === 'organique',
+      () => useBackgroundStore.getState().arrivee !== null, () => {
+        // La première image du profil lu est à l'écran : l'arrivée est finie
+        if (useBackgroundStore.getState().arrivee === 'image') useBackgroundStore.setState({ arrivee: null });
+      });
   }, []);
 
   // Apparence d'Ovrane posée sur la page entière : teinte, matière et forme
@@ -60,7 +66,7 @@ export function Background({ children }: { children: React.ReactNode }) {
     '--fond-haut': currentPalette.topColor,
     '--fond-bas': currentPalette.bottomColor,
     '--lumiere': currentPalette.lumiere,
-    transition: `--fond-haut ${FONDU}, --fond-bas ${FONDU}, --lumiere ${FONDU}`,
+    transition: arrivee ? 'none' : `--fond-haut ${FONDU}, --fond-bas ${FONDU}, --lumiere ${FONDU}`,
   } as React.CSSProperties;
   const neutre = COLOR_PALETTES.default;
   const dessus = fondSeul ? { ...couleurs, '--fond-haut': neutre.topColor, '--fond-bas': neutre.bottomColor, '--lumiere': neutre.lumiere } as React.CSSProperties : couleurs;
@@ -70,7 +76,7 @@ export function Background({ children }: { children: React.ReactNode }) {
       <div className="fixed inset-0 min-h-screen pointer-events-none z-0" style={{ background: baseDe(currentPalette), ...couleurs }}>
         {/* Dégradé d'avant la Bande 16, sous le fond vivant et les photos */}
         <div className={`fond-degrade${currentPalette.arc ? ' arc' : ''}`} />
-        <canvas ref={toileRef} className="fond-vivant" data-eteint={!vivant || undefined} aria-hidden="true" />
+        <canvas ref={toileRef} className="fond-vivant" data-eteint={!vivant || undefined} style={arrivee ? { transition: 'none' } : undefined} aria-hidden="true" />
         {posees.map((p) => (
           <Image key={p} src={urlPhoto(p)} alt="" fill sizes="100vw" className="fond-photo" data-eteint={!photo || undefined}
             onLoad={(e) => { e.currentTarget.dataset.charge = ''; }}

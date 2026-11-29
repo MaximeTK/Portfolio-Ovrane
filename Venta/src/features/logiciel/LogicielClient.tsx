@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { reprendrePreferences, useUIStore } from '@/lib/uiStore';
 import { lireJson } from '@/lib/reseau';
 import { PageView } from '@/features/site/PageView';
 import type { EnvoiAuth } from '@/features/chat/useChatController';
-import { demarrerSansOrganique } from '@/features/fond/backgroundStore';
+import { attendreProfil, useBackgroundStore } from '@/features/fond/backgroundStore';
+import { lireApparence } from '@/features/illusion/apparence';
 import { BandeLogiciel } from './BandeLogiciel';
 import { ModeLogiciel, SANS_SESSION, useHub, type PhaseHub } from './contexte';
 import { Hub } from './Hub';
@@ -28,14 +29,40 @@ export default function LogicielClient() {
   // Le hub d'abord ; Illusion monté dessous, montré quand sa barre glisse
   const phase = useHub((s) => s.phase);
   const dedans = DEDANS.includes(phase);
+  // Le noir ne s'ouvre que sur l'apparence du compte et le fond du profil peint
+  const [apparence, setApparence] = useState(false);
+  const [plafond, setPlafond] = useState(false);
+  const fondPeint = useBackgroundStore((s) => s.arrivee === null);
+  const charge = plafond || session === 'echec' || (apparence && fondPeint);
 
-  // À l'arrivée : préférences, site éveillé, côté Illusion, sans fond organique
+  // À l'arrivée : préférences, site éveillé, côté Illusion, profil attendu
   useEffect(() => {
-    demarrerSansOrganique();
+    attendreProfil();
     reprendrePreferences();
     useUIStore.setState({ appState: 'awake', cote: 'illusion' });
     suivreLogiciel();
+    // Une panne ne retient pas l'arrivée plus de 6 s ; le fond tardif se fondra
+    const minuteur = window.setTimeout(() => {
+      setPlafond(true);
+      useBackgroundStore.setState({ arrivee: null });
+    }, 6000);
+    return () => clearTimeout(minuteur);
   }, []);
+
+  // Session alignée : le profil du fond se lit sans attendre Illusion
+  useEffect(() => {
+    if (session === 'prete') void useBackgroundStore.getState().loadPreference();
+  }, [session]);
+
+  // Compte lu : son apparence, demandée aussi par le fond du site, est posée
+  useEffect(() => {
+    if (compteIllusion === undefined) return;
+    let actif = true;
+    void lireApparence.getState().charger().then(() => actif && setApparence(true));
+    return () => {
+      actif = false;
+    };
+  }, [compteIllusion]);
 
   // La session du site s'aligne sur celle du logiciel avant toute page
   useEffect(() => {
@@ -72,10 +99,13 @@ export default function LogicielClient() {
         {(session !== 'prete' || !compteIllusion || !dedans) && <BandeLogiciel illusion={false} />}
         {session === 'prete' && (
           <div className={`hub-illusion${dedans ? ` dedans ph-${phase}` : ''}`} inert={phase !== 'brique' || undefined}>
-            <PageView sendAuth={sansAuth} utilisateur={null} />
+            {/* Illusion se charge à part : son attente ne retient pas le hub */}
+            <Suspense fallback={null}>
+              <PageView sendAuth={sansAuth} utilisateur={null} />
+            </Suspense>
           </div>
         )}
-        <Hub pret={session === 'prete' && !!compteIllusion} panne={!!panne} />
+        <Hub pret={session === 'prete' && !!compteIllusion} panne={!!panne} charge={charge} />
         {panne && (
           <div role="alert" className="hub-panne flex flex-col items-center gap-4 text-center">
             <p>{panne}</p>

@@ -28,7 +28,7 @@ export type EtatLogiciel = {
 };
 export type Refus = { ok?: boolean; erreur?: string };
 
-// Les seules fonctions du logiciel ouvertes à la page ; le coffre n'en est pas
+// Les seules fonctions du logiciel ouvertes à la page ; le coffre ne s'y lit pas
 export type Pont = {
   etat(): Promise<EtatLogiciel>;
   ondes_finies(): Promise<void>;
@@ -46,6 +46,10 @@ export type Pont = {
   abandonner_appel?(): Promise<{ ok: boolean; erreur?: string }>;
   // Relance un appel en erreur
   reprendre_appel(): Promise<{ ok: boolean; erreur?: string }>;
+  // Coffre du PC en écriture seule, puis lien hors du logiciel ; absents ≤ 1.0.50
+  ranger_mot_de_passe?(site: string, mot_de_passe: string): Promise<{ ok: boolean; site?: string; erreur?: string }>;
+  retirer_mot_de_passe?(site: string): Promise<{ ok: boolean; erreur?: string }>;
+  ouvrir_lien?(adresse: string): Promise<{ ok: boolean; erreur?: string }>;
   // La fenêtre sans barre de titre, menée par la bande ; agrandir rend l'état atteint
   reduire(): Promise<void>;
   agrandir(): Promise<boolean>;

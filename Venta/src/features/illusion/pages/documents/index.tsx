@@ -489,6 +489,9 @@ function Galerie({ d }: { d: Documents }) {
       </BarreOutils>
       <div className="types-d">
         <div className="types-g" role="group" aria-label="Type de document">
+          {/* Dans le groupe : à l'étroit, le carré reste à côté de « Tous » */}
+          <button type="button" role="checkbox" aria-checked={toutes} className="hexa tout-d" title="Tout sélectionner" aria-label="Tout sélectionner"
+            disabled={genre === 'spontanes'} onClick={() => d.setSelection({ tout: !toutes, ids: new Set() })}>{ICONES.coche}</button>
           {TYPES.map((t) => (
             <button key={t.cle} type="button" className={`choix${genre === t.cle ? ' actif' : ''}`} aria-pressed={genre === t.cle} onClick={() => d.setGenre(t.cle)}>
               {t.libelle}{comptes[t.cle] !== undefined && <b>{nombre(comptes[t.cle] ?? 0)}</b>}
@@ -506,8 +509,6 @@ function Galerie({ d }: { d: Documents }) {
             <button type="button" className="filtre ordre-d" title={ordreLib} aria-label={`Ordre : ${ordreLib}`} onClick={() => d.setInverse(!inverse)}>
               <span>{ordreLib}</span>{ICONE_ORDRE}
             </button>
-            <Action className="tout-d" icone={ICONES.coche} txt allume={toutes} aria-pressed={toutes} title="Tout sélectionner"
-              onClick={() => d.setSelection({ tout: !toutes, ids: new Set() })}>Tout sélectionner</Action>
           </>
         )}
       </div>

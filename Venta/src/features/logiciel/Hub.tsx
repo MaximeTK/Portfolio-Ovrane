@@ -68,7 +68,7 @@ function Trace({ cle, vu }: { cle: string; vu?: boolean }) {
 }
 
 // Le hub du logiciel : l'œil au centre, les briques autour ; Illusion s'y ouvre
-export function Hub({ pret, panne }: { pret: boolean; panne: boolean }) {
+export function Hub({ pret, panne, charge }: { pret: boolean; panne: boolean; charge: boolean }) {
   const phase = useHub((s) => s.phase);
   const bande = useBandeActive();
   const [survol, setSurvol] = useState('');
@@ -91,21 +91,40 @@ export function Hub({ pret, panne }: { pret: boolean; panne: boolean }) {
     comete.current?.style.setProperty('stroke-dashoffset', String(-(Date.now() % 1250) / 1250));
   }, []);
 
-  // Version confirmée : la comète boucle, l'œil s'allume, le fond s'ouvre, les briques sortent
+  // Tant que tout se charge, la comète tourne au rythme de la page locale
   useEffect(() => {
-    if (useHub.getState().phase !== 'ok') return;
+    if (charge || mouvementReduit()) return;
+    let image = 0;
+    const tourner = () => {
+      comete.current?.style.setProperty('stroke-dashoffset', String(-(Date.now() % 1250) / 1250));
+      image = requestAnimationFrame(tourner);
+    };
+    image = requestAnimationFrame(tourner);
+    return () => cancelAnimationFrame(image);
+  }, [charge]);
+
+  // Tout chargé : la comète boucle, l'œil s'allume, le fond s'ouvre, puis le hub
+  useEffect(() => {
+    if (!charge || useHub.getState().phase !== 'ok') return;
     const reduit = mouvementReduit();
-    const t = [
-      window.setTimeout(() => {
-        setGris(false);
-        setBat(!reduit);
-      }, reduit ? 0 : 350),
-      window.setTimeout(() => setBat(false), reduit ? 0 : 1350),
-      window.setTimeout(() => useHub.setState({ phase: 'fond' }), reduit ? 0 : 550),
-      window.setTimeout(() => useHub.setState({ phase: 'hub' }), reduit ? 0 : 2900),
-    ];
-    return () => t.forEach(clearTimeout);
-  }, []);
+    let t: number[] = [];
+    // Après une image peinte : la comète se voit toujours avant l'œil allumé
+    const image = requestAnimationFrame(() => {
+      t = [
+        window.setTimeout(() => {
+          setGris(false);
+          setBat(!reduit);
+        }, reduit ? 0 : 350),
+        window.setTimeout(() => setBat(false), reduit ? 0 : 1350),
+        window.setTimeout(() => useHub.setState({ phase: 'fond' }), reduit ? 0 : 550),
+        window.setTimeout(() => useHub.setState({ phase: 'hub' }), reduit ? 0 : 2900),
+      ];
+    });
+    return () => {
+      cancelAnimationFrame(image);
+      t.forEach(clearTimeout);
+    };
+  }, [charge]);
 
   // Les briques rentrées et Illusion monté : le logo reste, la barre glisse
   useEffect(() => {
@@ -181,7 +200,7 @@ export function Hub({ pret, panne }: { pret: boolean; panne: boolean }) {
 
   return (
     <div ref={racine} inert={ailleurs || undefined}
-      className={`hub ${PHASES[phase]}${gris ? ' gris' : ''}${bat ? ' bat' : ''}${montre ? ' survol' : ''}${menu ? ' menu-ouvert' : ''}${bande ? ' avec-bande' : ''}${panne ? ' panne' : ''}`}>
+      className={`hub ${PHASES[phase]}${charge ? ' charge' : ''}${gris ? ' gris' : ''}${bat ? ' bat' : ''}${montre ? ' survol' : ''}${menu ? ' menu-ouvert' : ''}${bande ? ' avec-bande' : ''}${panne ? ' panne' : ''}`}>
       <svg className="hub-defs" width="0" height="0" aria-hidden="true">
         <defs>
           <mask id="hub-los-a" maskUnits="userSpaceOnUse" x="0" y="0" width="443.631" height="469.8">

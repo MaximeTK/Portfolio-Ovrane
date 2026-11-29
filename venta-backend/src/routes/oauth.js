@@ -71,11 +71,15 @@ function pseudoDe({ nom, email }) {
 // Compte neuf d'après le fournisseur ; null si son adresse vient d'être prise
 async function creerCompte(fournisseur, identite) {
   const pseudo = pseudoDe(identite);
+  const idDe = (nom) => crypto.createHash('sha256').update(`name:${identifiant(nom)}`).digest('hex').slice(0, 16);
   let name = pseudo;
-  for (let essai = 0; essai < 5 && await User.exists({ nameNormalized: identifiant(name) }); essai += 1) name = `${pseudo} ${crypto.randomInt(1000, 10000)}`;
+  // Ni un pseudo pris, ni l'identifiant né d'un pseudo changé depuis
+  for (let essai = 0; essai < 5 && await User.exists({ $or: [{ nameNormalized: identifiant(name) }, { id: idDe(name) }] }); essai += 1) {
+    name = `${pseudo} ${crypto.randomInt(1000, 10000)}`;
+  }
   const nameNormalized = identifiant(name);
   const maintenant = new Date();
-  const user = { name, nameNormalized, id: crypto.createHash('sha256').update(`name:${nameNormalized}`).digest('hex').slice(0, 16), email: identite.email,
+  const user = { name, nameNormalized, id: idDe(name), email: identite.email,
     passwordHash: null, ...neuf(), conditionsAccepteesLe: maintenant, conditionsVersion: VERSION_CONDITIONS,
     fournisseurs: { [fournisseur]: { sub: identite.sub, email: identite.email, lieLe: maintenant } },
     ...(identite.garantie ? { emailVerifieLe: maintenant } : { verifierAvantLe: new Date(maintenant.getTime() + SEPT_JOURS) }) };

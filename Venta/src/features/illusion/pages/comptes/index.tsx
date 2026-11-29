@@ -9,6 +9,8 @@ import { Action } from '../../elements/Action';
 import { useAvis } from '../../elements/Avis';
 import { BarreOutils } from '../../elements/BarreOutils';
 import { jourEtHeure, message } from '../../elements/format';
+import { ICONES } from '../../elements/icones';
+import { Menu, useMenu } from '../../elements/Menu';
 import { demander, useCompteOvrane, useGestes } from '../compte';
 import type { ProprietesPage } from '../liste';
 
@@ -134,26 +136,11 @@ function Comptes() {
                   <td className="d" title={c.email}>{c.email}</td>
                   <td className="d">{jour(c.creeLe)}</td>
                   <td className="d">{jourEtHeure(c.derniereConnexion)}</td>
-                  <td>
-                    {c.emailVerifie ? 'Oui' : (
-                      <>Non · <button type="button" className="lien-d" disabled={occupe} onClick={() => void renvoyer(c)}>Renvoyer</button></>
-                    )}
-                  </td>
+                  <td>{c.emailVerifie ? 'Oui' : 'Non'}</td>
                   <td>{c.deuxiemeFacteur ? 'Oui' : 'Non'}</td>
                   <td>{c.role === 'admin' ? 'Admin' : 'Utilisateur'}</td>
                   <td><span className={`eo ${etat.classe}`}>{etat.nom}</span></td>
-                  <td>
-                    <span className="gestes-cp">
-                      <Action disabled={occupe} aria-haspopup="dialog"
-                        onClick={() => setGeste({ compte: c, sorte: 'role', valeur: c.role === 'admin' ? 'utilisateur' : 'admin' })}>
-                        {c.role === 'admin' ? "Retirer l'accès admin" : "Donner l'accès admin"}
-                      </Action>
-                      <Action disabled={occupe} aria-haspopup="dialog"
-                        onClick={() => setGeste({ compte: c, sorte: 'etat', valeur: c.etat === 'suspendu' ? 'actif' : 'suspendu' })}>
-                        {c.etat === 'suspendu' ? 'Réactiver' : 'Suspendre'}
-                      </Action>
-                    </span>
-                  </td>
+                  <td><Gestes c={c} occupe={occupe} choisir={setGeste} renvoyer={() => void renvoyer(c)} /></td>
                 </tr>
               );
             })}
@@ -176,5 +163,40 @@ function Comptes() {
       {modale}
       {vue}
     </Fenetre>
+  );
+}
+
+// Les gestes d'un compte sous ses trois points : rôle, état, vérification
+function Gestes({ c, occupe, choisir, renvoyer }: { c: Ligne; occupe: boolean; choisir: (g: Geste) => void; renvoyer: () => void }) {
+  const { ouvert, setOuvert, fermer, hote } = useMenu(true);
+  const nom = c.pseudo || c.email;
+  const geste = (f: () => void) => () => {
+    fermer();
+    f();
+  };
+  return (
+    <div ref={hote} className="gestes-cp">
+      <Action icone={ICONES.points} disabled={occupe} title="Gestes" aria-label={`Gestes : ${nom}`} aria-haspopup="menu" aria-expanded={ouvert}
+        onClick={() => setOuvert((o) => !o)} />
+      {ouvert && (
+        <Menu role="menu" aria-label={`Gestes : ${nom}`} className="menu-cp" popover="manual" ref={(m) => { if (m && !m.matches(':popover-open')) m.showPopover(); }}>
+          <div className="menu-liste">
+            <button type="button" role="menuitem" className="menu-option" aria-haspopup="dialog"
+              onClick={geste(() => choisir({ compte: c, sorte: 'role', valeur: c.role === 'admin' ? 'utilisateur' : 'admin' }))}>
+              {ICONES.bouclier}<span>{c.role === 'admin' ? "Retirer l'accès admin" : "Donner l'accès admin"}</span>
+            </button>
+            <button type="button" role="menuitem" className="menu-option" aria-haspopup="dialog"
+              onClick={geste(() => choisir({ compte: c, sorte: 'etat', valeur: c.etat === 'suspendu' ? 'actif' : 'suspendu' }))}>
+              {c.etat === 'suspendu' ? ICONES.reprendre : ICONES.arreter}<span>{c.etat === 'suspendu' ? 'Réactiver' : 'Suspendre'}</span>
+            </button>
+            {!c.emailVerifie && (
+              <button type="button" role="menuitem" className="menu-option" onClick={geste(renvoyer)}>
+                {ICONES.enveloppe}<span>Renvoyer la vérification</span>
+              </button>
+            )}
+          </div>
+        </Menu>
+      )}
+    </div>
   );
 }

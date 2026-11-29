@@ -65,12 +65,11 @@ async function exigerDefi(req, res, next) {
   }
 }
 
-// Compte visé par la connexion, cherché une fois pour limite et vérification
+// Compte visé par son adresse seule, lu une fois pour limite et vérification
 async function compteVise(req, res, next) {
   try {
     const ident = identifiant(req.body?.identifier);
-    req.compte = ident ? await User.findOne({ $or: [{ nameNormalized: ident }, { email: ident }] },
-      { _id: 0, id: 1, passwordHash: 1, deuxiemeFacteur: 1, etat: 1 }).lean() : null;
+    req.compte = ident ? await User.findOne({ email: ident }, { _id: 0, id: 1, passwordHash: 1, deuxiemeFacteur: 1, etat: 1 }).lean() : null;
     next();
   } catch (error) {
     next(error);
@@ -90,7 +89,7 @@ async function creerVisiteur(req, res, next) {
 
 export function setupAuthRoutes(app) {
   const parIp = limite(QUINZE_MINUTES, 10);
-  // 10 échecs par compte, pseudo ou e-mail, sauf depuis un appareil déjà connu
+  // 10 échecs par compte, ou par adresse sans compte, sauf d'un appareil connu
   const parIdentifiant = limite(QUINZE_MINUTES, 10, (req) => req.compte?.id ?? identifiant(req.body?.identifier), {
     skip: (req) => appareilDe(req.get('x-ovrane-appareil'), req.compte),
     skipSuccessfulRequests: true,
@@ -111,25 +110,31 @@ export function setupAuthRoutes(app) {
 
   app.post('/api/auth/register', parIp, async (req, res, next) => {
     try {
-      const { pseudo, email, password, conditions } = req.body || {};
-      if (!pseudo || !email || !password) return sendError(res, 400, ERROR_MESSAGES.fieldsRequired);
+      const { email, password, conditions } = req.body || {};
+      if (!email || !password) return sendError(res, 400, ERROR_MESSAGES.fieldsRequired);
       if (conditions !== true) return sendError(res, 400, ERROR_MESSAGES.conditionsRequises);
       const emailNorm = identifiant(email);
       if (!emailValide(emailNorm)) return sendError(res, 400, ERROR_MESSAGES.emailInvalid);
       if (domaineJetable(emailNorm)) return sendError(res, 400, ERROR_MESSAGES.emailJetable);
       if (!motDePasseValide(password)) return sendError(res, 400, ERROR_MESSAGES.passwordLength);
-      const name = String(pseudo).trim();
-      if (!/^[a-zA-Z0-9\s\-_]{1,25}$/.test(name)) return sendError(res, 400, ERROR_MESSAGES.pseudoInvalid);
       // Preuve de travail des visiteurs, à plat ou sous « defi »
       const preuve = req.body.defi?.constructor === Object ? req.body.defi : req.body;
       if (!(await defiResolu(preuve.defi, preuve.solution))) return res.status(403).json({ error: ERROR_MESSAGES.defiRequis, ...nouveauDefi() });
 
-      const nameNormalized = identifiant(name);
-      // Haché avant la recherche : un pseudo ou un email pris ne répond pas plus vite
+      // Haché avant la recherche : une adresse prise ne répond pas plus vite
       const passwordHash = await bcrypt.hash(password, 12);
-      if (await User.exists({ $or: [{ nameNormalized }, { email: emailNorm }] })) return sendError(res, 409, ERROR_MESSAGES.accountTaken);
-
-      const id = crypto.createHash('sha256').update(`name:${nameNormalized}`).digest('hex').slice(0, 16);
+      if (await User.exists({ email: emailNorm })) return sendError(res, 409, ERROR_MESSAGES.accountTaken);
+      // Pseudo tiré de l'adresse, sans accents ; pris, un suffixe de 4 chiffres
+      const depart = String(email).trim().split('@')[0].normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9\s\-_]/g, '')
+        .replace(/\s+/g, ' ').trim().slice(0, 20).trim() || 'Ovrane';
+      // L'identifiant naît du pseudo : ni un pseudo pris, ni un identifiant déjà né
+      const idDe = (pseudo) => crypto.createHash('sha256').update(`name:${identifiant(pseudo)}`).digest('hex').slice(0, 16);
+      let name = depart;
+      for (let essai = 0; essai < 5 && await User.exists({ $or: [{ nameNormalized: identifiant(name) }, { id: idDe(name) }] }); essai += 1) {
+        name = `${depart} ${crypto.randomInt(1000, 10000)}`;
+      }
+      const nameNormalized = identifiant(name);
+      const id = idDe(name);
       const maintenant = new Date();
       const user = { name, nameNormalized, id, email: emailNorm, passwordHash, ...neuf(), conditionsAccepteesLe: maintenant,
         conditionsVersion: VERSION_CONDITIONS, verifierAvantLe: new Date(maintenant.getTime() + SEPT_JOURS) };

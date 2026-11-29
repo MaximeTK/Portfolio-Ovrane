@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 export const TRAIT = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'square', strokeLinejoin: 'miter', 'aria-hidden': true } as const;
 
 export const ICONES = {
+  aide: <svg {...TRAIT}><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.6v.6M12 17v.5" /></svg>,
   arret: <svg {...TRAIT}><path d="M7 7h10v10H7z" fill="currentColor" /></svg>,
   arreter: <svg {...TRAIT}><rect x="6" y="6" width="12" height="12" /></svg>,
   attention: <svg {...TRAIT}><path d="M12 3.5 2.5 20.5h19zM12 9.5v5M12 17.5v.5" /></svg>,
@@ -11,6 +12,7 @@ export const ICONES = {
   barres: <svg {...TRAIT}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
   bouclier: <svg {...TRAIT}><path d="M12 3 4 6v6c0 4.5 3.4 7.8 8 9 4.6-1.2 8-4.5 8-9V6z" /><path d="m8.5 12 2.5 2.5 4.5-5" /></svg>,
   branches: <svg {...TRAIT}><circle cx="6" cy="5" r="2" /><circle cx="6" cy="19" r="2" /><circle cx="18" cy="8" r="2" /><path d="M6 7v10M18 10c0 4-6 3-10 7" /></svg>,
+  bulle: <svg {...TRAIT}><path d="M4 5h16v11H10l-4 4v-4H4z" /></svg>,
   carte: <svg {...TRAIT}><path d="M12 2.5 20.2 7.2v9.6L12 21.5l-8.2-4.7V7.2z" /><path d="M12 8.5 15 10.2v3.6L12 15.5l-3-1.7v-3.6z" /></svg>,
   chevron: <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>,
   chevron_profil: <svg className="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>,
@@ -25,6 +27,7 @@ export const ICONES = {
   croix_dock: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>,
   croix_documents: <svg {...TRAIT}><path d="M6 6l12 12M18 6 6 18" /></svg>,
   curseurs: <svg {...TRAIT}><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" /><circle cx="15" cy="6" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="18" r="2" /></svg>,
+  deconnexion: <svg {...TRAIT}><path d="M10 4H4v16h6M15 8l4 4-4 4M19 12H9" /></svg>,
   dossier: <svg {...TRAIT}><path d="M3 6h6l2 2h10v11H3z" /><path d="M3 11h18" /></svg>,
   dupliquer: <svg {...TRAIT}><rect x="8" y="8" width="12" height="12" /><path d="M16 8V4H4v12h4" /></svg>,
   ecart: <svg {...TRAIT}><rect x="3" y="5" width="7" height="14" /><rect x="14" y="5" width="7" height="14" /></svg>,
@@ -38,9 +41,11 @@ export const ICONES = {
   filtres: <svg {...TRAIT}><path d="M3 4h18l-7 9v6l-4 2v-8z" /></svg>,
   fleche: <svg {...TRAIT}><path d="M5 12h14M13 6l6 6-6 6" /></svg>,
   fleche_pages: <svg {...TRAIT} strokeWidth={2.6}><path d="M5 12h14M13 6l6 6-6 6" /></svg>,
+  globe: <svg {...TRAIT}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3z" /></svg>,
   image: <svg {...TRAIT}><rect x="3" y="5" width="18" height="14" /><path d="m3 16 5-5 4 4 3-3 6 6" /></svg>,
   immeuble: <svg {...TRAIT}><path d="M4 21V3h11v18M15 9h5v12M2 21h20M8 7h3M8 11h3M8 15h3" /></svg>,
   importer: <svg {...TRAIT}><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 21h16" /></svg>,
+  info: <svg {...TRAIT}><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>,
   jouer: <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg>,
   liste: <svg {...TRAIT}><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg>,
   loupe: <svg {...TRAIT}><circle cx="11" cy="11" r="6" /><path d="m20 20-4.5-4.5" /></svg>,

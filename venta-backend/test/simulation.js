@@ -15,6 +15,7 @@ import { Defi } from '../src/models/Defi.js';
 import { Jeton } from '../src/models/Jeton.js';
 import { JournalSecurite } from '../src/models/JournalSecurite.js';
 import { AutorisationLogiciel } from '../src/models/AutorisationLogiciel.js';
+import { Retour } from '../src/models/Retour.js';
 import { zerosEnTete } from '../src/services/defi.js';
 import { createApp } from '../src/app.js';
 import { config } from '../src/config.js';
@@ -201,6 +202,7 @@ export const base = {
   jetons: simuler(Jeton),
   journal: simuler(JournalSecurite),
   autorisations: simuler(AutorisationLogiciel),
+  retours: simuler(Retour),
 };
 
 // Octets d'une clé base32 (RFC 4648), lus comme par l'application

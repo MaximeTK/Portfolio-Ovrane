@@ -27,7 +27,9 @@
 @keyframes hub-battement{0%,100%{transform:scale(.25)}30%{transform:scale(.36)}}
 .hub.survol .hub-oeil{opacity:0;scale:.9;pointer-events:none}.hub-comete{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .hub-comete polygon{fill:none;stroke:#fff;stroke-width:13;stroke-dasharray:.13 .87;opacity:0}
-.hub.ph-ok:not(.ph-fond) .hub-comete polygon{animation:hub-boucle .5s cubic-bezier(.4,0,.2,1) forwards}
+/* Tant que tout se charge, la comète tourne ; tout chargé, elle boucle */
+.hub.ph-ok:not(.charge) .hub-comete polygon{opacity:1}
+.hub.charge.ph-ok:not(.ph-fond) .hub-comete polygon{animation:hub-boucle .5s cubic-bezier(.4,0,.2,1) forwards}
 @keyframes hub-boucle{0%{opacity:1;stroke-dasharray:.13 .87}75%{opacity:1;stroke-dasharray:1 0}100%{opacity:0;stroke-dasharray:1 0}}
 .hub-libelle{position:absolute;left:0;right:0;top:calc(50% + var(--h0) * .7 + 22px);padding:0 24px;text-align:center;font-size:16px;font-weight:500;color:rgb(255 255 255 / .92);opacity:0;transition:opacity .3s;pointer-events:none}
 .hub.gris .hub-libelle{opacity:1;transition:none}
@@ -94,4 +96,9 @@
 .hub-illusion.ph-depart .barre-place:not(.tiroir,[data-tire])>.barre-laterale{animation:hub-barre-sortie .35s cubic-bezier(.4,0,1,1) forwards}
 @keyframes hub-barre{from{transform:translateX(calc(-100% - 24px))}}
 @keyframes hub-barre-sortie{to{transform:translateX(calc(-100% - 24px))}}
+/* Au départ, filets et poignées du dock s'effacent ; l'entrée les rend */
+.hub-illusion:is(.ph-rend,.ph-revient,.ph-ecarte,.ph-ferme,.ph-depart) .separateur{opacity:0;transition:opacity .2s}
+.hub-illusion:is(.ph-rend,.ph-revient) .dock>[data-fen]:is([data-bord-g],[data-bord-h]){animation:hub-sans-filet .2s forwards}
+.hub-illusion:is(.ph-ecarte,.ph-ferme,.ph-depart) .dock>[data-fen]:is([data-bord-g],[data-bord-h]){border-color:transparent !important}
+@keyframes hub-sans-filet{to{border-color:transparent}}
 @media (prefers-reduced-motion:reduce){.hub *,.hub-illusion .barre-laterale,.hub-illusion .bl-tete *{animation-duration:1ms !important;animation-delay:0s !important;transition-duration:1ms !important}}

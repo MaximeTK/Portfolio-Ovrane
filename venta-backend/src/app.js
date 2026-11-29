@@ -11,6 +11,7 @@ import { setupAdminRoutes } from './routes/admin.js';
 import { setupOauthRoutes } from './routes/oauth.js';
 import { setupChatRoutes } from './routes/chat.js';
 import { setupPreferencesRoutes } from './routes/preferences.js';
+import { setupRetoursRoutes } from './routes/retours.js';
 import { setupTrackingRoutes } from './routes/tracking.js';
 import { setupTTSRoutes } from './routes/tts.js';
 import { setupIllusionRoutes } from './routes/illusion.js';
@@ -37,6 +38,7 @@ export function createApp({ openai }) {
   setupOauthRoutes(app);
   setupChatRoutes(app, openai);
   setupPreferencesRoutes(app);
+  setupRetoursRoutes(app);
   setupTrackingRoutes(app);
   setupTTSRoutes(app, openai);
   setupIllusionRoutes(app);

@@ -451,6 +451,13 @@ const FICHES = [
     duree: 'Une session prend fin après 30 jours sans usage, et au plus tard 180 jours après son ouverture. Le journal de sécurité est gardé un an, même après la suppression du compte.',
   },
   {
+    titre: 'Aide et commentaires',
+    donnees: 'Ce que vous envoyez par « Obtenir de l’aide » ou « Envoyer un commentaire » : le texte, la page d’Illusion ouverte, la date et l’adresse e-mail du compte. Les administrateurs le reçoivent aussi par e-mail, avec votre pseudo.',
+    pourquoi: 'Vous répondre et améliorer Ovrane.',
+    base: 'Intérêt légitime : l’aide aux utilisateurs et l’amélioration du service.',
+    duree: 'Un an, ou jusqu’à la suppression du compte.',
+  },
+  {
     titre: 'Liens suivis des candidatures',
     donnees: 'Quand un recruteur ouvre un lien suivi d’un CV ou d’une lettre : le lien, sa destination, la date, la référence de la candidature, et si l’ouverture vient d’un robot (scanner de messagerie, aperçu de lien) ; ni son adresse IP ni son navigateur. Pour une candidature d’Illusion dont les liens sont suivis, l’offre, l’entreprise, le texte et le PDF du CV et de la lettre sont rangés pour accueillir le recruteur ; la messagerie du site s’en sert, par OpenAI, pour lui répondre.',
     pourquoi: 'Savoir si une candidature a été consultée ; présenter le site au recruteur selon la candidature reçue.',
@@ -476,7 +483,7 @@ const FICHES = [
     donnees: 'Les messages reçus sur vos adresses Ovrane (expéditeur, destinataires, objet, corps, pièces jointes, message d’origine), leur classement, les brouillons de réponse ou de relance préparés pour vous, et les messages que vous envoyez par votre boîte (destinataire, objet, corps, pièces jointes, état et preuve de l’envoi, journal). De votre boîte, Illusion ne garde que le domaine de sa page de connexion et la date de la dernière session vue.',
     pourquoi: 'Suivre les réponses des recruteurs, vous aider à y répondre et envoyer de votre messagerie ce que vous demandez.',
     base: 'Exécution du contrat.',
-    duree: 'Avec leur dossier de candidature, sinon 90 jours après le dernier message du fil. Supprimer un mail de la liste efface aussitôt son message d’origine et ses pièces jointes. Un envoi s’efface 30 jours après sa fin, ou après 90 jours sans activité ; ses pièces jointes partent dès l’envoi ou son annulation.',
+    duree: 'Avec leur dossier de candidature, sinon 90 jours après le dernier message du fil. Supprimer un mail de la liste efface aussitôt son message d’origine et ses pièces jointes. Un envoi s’efface 30 jours après sa fin, ou après 90 jours sans activité ; ses pièces jointes partent dès l’envoi ou son annulation. L’empreinte illisible de chacune de vos adresses Ovrane reste après la suppression du compte : une adresse n’est jamais redonnée à quelqu’un d’autre.',
   },
   {
     titre: 'Illusion : appels',
@@ -504,7 +511,7 @@ const FICHES = [
 const DESTINATAIRES_POLITIQUE = [
   ['[À compléter : hébergeurs du site, du serveur et d’Illusion]', 'l’hébergement et le fonctionnement du service'],
   ['MongoDB Atlas [À compléter : société et région d’hébergement]', 'la base de données : comptes, conversations, données d’Illusion'],
-  ['Brevo', 'votre adresse e-mail, votre pseudo et le contenu des e-mails du compte (codes, liens, avis de sécurité)'],
+  ['Brevo', 'votre adresse e-mail, votre pseudo et le contenu des e-mails du compte (codes, liens, avis de sécurité), et vos messages d’aide ou de commentaire, transmis aux administrateurs'],
   ['Google, Microsoft', 'si vous vous connectez par eux : ils savent que vous utilisez Ovrane, et lui transmettent votre identifiant chez eux, votre adresse e-mail et votre nom, dont il tire un pseudo'],
   ['OpenAI', 'les messages de la messagerie, avec vos derniers échanges, votre pseudo et votre nombre de visites, et, quand un recruteur arrive par le lien d’une candidature, cette candidature ; la voix, en dernier recours'],
   ['Cartesia, ElevenLabs', 'le texte des réponses dites à voix haute, qui peut contenir votre pseudo'],
@@ -514,7 +521,7 @@ const DESTINATAIRES_POLITIQUE = [
   ['Votre fournisseur de messagerie', 'les messages que vous envoyez depuis Illusion, que le logiciel Ovrane écrit dans votre boîte'],
   ['LinkedIn', 'l’activité de Radar, qui lit LinkedIn dans votre navigateur avec votre session'],
   ['GitHub, Hugging Face', 'votre adresse IP, quand le logiciel Ovrane cherche ses mises à jour (GitHub) ou télécharge son modèle de transcription (Hugging Face)'],
-  ['Administrateurs d’Ovrane', 'la liste des comptes (pseudo, adresse, dates de création et de dernière visite, double authentification, rôle, état) et les mesures d’Illusion de chaque compte (offres, statuts, dates, compétences, visites des liens, durée et coût des appels), et les pages trop longues pour l’IA (adresse et début du texte), pour les accepter ou les refuser'],
+  ['Administrateurs d’Ovrane', 'la liste des comptes (pseudo, adresse, dates de création et de dernière visite, double authentification, rôle, état) et les mesures d’Illusion de chaque compte (offres, statuts, dates, compétences, visites des liens, durée et coût des appels), et les pages trop longues pour l’IA (adresse et début du texte), pour les accepter ou les refuser ; vos messages d’aide et vos commentaires'],
 ];
 
 export function ConfidentialitePage() {

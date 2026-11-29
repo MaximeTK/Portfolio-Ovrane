@@ -1,16 +1,28 @@
 /* Comptes (admin) : la recherche, puis un compte par ligne et ses gestes. */
 .ov [data-fen=comptes] .total-c{font-size:var(--t-corps,12px);color:var(--texte-2);white-space:nowrap}
 .ov [data-fen=comptes] tbody tr{cursor:default}
-.ov [data-fen=comptes] thead th:nth-child(1){width:max(90px,calc(100px + (100cqw - 1120px) * .4))}
-.ov [data-fen=comptes] thead th:nth-child(2){width:max(150px,calc(180px + (100cqw - 1120px) * .6))}
+/* En-tête comme les listes d'Illusion : un filet, sans fond qui tranche. */
+.ov.trame [data-fen=comptes] thead th{position:static;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+/* Pseudo et adresse se partagent ce que laissent les colonnes fixes. */
+.ov [data-fen=comptes] table{--fixe:676px}
+.ov [data-fen=comptes] thead th:nth-child(1){width:calc((100cqw - var(--fixe)) * .38)}
 .ov [data-fen=comptes] thead th:nth-child(3){width:96px}
 .ov [data-fen=comptes] thead th:nth-child(4){width:144px}
 .ov [data-fen=comptes] thead th:nth-child(5){width:124px}
-.ov [data-fen=comptes] thead th:nth-child(6){width:48px}
-.ov [data-fen=comptes] thead th:nth-child(7){width:92px}
-.ov [data-fen=comptes] thead th:nth-child(8){width:96px}
-.ov [data-fen=comptes] thead th:nth-child(9){width:262px}
-.ov [data-fen=comptes] .gestes-cp{display:inline-flex;align-items:center;gap:6px}
+.ov [data-fen=comptes] thead th:nth-child(6){width:56px}
+.ov [data-fen=comptes] thead th:nth-child(7){width:100px}
+.ov [data-fen=comptes] thead th:nth-child(8){width:104px}
+.ov [data-fen=comptes] thead th:nth-child(9){width:52px}
+/* Plus étroit, les colonnes secondaires partent : les gestes restent. */
+@container (max-width:999px){.ov [data-fen=comptes] table{--fixe:580px}.ov [data-fen=comptes] :is(th,td):nth-child(3){display:none}}
+@container (max-width:879px){.ov [data-fen=comptes] table{--fixe:380px}.ov [data-fen=comptes] :is(th,td):is(:nth-child(4),:nth-child(6)){display:none}}
+@container (max-width:759px){.ov [data-fen=comptes] table{--fixe:256px}.ov [data-fen=comptes] :is(th,td):nth-child(5){display:none}}
+@container (max-width:579px){.ov [data-fen=comptes] table{--fixe:156px}.ov [data-fen=comptes] :is(th,td):nth-child(7){display:none}}
+/* Gestes : trois points, leur menu en verre au-dessus de la page. */
+.ov [data-fen=comptes] .gestes-cp{display:flex;justify-content:flex-end}
+.ov [data-fen=comptes] .gestes-cp>.action[aria-expanded=true]{anchor-name:--gestes-cp}
+.ov [data-fen=comptes] .menu-cp{position:fixed;position-anchor:--gestes-cp;inset:auto;top:anchor(bottom);right:anchor(right);margin:4px 0 0;border:0;background:none;position-try-fallbacks:flip-block}
+.ov [data-fen=comptes] .menu-cp .menu-option svg{flex:none;width:18px;height:18px}
 .ov [data-fen=comptes] td .action{height:26px;font-size:var(--t-corps,12px)}
 .ov [data-fen=comptes] tr.vide-f td{height:auto;padding:16px 20px;white-space:normal;color:rgb(var(--encre) / var(--opaque, .6))}
 .ov [data-fen=comptes] tr.vide-f:hover td{background:none}

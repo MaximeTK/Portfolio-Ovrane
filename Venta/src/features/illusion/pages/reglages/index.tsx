@@ -10,6 +10,7 @@ import { Confirmer, MarqueAdmin } from '../../dock/Panneau';
 import { NOM_LAPIS, type ProprietesPage } from '../liste';
 import { FENETRES_REGLAGES, useApparenceReglages } from './apparence';
 import { ReglagesLogiciel } from './logiciel';
+import { ReglagesCompte } from '../compte';
 import { useModeLogiciel } from '@/features/logiciel/contexte';
 import { useEchap, useGeste } from '../commun';
 import { FONDS } from '../documents/commun';
@@ -77,7 +78,7 @@ const GROUPES: Groupe[] = [
       ] },
       { titre: 'Inscriptions', champs: [
         { cle: 'inscription_adresse', libelle: 'Adresse des comptes créés', sorte: 'choix',
-          choix: [['secondaire', 'Une adresse Ovrane par site'], ['ovrane', 'Mon adresse Ovrane'], ['personnelle', 'Mon adresse personnelle']] },
+          choix: [['ovrane', 'Mon adresse Ovrane'], ['personnelle', 'Mon adresse personnelle']] },
         { cle: 'inscription_adresse_personnelle', libelle: 'Adresse personnelle', sorte: 'texte', placeholder: 'Celle du profil' },
         { cle: 'inscription_mot_de_passe', libelle: 'Mot de passe des comptes créés', sorte: 'choix',
           choix: [['genere', 'Généré par Ovrane pour chaque site'], ['fourni', 'Le mien, gardé dans Ovrane']] },
@@ -189,7 +190,7 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
   // Le groupe du lien, sinon celui de la dernière visite ; inconnu, le premier
   const [groupe, setGroupe] = useState(() => {
     const c = voulu ?? repris('reglages:groupe', '');
-    return c === 'apparence' || (logiciel && c === 'logiciel') || groupes.some((x) => x.cle === c) ? c : groupes[0].cle;
+    return c === 'compte' || c === 'apparence' || (logiciel && c === 'logiciel') || groupes.some((x) => x.cle === c) ? c : groupes[0].cle;
   });
   const [pieces, setPieces] = useState(() => repris<Piece[] | null>('reglages:pieces', null));
   useGarder('reglages', { lus, groupe, pieces });
@@ -385,12 +386,13 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
     </Champ>
   );
 
-  // Apparence et Logiciel, des groupes de la grande fenêtre hors du serveur
-  const g = GROUPES.find((x) => x.cle === groupe) ?? (groupe === 'logiciel' ? { cle: 'logiciel', titre: 'Logiciel' } : { cle: 'apparence', titre: 'Apparence' });
+  // Mon compte, Apparence, Logiciel : groupes hors du serveur d'Illusion
+  const g = GROUPES.find((x) => x.cle === groupe) ?? (groupe === 'logiciel' ? { cle: 'logiciel', titre: 'Logiciel' }
+    : groupe === 'compte' ? { cle: 'compte', titre: 'Mon compte' } : { cle: 'apparence', titre: 'Apparence' });
   const apparence = useApparenceReglages({ actif: groupe === 'apparence', dire });
-  // L'apparence et le logiciel valent pour tout Ovrane ; puis Illusion
+  // Compte, apparence et logiciel valent pour tout Ovrane ; puis Illusion
   const parties: [string, GroupeSommaire[]][] = [
-    ['Ovrane', [{ cle: 'apparence', titre: 'Apparence' }, ...(logiciel ? [{ cle: 'logiciel', titre: 'Logiciel' }] : [])]],
+    ['Ovrane', [{ cle: 'compte', titre: 'Mon compte' }, { cle: 'apparence', titre: 'Apparence' }, ...(logiciel ? [{ cle: 'logiciel', titre: 'Logiciel' }] : [])]],
     ['Illusion', groupes.map((x) => ({ cle: x.cle, titre: x.titre, admin: x.admin }))],
   ];
   // Tout s'enregistre seul : seule l'apparence garde son retour par défaut
@@ -407,7 +409,7 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
           }} />
       )}
       <CadreReglages parties={parties} groupe={groupe} choisir={setGroupe} ouvert={!!voulu} titre={g.titre} admin={g.admin} aide={g.aide} pied={pied}>
-        {groupe === 'apparence' ? apparence.corps : groupe === 'logiciel' ? <ReglagesLogiciel dire={dire} /> : groupe === 'entreprises' ? (
+        {groupe === 'compte' ? <ReglagesCompte dire={dire} /> : groupe === 'apparence' ? apparence.corps : groupe === 'logiciel' ? <ReglagesLogiciel dire={dire} /> : groupe === 'entreprises' ? (
           <>
             <SectionFiche titre={<>Collecte Sirene<MarqueAdmin /></>}><CorpsReglages champs={COLLECTE} r={entreprises} aide={prochainePage(curseur)} /></SectionFiche>
             <SectionFiche titre={<>Parser<MarqueAdmin /></>}><CorpsReglages champs={PARSER} r={entreprises} /></SectionFiche>

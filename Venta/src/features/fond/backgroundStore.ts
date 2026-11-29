@@ -24,13 +24,11 @@ export type Fond = 'organique' | 'bokeh' | 'degrade' | `photo:${string}`;
 // Les photos ne se choisissent plus : une photo gardée redevient le fond organique
 const fondConnu = (v: unknown): v is Fond => v === 'organique' || v === 'bokeh' || v === 'degrade';
 
-// Le logiciel démarre sans le fond organique ; les réglages le rallument
-let sansOrganique = false;
-const auDemarrage = (fond: Fond): Fond => (sansOrganique && fond === 'organique' ? 'bokeh' : fond);
-
 interface BackgroundState {
   currentPalette: ColorPalette;
   fond: Fond;
+  // Logiciel, sous le noir du hub : le profil attendu, puis sa première image
+  arrivee: 'profil' | 'image' | null;
   setBackground: (paletteId: string) => void;
   choisirFond: (paletteId: string) => void;
   essayerFond: (fond: Fond) => void;
@@ -63,9 +61,10 @@ function resolvePalette(paletteId: string): ColorPalette | undefined {
   return [1, 2, 3].map((n) => PALETTES.get(mots.slice(0, n).join('_'))).find(Boolean);
 }
 
-export const useBackgroundStore = create<BackgroundState>((set) => ({
+export const useBackgroundStore = create<BackgroundState>((set, get) => ({
   currentPalette: COLOR_PALETTES.default,
   fond: 'organique',
+  arrivee: null,
 
   // Le backend enregistre lui-même la préférence du fond qu'il demande
   setBackground: (paletteId) => {
@@ -90,7 +89,7 @@ export const useBackgroundStore = create<BackgroundState>((set) => ({
     posterJson('/api/preferences', { preference: 'fond', value: fond }).catch(() => {});
   },
 
-  resetBackground: () => set({ currentPalette: COLOR_PALETTES.default, fond: auDemarrage('organique') }),
+  resetBackground: () => set({ currentPalette: COLOR_PALETTES.default, fond: 'organique' }),
 
   // Préférences du profil de la session, sinon le fond par défaut
   loadPreference: async () => {
@@ -98,13 +97,12 @@ export const useBackgroundStore = create<BackgroundState>((set) => ({
       .catch(() => null);
     const id = data?.preferences?.backgroundColor;
     const fond = data?.preferences?.fond;
-    set({ currentPalette: (typeof id === 'string' && resolvePalette(id)) || COLOR_PALETTES.default, fond: auDemarrage(fondConnu(fond) ? fond : 'organique') });
+    set({ currentPalette: (typeof id === 'string' && resolvePalette(id)) || COLOR_PALETTES.default, fond: fondConnu(fond) ? fond : 'organique',
+      arrivee: get().arrivee ? 'image' : null });
   },
 }));
 
-/** Logiciel : à chaque démarrage, le fond organique laisse les seuls bokeh */
-export function demarrerSansOrganique() {
-  sansOrganique = true;
-  // Dégradé seul d'ici là : les bokeh naissent avec la teinte du profil lu.
-  useBackgroundStore.setState({ fond: 'degrade' });
+/** Logiciel : le dégradé attend le profil, dont le fond se pose tel quel */
+export function attendreProfil() {
+  useBackgroundStore.setState({ fond: 'degrade', arrivee: 'profil' });
 }

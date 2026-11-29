@@ -66,8 +66,9 @@ const hache = (a: number, b: number, c = 0) => {
 };
 
 /** Fond lancé : `lent`, une image sur deux ; `eveil`, bokeh nés ; `details`, coulisses */
+// `cache` : sous le noir du hub, posé d'un coup ; `peinte` : image à l'écran
 export function lancerFond(toile: HTMLCanvasElement, lirePalette: () => ColorPalette, actif: () => boolean, lent: () => boolean, eveil: () => boolean,
-  details: () => boolean): () => void {
+  details: () => boolean, cache: () => boolean, peinte: () => void): () => void {
   const ctx = toile.getContext('2d')!;
   // Bruit de valeur en 3D, lissé, entre -1 et 1, tiré d'une graine fixe
   let graine = 1234567;
@@ -82,7 +83,7 @@ export function lancerFond(toile: HTMLCanvasElement, lirePalette: () => ColorPal
       m(m(h3(X, Y, Z + 1), h3(X + 1, Y, Z + 1), u), m(h3(X, Y + 1, Z + 1), h3(X + 1, Y + 1, Z + 1), u), v), w);
   };
 
-  let W = 1, H = 1, k = 1, t = 0, t0 = -1, croit = 1;
+  let W = 1, H = 1, k = 1, t = 0, t0 = NaN, croit = 1;
   // L'œil et sa présence : effacé, sa protection s'estompe en 0,8 s
   let oeil: Rect = { x: 0, y: 0, w: 0, h: 0 }, present = false, vu = 0;
   // Bas de la barre de titre du logiciel ; sans elle, le haut reste net pour le menu
@@ -515,7 +516,9 @@ export function lancerFond(toile: HTMLCanvasElement, lirePalette: () => ColorPal
 
   const tour = (ms: number) => {
     anim = requestAnimationFrame(tour);
-    if (document.hidden || !actif()) return;
+    if (document.hidden) return;
+    // Éteint, seul le dégradé est à l'écran
+    if (!actif()) return peinte();
     // Sous les fenêtres d'une page, leur flou suit chaque image : une sur deux
     if (lent() && (sautee = !sautee)) return;
     const p = lirePalette();
@@ -524,7 +527,7 @@ export function lancerFond(toile: HTMLCanvasElement, lirePalette: () => ColorPal
       depuis = cible;
       cible = teinteDe(p);
       debutFondu = ms / 1000;
-      fondu = calme ? 1 : 0;
+      fondu = calme || cache() ? 1 : 0;
       sale = true;
     }
     if (fondu < 1) fondu = Math.min(1, (ms / 1000 - debutFondu) / FONDU);
@@ -553,20 +556,21 @@ export function lancerFond(toile: HTMLCanvasElement, lirePalette: () => ColorPal
     // Mouvement réduit : image fixe, redessinée quand la scène change
     if (calme) {
       const s = [+details(), +present, barre, oeil.x, oeil.y, oeil.w, ...[...lues.values()].flatMap((q) => [q.x, q.y, q.w, q.h])].join();
-      if (!sale && s === signe) return;
+      if (!sale && s === signe) return peinte();
       signe = s;
     }
     sale = false;
     t = calme ? 8 : ms / 1000;
     // Arrivée : au réveil du site, les bokeh naissent petits et grossissent
-    if (t0 < 0 && eveil()) t0 = t;
-    croit = calme ? 1 : t0 < 0 ? 0.02 : Math.max(0.02, 1 - Math.pow(1 - Math.min(1, (t - t0) / ARRIVEE), 3));
+    if (Number.isNaN(t0) && eveil()) t0 = cache() ? t - ARRIVEE : t;
+    croit = calme ? 1 : Number.isNaN(t0) ? 0.02 : Math.max(0.02, 1 - Math.pow(1 - Math.min(1, (t - t0) / ARRIVEE), 3));
     // Mouvement réduit : pas d'ondes, comme pour celles de l'œil
     if (!calme && voit) ecouter();
     ctx.setTransform(k, 0, 0, k, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     dessiner(calme);
+    peinte();
   };
   anim = requestAnimationFrame(tour);
 

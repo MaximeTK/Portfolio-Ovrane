@@ -1,17 +1,24 @@
 'use client';
 
-import { isValidElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { partiesIllusion, useUIStore } from '@/lib/uiStore';
+import { isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { partiesIllusion, retenirLocal, useUIStore } from '@/lib/uiStore';
+import { INDISPONIBLE } from '@/lib/messages';
+import { posterJson } from '@/lib/reseau';
 import { Verre } from '@/features/fenetres/Verre';
 import { revenirAuHub, useHub, useModeLogiciel } from '@/features/logiciel/contexte';
 import { FlechesHistoire, useBandeActive } from '@/features/logiciel/BandeLogiciel';
+import { deconnecterTout } from '@/features/logiciel/pont';
 import { lireApparence, useApparence } from '../apparence';
 import type { Compte } from '../api';
 import { useBarre } from '../dock/barre';
 import { retirerGarde } from '../dock/Dock';
 import { usePC } from '../dock/mode';
 import { useReduites, type Reduite, type SousOnglet } from '../dock/reduites';
+import { Action } from '../elements/Action';
+import { ChampZone } from '../elements/Champ';
 import { ICONES, ICONES_ADMIN } from '../elements/icones';
+import { Menu, useMenu } from '../elements/Menu';
+import { effacerBrouillons } from '../stockage';
 import { ADMINISTRATION, SLUG_LAPIS, titreDe } from '../pages/liste';
 import { initialesDe, useCompteOvrane } from '../pages/compte';
 import { DUREES, ecrire, mouvementReduit } from '../partage/glyphes';
@@ -62,8 +69,23 @@ const suivreEtroit = (f: () => void) => {
 };
 // Un doigt parti à moins de 32 px du bord gauche tire le tiroir
 const BORD = 32;
+// Section d'administration repliée, gardée dans ce navigateur
+const CLE_ADMIN = 'illusion:admin-replie';
+// Le journal des versions du logiciel
+const JOURNAL = 'https://github.com/MaximeTK/Ovrane-Bridge/releases';
+// Ce que le menu du compte envoie aux admins
+type Sorte = 'aide' | 'commentaire';
+type Sous = 'langue' | 'plus' | 'legal';
 
-// Barre latérale d'Illusion : pages ou onglets, puis mode, réglages, compte
+// Hors d'Illusion : par le logiciel dans le navigateur, sinon un nouvel onglet
+function ouvrirDehors(adresse: string) {
+  const url = new URL(adresse, window.location.origin);
+  const api = window.pywebview?.api;
+  if (api?.ouvrir_lien && url.origin === window.location.origin) void api.ouvrir_lien(url.href).catch(() => undefined);
+  else window.open(url.href, '_blank', 'noopener');
+}
+
+// Barre latérale d'Illusion : pages ou onglets, puis le compte et son menu
 export function BarreLaterale({ compte }: { compte: Compte }) {
   const ici = useUIStore((s) => partiesIllusion(s.page)?.slug);
   const logiciel = useModeLogiciel();
@@ -96,6 +118,17 @@ export function BarreLaterale({ compte }: { compte: Compte }) {
     void useCompteOvrane.getState().relire();
   }, []);
   const nom = lu?.pseudo || compte.pseudo || compte.email;
+  // eslint-disable-next-line @next/next/no-img-element
+  const avatar = lu?.photo ? <img className="bl-avatar" src={lu.photo} alt="" /> : <span className="bl-avatar" aria-hidden="true">{initialesDe(nom)}</span>;
+  // Aide ou commentaire demandé depuis le menu du compte
+  const [retour, setRetour] = useState<Sorte | null>(null);
+  const [adminReplie, setAdminReplie] = useState(() => {
+    try {
+      return localStorage.getItem(CLE_ADMIN) === 'true';
+    } catch {
+      return false;
+    }
+  });
   // Le logo et le nom mènent au tableau de bord ; de là, dans le logiciel, au hub
   const versHub = logiciel && ici === 'accueil';
   // Entrée par le hub : le logo et le nom s'écrivent, celui du centre parti
@@ -317,8 +350,16 @@ export function BarreLaterale({ compte }: { compte: Compte }) {
               {lien(...PAGES[0])}
               {lien('activite', ICONES.veilles)}
               {PAGES.slice(1).map(([slug, icone]) => lien(slug, icone))}
-              {compte.admin && <span className="bl-sep">Administration</span>}
-              {compte.admin && ADMINISTRATION.map((p) => lien(p.slug, ICONES_ADMIN[p.slug], p.titre))}
+              {compte.admin && (
+                <button type="button" className="bl-sep" aria-expanded={!adminReplie} title={`${rail ? 'Administration : ' : ''}${adminReplie ? 'Déplier' : 'Replier'}`}
+                  onClick={() => {
+                    retenirLocal(CLE_ADMIN, String(!adminReplie));
+                    setAdminReplie(!adminReplie);
+                  }}>
+                  <span className="bl-lib">Administration</span>{ICONES.chevron}
+                </button>
+              )}
+              {compte.admin && !adminReplie && ADMINISTRATION.map((p) => lien(p.slug, ICONES_ADMIN[p.slug], p.titre))}
             </nav>
           ) : (
             <div className="bl-defile">
@@ -388,16 +429,228 @@ export function BarreLaterale({ compte }: { compte: Compte }) {
             </div>
           )}
           <div className="bl-pied">
-            {lien('reglages', ICONES.curseurs)}
-            <LienIllusion vers="compte" className="bl-lien" title={rail ? nom : undefined} aria-current={ici === 'compte' ? 'page' : undefined} onClick={fermer}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {lu?.photo ? <img className="bl-avatar" src={lu.photo} alt="" /> : <span className="bl-avatar" aria-hidden="true">{initialesDe(nom)}</span>}
-              <span className="bl-lib">{nom}</span>
-            </LienIllusion>
+            <MenuCompte nom={nom} email={lu?.email || compte.email} avatar={avatar} rail={rail} logiciel={logiciel} fermerBarre={fermer}
+              ecrire={(sorte) => {
+                fermer();
+                setRetour(sorte);
+              }} />
           </div>
         </Verre>
       </div>
       {ouvert && <div className={`bl-voile${fermeture ? ' fermeture' : ''}`} aria-hidden="true" onClick={fermer} />}
+      {retour && <ModaleRetour sorte={retour} page={ici ?? ''} fermer={() => setRetour(null)} />}
     </>
+  );
+}
+
+// Le compte au pied de la barre : un clic ouvre son menu, au-dessus de sa ligne
+function MenuCompte({ nom, email, avatar, rail, logiciel, fermerBarre, ecrire }: {
+  nom: string; email: string; avatar: ReactNode; rail: boolean; logiciel: boolean; fermerBarre: () => void; ecrire: (sorte: Sorte) => void;
+}) {
+  const { ouvert, setOuvert, fermer, hote } = useMenu(true);
+  const bouton = useRef<HTMLButtonElement>(null);
+  // Ouvert au clavier, le focus va sur la première ligne
+  const clavier = useRef(false);
+  // Les sous-menus ouverts, du premier au plus profond
+  const [sous, setSous] = useState<Sous[]>([]);
+  // Sans ouvrir_lien, le logiciel chargerait la page à la place d'Illusion
+  const sansLien = logiciel && typeof window.pywebview?.api?.ouvrir_lien !== 'function';
+
+  // Échap rend le focus, les flèches parcourent ; posé avant celui de useMenu
+  useLayoutEffect(() => {
+    if (!ouvert) return;
+    const touche = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return bouton.current?.focus();
+      const ici = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const menu = ici?.closest<HTMLElement>('[role=menu]');
+      if (!ici || !menu || !hote.current?.contains(menu)) return;
+      const lignes = [...menu.querySelectorAll<HTMLElement>(':scope > .menu-liste > [role^=menuitem]')];
+      const i = lignes.indexOf(ici), de = menu.dataset.de as Sous | undefined;
+      let vise: HTMLElement | null | undefined;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const pas = e.key === 'ArrowDown' ? 1 : -1;
+        vise = lignes[i < 0 ? (pas > 0 ? 0 : lignes.length - 1) : (i + pas + lignes.length) % lignes.length];
+      } else if (e.key === 'Home' || e.key === 'End') vise = e.key === 'Home' ? lignes[0] : lignes.at(-1);
+      else if (e.key === 'ArrowRight' && ici.dataset.sous) {
+        ici.click();
+        requestAnimationFrame(() => hote.current?.querySelector<HTMLElement>(`[data-de=${ici.dataset.sous}] [role^=menuitem]`)?.focus());
+      } else if (e.key === 'ArrowLeft' && de) {
+        setSous((s) => s.slice(0, s.indexOf(de)));
+        vise = hote.current?.querySelector<HTMLElement>(`[data-sous=${de}]`);
+      } else return;
+      e.preventDefault();
+      vise?.focus();
+    };
+    document.addEventListener('keydown', touche, true);
+    return () => document.removeEventListener('keydown', touche, true);
+  }, [ouvert, hote]);
+
+  const choisir = (geste: () => void) => () => {
+    fermer();
+    geste();
+  };
+  const deconnecter = async () => {
+    if (logiciel) return deconnecterTout();
+    await posterJson('/api/auth/logout').catch(() => undefined);
+    effacerBrouillons();
+    window.location.assign('/connexion');
+  };
+  // Une ligne : au survol, seuls les sous-menus de son niveau restent ouverts
+  const ligne = (icone: ReactNode, libelle: string, geste: () => void, niveau: Sous[] = [], fin?: ReactNode, inactif?: string) => (
+    <button key={libelle} type="button" role="menuitem" className="menu-option" aria-disabled={inactif ? true : undefined} title={inactif}
+      onPointerEnter={() => setSous(niveau)} onClick={inactif ? undefined : choisir(geste)}>
+      {icone}<span>{libelle}</span>{fin && <span className="fin">{fin}</span>}
+    </button>
+  );
+  // Une page du site hors d'Illusion, la flèche de sortie au bout
+  const dehors = (adresse: string, libelle: string, niveau: Sous[]) =>
+    ligne(null, libelle, () => ouvrirDehors(adresse), niveau, ICONES.sortie, sansLien ? 'Mettez à jour Ovrane pour ouvrir cette page' : undefined);
+  const ouvreSous = (cle: Sous, niveau: Sous[], icone: ReactNode, libelle: string) => (
+    <button type="button" role="menuitem" className="menu-option" data-sous={cle} aria-haspopup="menu" aria-expanded={sous.includes(cle)}
+      onPointerEnter={() => setSous([...niveau, cle])} onClick={() => setSous([...niveau, cle])}>
+      {icone}<span>{libelle}</span><span className="fin">{ICONES.chevron}</span>
+    </button>
+  );
+  const sousMenu = (cle: Sous, libelle: string, lignes: ReactNode) => sous.includes(cle) && (
+    <Menu role="menu" aria-label={libelle} className="bl-menu bl-sous" data-de={cle} popover="manual"
+      ref={(m) => { if (m && !m.matches(':popover-open')) m.showPopover(); }}>
+      <div className="menu-liste">{lignes}</div>
+    </Menu>
+  );
+  const page = (vers: string, icone: ReactNode, libelle: string, recherche = '') => (
+    <LienIllusion vers={recherche ? `${vers}?${recherche}` : vers} role="menuitem" className="menu-option" onPointerEnter={() => setSous([])}
+      onClick={() => {
+        useReduites.getState().rouvrirPage(vers);
+        fermer();
+        fermerBarre();
+      }}>
+      {icone}<span>{libelle}</span>
+    </LienIllusion>
+  );
+
+  return (
+    <div ref={hote} className="bl-compte-hote" onBlur={(e) => ouvert && !e.currentTarget.contains(e.relatedTarget as Node | null) && fermer()}>
+      <button ref={bouton} type="button" className="bl-lien bl-compte" title={rail ? nom : undefined} aria-haspopup="menu" aria-expanded={ouvert}
+        onClick={(e) => {
+          clavier.current = e.detail === 0;
+          setSous([]);
+          setOuvert((o) => !o);
+        }}>
+        {avatar}
+        <span className="bl-lib">{nom}</span>
+        {ICONES.chevron}
+      </button>
+      {ouvert && (
+        <Menu role="menu" aria-label={`Compte ${email}`} className="bl-menu" popover="manual" tabIndex={-1}
+          ref={(m) => {
+            if (!m || m.matches(':popover-open')) return;
+            m.showPopover();
+            (clavier.current ? m.querySelector<HTMLElement>('[role^=menuitem]') : m)?.focus();
+          }}>
+          <div className="menu-liste">
+            <p className="bl-menu-tete" aria-hidden="true">{avatar}<span>{email}</span></p>
+            {page('reglages', ICONES.reglages, 'Paramètres', 'groupe=compte')}
+            {page('statistiques', ICONES.barres, 'Utilisation')}
+            {ouvreSous('langue', [], ICONES.globe, 'Langue')}
+            {ligne(ICONES.aide, 'Obtenir de l’aide', () => ecrire('aide'))}
+            {ligne(ICONES.bulle, 'Envoyer un commentaire', () => ecrire('commentaire'))}
+            {ouvreSous('plus', [], ICONES.info, 'En savoir plus')}
+            <hr className="bl-filet" />
+            {ligne(ICONES.offre, 'Voir le journal des modifications', () => ouvrirDehors(JOURNAL))}
+            <hr className="bl-filet" />
+            {ligne(ICONES.deconnexion, 'Se déconnecter', () => void deconnecter())}
+          </div>
+          {sousMenu('langue', 'Langue', (
+            <>
+              <button type="button" role="menuitemradio" aria-checked="true" className="menu-option" onClick={fermer}>
+                <span>Français</span><span className="fin">{ICONES.coche}</span>
+              </button>
+              <button type="button" role="menuitemradio" aria-checked="false" aria-disabled="true" className="menu-option" title="Bientôt">
+                <span>English</span>
+              </button>
+            </>
+          ))}
+          {sousMenu('plus', 'En savoir plus', (
+            <>
+              {dehors('/', 'À propos d’Ovrane', ['plus'])}
+              <hr className="bl-filet" />
+              {dehors('/confidentialite#conf-droits', 'Vos choix en matière de confidentialité', ['plus'])}
+              {ouvreSous('legal', ['plus'], null, 'Mentions légales')}
+            </>
+          ))}
+          {sousMenu('legal', 'Mentions légales', (
+            <>
+              {dehors('/confidentialite', 'Politique de confidentialité', ['plus', 'legal'])}
+              {dehors('/conditions', 'Conditions d’utilisation', ['plus', 'legal'])}
+            </>
+          ))}
+        </Menu>
+      )}
+    </div>
+  );
+}
+
+// Aide ou commentaire : le dessin de Confirmer, une zone de texte et Envoyer
+function ModaleRetour({ sorte, page, fermer }: { sorte: Sorte; page: string; fermer: () => void }) {
+  const boite = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  const [texte, setTexte] = useState('');
+  const [etat, setEtat] = useState<'' | 'envoi' | 'envoye'>('');
+  const [erreur, setErreur] = useState('');
+  // Modale : la page attend derrière, la saisie a le focus
+  useLayoutEffect(() => {
+    const d = boite.current;
+    if (!d) return;
+    d.showModal();
+    d.style.setProperty('--fw', `${d.offsetWidth}px`);
+    d.style.setProperty('--fh', `${d.offsetHeight}px`);
+    d.querySelector('textarea')?.focus();
+    return () => d.close();
+  }, []);
+  const envoyer = async () => {
+    if (!texte.trim() || etat === 'envoi') return;
+    setEtat('envoi');
+    setErreur('');
+    const res = await posterJson('/api/retours', { sorte, texte: texte.trim(), page }).catch(() => null);
+    const lu = await res?.json().catch(() => null);
+    if (res?.ok) return setEtat('envoye');
+    setEtat('');
+    setErreur(lu?.error || INDISPONIBLE);
+  };
+  return (
+    <Verre as="dialog" ref={boite} className="confirmer-f retour-f" aria-labelledby={`${id}t`}
+      onKeyDown={(e: React.KeyboardEvent) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        fermer();
+      }}
+      onCancel={(e: React.SyntheticEvent) => {
+        e.preventDefault();
+        fermer();
+      }}>
+      <span className="ouv-ligne" aria-hidden="true" />
+      <span className="ouv-ligne" aria-hidden="true" />
+      <h2 id={`${id}t`} className="confirmer-titre">{sorte === 'aide' ? 'Obtenir de l’aide' : 'Envoyer un commentaire'}</h2>
+      {etat === 'envoye' ? (
+        <p className="confirmer-detail" role="status">Message envoyé. Merci !</p>
+      ) : (
+        <form className="confirmer-champs" onSubmit={(e) => {
+          e.preventDefault();
+          void envoyer();
+        }}>
+          <ChampZone id={`${id}z`} libelle={sorte === 'aide' ? 'Votre question' : 'Votre commentaire'} rows={6} maxLength={4000} value={texte}
+            placeholder={sorte === 'aide' ? 'Ce qui bloque, sur quelle page…' : 'Une idée, un souci, une remarque…'} onChange={(e) => setTexte(e.target.value)} />
+          {erreur && <p role="alert" className="erreur-c">{erreur}</p>}
+        </form>
+      )}
+      <div className="confirmer-gestes">
+        {etat === 'envoye' ? <Action plein onClick={fermer}>Fermer</Action> : (
+          <>
+            <Action onClick={fermer}>Annuler</Action>
+            <Action plein disabled={!texte.trim() || etat === 'envoi'} onClick={() => void envoyer()}>Envoyer</Action>
+          </>
+        )}
+      </div>
+    </Verre>
   );
 }
