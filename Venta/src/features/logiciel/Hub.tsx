@@ -42,19 +42,18 @@ const BRIQUES = ([
   // Elles sortent de l'œil vers leur place
   { cle, nom, ouverte: cle === 'illusion', style: { '--x': x, '--y': y, '--sx': 0.45 * x, '--sy': 0.45 * y, '--d': d } as CSSProperties }
 ));
-const HEXA = '0,-60.3 37.8,-31.6 37.8,31.6 0,60.3 -37.8,31.6 -37.8,-31.6';
+const HEXA = '0,-61.07 37.8,-31.51 37.8,31.51 0,61.07 -37.8,31.51 -37.8,-31.51';
 const DANS = 'ph-ok ph-fond ph-illusion';
 // Fenêtres posées, le logo du centre passe à la barre ; au retour, plus de logo
 const SANS_LOGO = `${DANS} ph-sans-logo`;
 const PHASES: Record<PhaseHub, string> = {
   ok: 'ph-ok', fond: 'ph-ok ph-fond', hub: 'ph-ok ph-fond ph-hub', ouvre: 'ph-ok ph-fond ph-hub ph-ouvre',
-  barre: DANS, fenetres: DANS, colle: DANS, passe: SANS_LOGO, brique: SANS_LOGO, rend: SANS_LOGO, revient: SANS_LOGO,
+  barre: DANS, fenetres: DANS, colle: DANS, passe: SANS_LOGO, brique: SANS_LOGO,
   ecarte: SANS_LOGO, ferme: SANS_LOGO, depart: SANS_LOGO, retour: 'ph-ok ph-fond ph-retour ph-sans-logo', efface: 'ph-ok ph-fond ph-retour ph-efface',
 };
 // Étapes minutées de l'entrée et du retour : la suivante, après combien de ms
 const SUITE: Partial<Record<PhaseHub, [PhaseHub, number]>> = {
   barre: ['fenetres', 550], fenetres: ['colle', 400], colle: ['passe', 360],
-  rend: ['revient', 400], revient: ['ecarte', 450],
   ecarte: ['ferme', 360], ferme: ['depart', 360], depart: ['retour', 400], retour: ['efface', 780], efface: ['hub', 450],
 };
 

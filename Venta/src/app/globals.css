@@ -104,13 +104,30 @@ body {
   background: linear-gradient(180deg, var(--fond-haut), var(--fond-bas));
 }
 
-/* Arc-en-ciel : ses couleurs tournent lentement, comme ses lumières */
+/* Arc-en-ciel : le dégradé du logo d'Ovrane défile lentement, comme ses lumières */
 .fond-degrade.arc {
-  background: linear-gradient(160deg, #3a0f52, #0f2c66 25%, #0a4f45 50%, #57480a 75%, #5c1430);
+  background: linear-gradient(180deg, #24214f, #003b42 20%, #2b4c3d 40%, #474d2a 60%, #482547 80%, #24214f) 0 0 / 100% 300vh repeat-y;
   animation: arc-tourne 60s linear infinite;
 }
 
 @keyframes arc-tourne {
+  to {
+    background-position: 0 300vh;
+  }
+}
+
+/* Thème clair : l'arc-en-ciel d'avant le logo, qui tourne de teinte */
+:root:is([data-theme="givre"], [data-theme="clair"]) .fond-degrade.arc {
+  background: linear-gradient(160deg, #3a0f52, #0f2c66 25%, #0a4f45 50%, #57480a 75%, #5c1430);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:is([data-theme="givre"], [data-theme="clair"]) .fond-degrade.arc {
+    animation-name: arc-teinte;
+  }
+}
+
+@keyframes arc-teinte {
   to {
     filter: hue-rotate(360deg);
   }
@@ -993,3 +1010,20 @@ div:has(> div > form textarea[aria-label="Question"])::after {
     scroll-behavior: auto !important;
   }
 }
+
+/* Œil « Prêt » : la texture tourne sur le compositeur, sous des masques fixes */
+.texture-oeil{position:absolute;left:50%;top:50%;width:min(100cqw,100cqh * 100 / 120.6);aspect-ratio:100/140;translate:-50% -50%;pointer-events:none;opacity:0;transition:opacity .5s}
+.texture-oeil.allumee{opacity:1}
+.texture-oeil i,.texture-oeil .t-pupille{position:absolute;inset:0}
+.texture-oeil i{mask:var(--masque) 0 0/100% 100% no-repeat}
+.texture-oeil .t-pupille{transition:transform .15s ease-out}
+.texture-oeil :is(.t-ext,.t-halo){transition:scale .15s ease-out}
+.texture-oeil b{position:absolute;background:url("/assets/ovrane-texture.jpg") 0 0/100% 100%;will-change:transform;animation:texture-oeil 14s linear infinite}
+.texture-oeil :is(.t-ext,.t-halo) b{left:-41%;top:.357%;width:182%;height:99.29%}
+.texture-oeil :is(.t-pup,.t-pup-halo) b{left:26.275%;top:33.41%;width:47.45%;height:33.18%}
+.texture-oeil :is(.t-halo,.t-pup-halo){opacity:.6}
+.texture-oeil .t-ext{--masque:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -70 100 140'%3E%3Cpolygon points='0,-61.07 37.8,-31.51 37.8,31.51 0,61.07 -37.8,31.51 -37.8,-31.51' fill='none' stroke='%23fff' stroke-width='13.18'/%3E%3C/svg%3E")}
+.texture-oeil .t-halo{--masque:url("/assets/oeil-halo-ext.png")}
+.texture-oeil .t-pup{--masque:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -70 100 140'%3E%3Cpolygon points='0,-16.925 9.75,-9.225 9.75,9.225 0,16.925 -9.75,9.225 -9.75,-9.225' fill='none' stroke='%23fff' stroke-width='9.875'/%3E%3C/svg%3E")}
+.texture-oeil .t-pup-halo{--masque:url("/assets/oeil-halo-pup.png")}
+@keyframes texture-oeil{to{transform:rotate(1turn)}}

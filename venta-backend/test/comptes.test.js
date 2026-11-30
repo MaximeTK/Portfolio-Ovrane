@@ -98,6 +98,18 @@ test('inscription ouverte : conditions, adresse non jetable et preuve de travail
   });
 });
 
+test('le nom donné à l\'inscription devient le pseudo, sans accents ; pris, il reçoit un suffixe', async () => {
+  await avecBrevo(async () => {
+    const corps = { password: 'un-mot-de-passe-long' };
+    const premier = await inscrire({ ...corps, email: 'elodie@exemple.fr', nom: '  Élodie   Martin ' });
+    assert.equal(premier.json.compte?.pseudo, 'Elodie Martin', JSON.stringify(premier.json));
+    const second = await inscrire({ ...corps, email: 'elodie.bis@exemple.fr', nom: 'Élodie Martin' });
+    assert.match(second.json.compte?.pseudo ?? '', /^Elodie Martin \d{4}$/, JSON.stringify(second.json));
+    const sans = await inscrire({ ...corps, email: 'sans.nom@exemple.fr', nom: { pseudo: 'x' } });
+    assert.equal(sans.json.compte?.pseudo, 'sansnom', JSON.stringify(sans.json));
+  });
+});
+
 test('vérification par code : 5 essais, 30 minutes, un nouvel envoi annule l\'ancien ; renvois espacés d\'une minute, 3 par heure', async () => {
   await avecBrevo(async (mails) => {
     const inscrit = await inscrire({ email: 'codee@exemple.fr', password: 'un-mot-de-passe-long' });

@@ -15,8 +15,10 @@ import { message } from '../../elements/format';
 export const FENETRES_REGLAGES: Record<string, DefFenetre> = { reglages: { mini: [540, 320], pref: [780, 420], flot: [900, 600] } };
 
 const PALETTES = Object.values(COLOR_PALETTES);
-// L'arc-en-ciel montre toutes ses couleurs, pas celles qu'il prête au verre
-const ARC = 'linear-gradient(135deg,#ff4d4d,#ffb31a,#f5f53d,#3dff7a,#2ee6ff,#5c6bff,#c04dff)';
+// L'arc-en-ciel montre le dégradé du logo, pas les teintes qu'il prête au verre
+const ARC = 'linear-gradient(135deg,#ec99e9,#fbd0b5,#e3f58b,#a9f6d1,#8aebf5,#b5b8f1)';
+// En thème clair, l'arc-en-ciel d'avant le logo
+const ARC_CLAIR = 'linear-gradient(135deg,#ff4d4d,#ffb31a,#f5f53d,#3dff7a,#2ee6ff,#5c6bff,#c04dff)';
 const nomFond = (f: Fond) => (f === 'organique' ? 'Organique' : f === 'bokeh' ? 'Bokeh' : 'Dégradé');
 
 // Une bascule à deux choix, à droite de sa ligne
@@ -105,7 +107,7 @@ export function useApparenceReglages({ actif, dire }: { actif: boolean; dire: Di
             <div className="palettes" role="radiogroup" aria-label="Palettes">
               {PALETTES.map((p) => (
                 <label key={p.id} className="choix palette" title={p.name}
-                  style={{ background: p.arc ? ARC : `linear-gradient(135deg,${p.lumiere} 0 22%,${p.bottomColor} 22% 62%,${p.topColor} 62%)` }}>
+                  style={{ background: p.arc ? (teinte === 'clair' ? ARC_CLAIR : ARC) : `linear-gradient(135deg,${p.lumiere} 0 22%,${p.bottomColor} 22% 62%,${p.topColor} 62%)` }}>
                   <input type="radio" name="palette" className="cache" aria-label={p.name} checked={p.id === palette.id}
                     onChange={() => useBackgroundStore.getState().setBackground(p.id)} />
                 </label>

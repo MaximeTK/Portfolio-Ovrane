@@ -53,6 +53,8 @@
 .ov [data-fen=jobboards] .jb-c.j-crees{grid-template-columns:32px minmax(0,1fr) auto auto;grid-template-areas:"h id id id" "etat etat cp sw";cursor:default}
 .ov [data-fen=jobboards] .jb-c>.jb-copier{grid-area:cp}
 .ov [data-fen=jobboards] .jb-c>.jb-oublier{grid-area:sw}
+/* Son état de récupération passe avant l'entreprise, qui se replie. */
+.ov [data-fen=jobboards] .j-crees>.jb-etat>span:not(.jb-dom){flex:none}
 /* Liste étroite : une rangée par compte, sans cadre. */
 @container liste (max-width:479px){
   .ov [data-fen=jobboards] .jb-grille{grid-template-columns:minmax(0,1fr);gap:0;padding:0}
@@ -122,6 +124,8 @@
 .ov.trame .jb-fiche .jb-masquer:hover{border-color:var(--primaire);background:none;color:var(--primaire)}
 /* Mode de connexion : la liste à droite de sa rangée, à sa largeur. */
 .ov .jb-fiche .jb-choix{flex:0 1 auto;width:auto;min-width:0;margin-left:auto}
+/* Compte lié : la liste à chercher, à droite comme le mode. */
+.ov .jb-fiche .liste-f .choix-hote{flex:0 1 260px;min-width:0;margin-left:auto}
 
 /* Admin : la clé du modèle qui part, puis le lien vers le catalogue. */
 .ov .jb-admin .jb-cle{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;margin:-4px 0 14px}

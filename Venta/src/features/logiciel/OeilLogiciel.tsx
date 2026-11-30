@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Confirmer } from '@/features/illusion/dock/Panneau';
+import { PUPILLE } from '@/features/oeil/HexagonalAnimation';
 import { ABSENT, pont, poser, useLogiciel, type EtatLogiciel } from './pont';
 import './oeil.css';
 
 // Les états de l'œil, ceux de l'icône près de l'horloge
 const ETATS = {
   connexion: { couleur: '#333333', libelle: 'Connexion au serveur…', trait: 'o-dort', oeil: '', regard: '', lueur: false },
-  pret: { couleur: '#93F4FF', libelle: 'Prêt', trait: '', oeil: 'o-appel', regard: '', lueur: true },
+  pret: { couleur: 'transparent', libelle: 'Prêt', trait: '', oeil: '', regard: '', lueur: false },
   marche: { couleur: '#ffffff', libelle: 'En marche', trait: '', oeil: '', regard: 'o-regard', lueur: true },
   attente: { couleur: '#FFF58D', libelle: "En attente d'offres", trait: '', oeil: 'o-souffle', regard: '', lueur: true },
   erreur: { couleur: '#FF4B4B', libelle: 'Serveur injoignable', trait: '', oeil: '', regard: '', lueur: true },
@@ -19,9 +20,10 @@ const MAJ = {
   finie: { couleur: '#CEFF54', libelle: 'Mise à jour terminée, redémarrage…' },
 } as const;
 // Givre : sur le fond pâli, des néons plus soutenus ; le blanc prend l'encre
-const GIVRE: Record<string, string> = { '#ffffff': '#1c1b1f', '#93F4FF': '#14A5B8', '#FFF58D': '#B89300', '#FF4B4B': '#D93636', '#FFAE45': '#D9770B', '#CEFF54': '#6AA800' };
+const GIVRE: Record<string, string> = { '#ffffff': '#1c1b1f', '#FFF58D': '#B89300', '#FF4B4B': '#D93636',
+  '#FFAE45': '#D9770B', '#CEFF54': '#6AA800' };
 const FLASH_MS = 3200;
-const HEXA = '0,-60.3 37.8,-31.6 37.8,31.6 0,60.3 -37.8,31.6 -37.8,-31.6';
+const HEXA = '0,-61.07 37.8,-31.51 37.8,31.51 0,61.07 -37.8,31.51 -37.8,-31.51';
 const DETAIL_PROFIL =
   "Profil identique : tous vos cookies, sessions comprises, et votre historique sont copiés ; vos sites vous reconnaissent. Un site peut vous déconnecter s'il voit votre session ailleurs. Mots de passe et cartes restent chez vous.";
 
@@ -88,6 +90,10 @@ export function OeilLogiciel() {
       const pupille = q('pupille');
       pupille.setAttribute('class', maj ? '' : e.regard);
       pupille.style.transform = s.etat === 'pret' && !maj ? `translate(${s.rx}px, ${s.ry}px) scale(.25)` : 'scale(.25)';
+      // Prêt : la texture tourne sur son calque ; sa pupille suit celle du dessin
+      const texture = b.querySelector<HTMLElement>('.texture-oeil')!;
+      texture.classList.toggle('allumee', s.etat === 'pret' && !maj);
+      texture.querySelector<HTMLElement>('.t-pupille')!.style.transform = s.etat === 'pret' && !maj ? `translate(${s.rx}%, ${s.ry / 1.4}%)` : '';
       // Pendant le téléchargement, le logo à demi éteint se rallume par le bas
       const telecharge = vu.maj === 'en_cours';
       const part = Math.max(0, Math.min(100, vu.progression || 0)) / 100;
@@ -139,6 +145,7 @@ export function OeilLogiciel() {
       s.rx = Math.min(Math.abs(dx) / portee, 1) * 9 * Math.sign(dx);
       s.ry = Math.min(Math.abs(dy) / portee, 1) * 18 * Math.sign(dy);
       b.querySelector<SVGElement>('[data-o="pupille"]')!.style.transform = `translate(${s.rx}px, ${s.ry}px) scale(.25)`;
+      b.querySelector<HTMLElement>('.t-pupille')!.style.transform = `translate(${s.rx}%, ${s.ry / 1.4}%)`;
     };
     window.addEventListener('mousemove', suivre);
     return () => window.removeEventListener('mousemove', suivre);
@@ -162,7 +169,7 @@ export function OeilLogiciel() {
             </clipPath>
             <mask id="oeil-hors-logo" maskUnits="userSpaceOnUse" x="-1000" y="-1000" width="2000" height="2000">
               <rect x="-1000" y="-1000" width="2000" height="2000" fill="#fff" />
-              <polygon points={HEXA} fill="#000" stroke="#000" strokeWidth="13" />
+              <polygon points={HEXA} fill="#000" stroke="#000" strokeWidth="13.18" />
             </mask>
           </defs>
           {/* Les ondes passent sous le logo : le masque les efface sur sa surface */}
@@ -173,14 +180,23 @@ export function OeilLogiciel() {
           </g>
           <g data-o="fond">
             <g id="oeil-corps" data-o="corps">
-              <polygon data-o="exterieur" className="o-ext o-dort" points={HEXA} strokeWidth="13" style={{ stroke: '#333' }} />
+              <polygon data-o="exterieur" className="o-ext o-dort" points={HEXA} strokeWidth="13.18" style={{ stroke: '#333' }} />
               <g data-o="pupille" style={{ transform: 'scale(.25)' }}>
-                <polygon data-o="interieur" className="o-dort" points="0,-67 42,-35 42,35 0,67 -42,35 -42,-35" strokeWidth="40" style={{ stroke: '#333', transition: 'stroke .5s' }} />
+                <polygon data-o="interieur" className="o-dort" points={PUPILLE} strokeWidth="39.5" style={{ stroke: '#333', transition: 'stroke .5s' }} />
               </g>
             </g>
           </g>
           <use data-o="plein" href="#oeil-corps" clipPath="url(#oeil-remplissage)" style={{ display: 'none' }} />
         </svg>
+        {/* Prêt : la texture tourne seule sur le compositeur, sous des masques fixes */}
+        <span className="texture-oeil" aria-hidden="true">
+          <i className="t-halo"><b /></i>
+          <i className="t-ext"><b /></i>
+          <span className="t-pupille">
+            <i className="t-pup-halo"><b /></i>
+            <i className="t-pup"><b /></i>
+          </span>
+        </span>
       </span>
       <span ref={statut} className="sr-only" role="status" />
     </div>

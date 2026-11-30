@@ -23,10 +23,13 @@
 .hub-oeil .oeil-l .o-onde{stroke-width:4}
 .hub.gris .oeil-l :is([data-o=exterieur],[data-o=interieur]){stroke:#2a2a2e !important;animation:none !important;filter:none !important}
 .hub.gris .oeil-l [data-o=corps]{animation:none !important}
+.hub.gris .oeil-l .texture-oeil{opacity:0}
 .hub.bat .oeil-l [data-o=pupille]{animation:hub-battement .7s cubic-bezier(.3,0,.2,1)}
 @keyframes hub-battement{0%,100%{transform:scale(.25)}30%{transform:scale(.36)}}
+.hub.bat .oeil-l .t-pupille{animation:hub-battement-t .7s cubic-bezier(.3,0,.2,1)}
+@keyframes hub-battement-t{30%{scale:1.44}}
 .hub.survol .hub-oeil{opacity:0;scale:.9;pointer-events:none}.hub-comete{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-.hub-comete polygon{fill:none;stroke:#fff;stroke-width:13;stroke-dasharray:.13 .87;opacity:0}
+.hub-comete polygon{fill:none;stroke:#fff;stroke-width:13.18;stroke-dasharray:.13 .87;opacity:0}
 /* Tant que tout se charge, la comète tourne ; tout chargé, elle boucle */
 .hub.ph-ok:not(.charge) .hub-comete polygon{opacity:1}
 .hub.charge.ph-ok:not(.ph-fond) .hub-comete polygon{animation:hub-boucle .5s cubic-bezier(.4,0,.2,1) forwards}
@@ -90,15 +93,15 @@
 .hub-illusion:not(.dedans){opacity:0;pointer-events:none}
 .hub-illusion.ph-barre .barre-place:not(.tiroir,[data-tire])>.barre-laterale{animation:hub-barre .55s cubic-bezier(.3,.7,.2,1) backwards}
 .hub-illusion.ph-barre .dock [data-fen]{visibility:hidden}
-/* Logo et nom de la barre : seulement une fois celui du centre parti */
-.hub-illusion:not(.ph-brique) .barre-laterale .bl-tete>*{opacity:0;transition:opacity .45s cubic-bezier(.4,0,.2,1)}
+/* Logo et nom de la barre : celui du centre parti, et jusqu'au départ de la barre */
+.hub-illusion:not(.ph-brique,.ph-ecarte,.ph-ferme,.ph-depart) .barre-laterale .bl-tete>*{opacity:0;transition:opacity .45s cubic-bezier(.4,0,.2,1)}
 /* Au retour, les fenêtres refermées, la barre repart à gauche */
 .hub-illusion.ph-depart .barre-place:not(.tiroir,[data-tire])>.barre-laterale{animation:hub-barre-sortie .35s cubic-bezier(.4,0,1,1) forwards}
 @keyframes hub-barre{from{transform:translateX(calc(-100% - 24px))}}
 @keyframes hub-barre-sortie{to{transform:translateX(calc(-100% - 24px))}}
 /* Au départ, filets et poignées du dock s'effacent ; l'entrée les rend */
-.hub-illusion:is(.ph-rend,.ph-revient,.ph-ecarte,.ph-ferme,.ph-depart) .separateur{opacity:0;transition:opacity .2s}
-.hub-illusion:is(.ph-rend,.ph-revient) .dock>[data-fen]:is([data-bord-g],[data-bord-h]){animation:hub-sans-filet .2s forwards}
-.hub-illusion:is(.ph-ecarte,.ph-ferme,.ph-depart) .dock>[data-fen]:is([data-bord-g],[data-bord-h]){border-color:transparent !important}
+.hub-illusion:is(.ph-ecarte,.ph-ferme,.ph-depart) .separateur{opacity:0;transition:opacity .2s}
+.hub-illusion.ph-ecarte .dock>[data-fen]:is([data-bord-g],[data-bord-h]){animation:hub-sans-filet .2s forwards}
+.hub-illusion:is(.ph-ferme,.ph-depart) .dock>[data-fen]:is([data-bord-g],[data-bord-h]){border-color:transparent !important}
 @keyframes hub-sans-filet{to{border-color:transparent}}
 @media (prefers-reduced-motion:reduce){.hub *,.hub-illusion .barre-laterale,.hub-illusion .bl-tete *{animation-duration:1ms !important;animation-delay:0s !important;transition-duration:1ms !important}}

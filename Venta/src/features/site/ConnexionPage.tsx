@@ -16,7 +16,7 @@ type Compte = { pseudo: string; email: string; emailVerifie?: boolean };
 // Compte Google ou Microsoft dont l'adresse a déjà un compte Ovrane
 type Lien = { jeton: string; adresse: string; fournisseur: string };
 
-const VIDES = { identifier: '', email: '', password: '', code: '' };
+const VIDES = { identifier: '', nom: '', email: '', password: '', code: '' };
 const TITRES: Record<Mode, string> = {
   login: 'Connexion', register: 'Créer un compte', oubli: 'Mot de passe oublié', reinit: 'Nouveau mot de passe', code: 'Double authentification', lier: 'Rattacher le compte',
 };
@@ -202,7 +202,7 @@ export function ConnexionPage({ sendAuth, utilisateur, reinit, finirReinit, reli
 
   const envoyer = (e: React.FormEvent) => {
     e.preventDefault();
-    const { identifier, email, password, code } = champs;
+    const { identifier, nom, email, password, code } = champs;
     agir(async () => {
       if (mode === 'oubli') {
         await poster('/api/auth/oubli', { email });
@@ -234,7 +234,8 @@ export function ConnexionPage({ sendAuth, utilisateur, reinit, finirReinit, reli
           setMode('code');
         }
       } else {
-        await sendAuth('register', { email, password, conditions: true });
+        // Le nom devient le pseudo du compte, montré dans la barre d'Illusion
+        await sendAuth('register', { nom, email, password, conditions: true });
         setAttente(ECART_RENVOI);
         setInfo(`Un code vient de partir vers ${email}. Il vaut 30 minutes ; le lien du même e-mail, 24 heures.`);
       }
@@ -367,6 +368,7 @@ export function ConnexionPage({ sendAuth, utilisateur, reinit, finirReinit, reli
               <Champ label="E-mail" type="email" value={champs.identifier} onChange={changer('identifier')} autoComplete="username" />
             )}
             {mode === 'lier' && <input type="text" autoComplete="username" value={lien?.adresse ?? ''} readOnly hidden />}
+            {mode === 'register' && <Champ label="Nom" value={champs.nom} onChange={changer('nom')} autoComplete="name" maxLength={60} />}
             {(mode === 'register' || mode === 'oubli') && (
               <Champ label="E-mail" type="email" value={champs.email} onChange={changer('email')} autoComplete="email" />
             )}

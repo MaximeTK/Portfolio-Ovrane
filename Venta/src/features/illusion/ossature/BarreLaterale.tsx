@@ -109,7 +109,7 @@ export function BarreLaterale({ compte }: { compte: Compte }) {
   // La maison mène à l'accueil d'Ovrane : le hub du logiciel, sinon celui du site
   const accueil = () => {
     fermer();
-    if (logiciel) revenirAuHub();
+    if (logiciel) revenirAuHub(pc && disposition !== 'ecart');
     else useUIStore.getState().setPage(null);
   };
   // Pseudo et photo du compte Ovrane, relus quand la page Compte les change
@@ -334,7 +334,7 @@ export function BarreLaterale({ compte }: { compte: Compte }) {
           {!bande && outils}
           <div className="bl-tete">
             {versHub ? (
-              <button type="button" className="bl-marque" title="Ovrane" aria-label="Illusion : revenir à Ovrane" onClick={() => { fermer(); revenirAuHub(); }}>
+              <button type="button" className="bl-marque" title="Ovrane" aria-label="Illusion : revenir à Ovrane" onClick={() => { fermer(); revenirAuHub(pc && disposition !== 'ecart'); }}>
                 {LOGO}<span className="bl-titre">Illusion</span>
               </button>
             ) : (

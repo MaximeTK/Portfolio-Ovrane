@@ -548,6 +548,11 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
       els[id] = el;
       // Une fenêtre reprise prend l'état gardé, flottante ou rangée
       const f = etat(id);
+      // Mode fixe : une flottante gardée, hors dialogue, revient rangée
+      if (f.flot && !o.libre() && el.dataset.flottante === undefined) {
+        rentrer(f, el);
+        f.deplacee = f.tiree = false;
+      }
       el.style.zIndex = f.z;
       if (!f.flot) {
         delete el.dataset.flot;
@@ -1172,10 +1177,17 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     const avant = memoire;
     charger(id);
     reprendre(avant);
+    // Mode fixe : toute flottante, hors dialogue, glisse de sa place à son rang
+    const depuis: Record<string, Zone> = {};
     for (const k in els) {
       const el = els[k];
       if (!el) continue;
       const f = etat(k);
+      if (f.flot && !o.libre() && el.dataset.flottante === undefined) {
+        depuis[k] = { ...f.flot };
+        rentrer(f, el);
+        f.deplacee = f.tiree = false;
+      }
       el.style.zIndex = f.z;
       if (!f.flot) {
         delete el.dataset.flot;
@@ -1185,7 +1197,7 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
       poser(el, f.flot);
     }
     montrerRemise(memoire.change);
-    ranger(true);
+    ranger(true, { depuis });
   };
 
   return {

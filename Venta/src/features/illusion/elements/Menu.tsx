@@ -119,8 +119,9 @@ const plat = (texte: string) => texte.normalize('NFD').replace(/[̀-ͯ]/g, '').t
 
 // Choix unique à chercher : on tape, la liste se resserre ; clic ou Entrée choisit
 // `libre` : le texte tapé se choisit aussi, en tête, comme « contient »
-export function ChoixCherche({ id, libelle, valeur, options, choisir, disabled, libre }: {
-  id: string; libelle: string; valeur: string; options: OptionChoix[]; choisir: (valeur: string) => void; disabled?: boolean; libre?: boolean;
+// `nu` : sans libellé au-dessus, la rangée qui le porte le nomme
+export function ChoixCherche({ id, libelle, valeur, options, choisir, disabled, libre, nu }: {
+  id: string; libelle: string; valeur: string; options: OptionChoix[]; choisir: (valeur: string) => void; disabled?: boolean; libre?: boolean; nu?: boolean;
 }) {
   const [q, setQ] = useState('');
   // Le champ a la main : il montre la saisie, la valeur choisie passe en aide
@@ -145,12 +146,11 @@ export function ChoixCherche({ id, libelle, valeur, options, choisir, disabled, 
   useEffect(() => {
     if (ouvert) document.getElementById(`${id}-o${vise}`)?.scrollIntoView({ block: 'nearest' });
   }, [id, ouvert, vise]);
-  return (
-    <Champ pour={id} libelle={libelle}>
+  const champ = (
       <div className="choix-hote">
         <input
           id={id} className={`saisie${ouvert ? ' ouvert' : ''}`} type="text" role="combobox" autoComplete="off" maxLength={LIMITES.ligne} disabled={disabled} title={courant}
-          placeholder={courant || 'Chercher…'} value={main ? q : courant} aria-autocomplete="list" aria-expanded={ouvert && trouves.length > 0}
+          aria-label={nu ? libelle : undefined} placeholder={courant || 'Chercher…'} value={main ? q : courant} aria-autocomplete="list" aria-expanded={ouvert && trouves.length > 0}
           aria-controls={`${id}-liste`} aria-activedescendant={ouvert && trouves[vise] ? `${id}-o${vise}` : undefined}
           onFocus={() => {
             setMain(true);
@@ -198,6 +198,6 @@ export function ChoixCherche({ id, libelle, valeur, options, choisir, disabled, 
           </Menu>
         )}
       </div>
-    </Champ>
   );
+  return nu ? champ : <Champ pour={id} libelle={libelle}>{champ}</Champ>;
 }

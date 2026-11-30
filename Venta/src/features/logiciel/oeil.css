@@ -1,6 +1,6 @@
 /* L'œil du logiciel Ovrane, porté de sa page locale à la taille de l'emblème */
 .oeil-hote{position:relative;width:44px;height:44px;margin:0 auto}
-.oeil-l{width:44px;height:44px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center;transition:transform .2s ease-out}
+.oeil-l{position:relative;container-type:size;width:44px;height:44px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center;transition:transform .2s ease-out}
 .oeil-l:hover{transform:scale(1.05)}
 .oeil-l[aria-disabled="true"]{cursor:default}
 .oeil-l:focus-visible{outline:2px solid #fff;outline-offset:3px}
@@ -11,8 +11,6 @@
 .oeil-l [data-o="pupille"]{transform-box:fill-box;transform-origin:50% 50%;transition:transform .15s ease-out}
 .oeil-l .o-dort{animation:oeil-respire 5s ease-in-out infinite}
 @keyframes oeil-respire{0%,100%{stroke:#333}50%{stroke:#A9A9A9}}
-.oeil-l .o-appel{animation:oeil-appel 1.4s ease-in-out infinite}
-@keyframes oeil-appel{0%,100%{opacity:1}50%{opacity:.45}}
 .oeil-l .o-regard{animation:oeil-regard 3.2s linear infinite}
 @keyframes oeil-regard{0%,22%{transform:translate(9px,18px) scale(.25)}25%,47%{transform:translate(-9px,18px) scale(.25)}50%,72%{transform:translate(9px,-18px) scale(.25)}75%,97%{transform:translate(-9px,-18px) scale(.25)}100%{transform:translate(9px,18px) scale(.25)}}
 .oeil-l .o-souffle{animation:oeil-souffle 3s ease-in-out infinite}
@@ -39,4 +37,4 @@
 /* La lueur de l'œil dans les thèmes sombres, jamais dans les clairs */
 .ov:not(.sans-lueur) .oeil-l .o-lueur{filter:url(#oeil-lueur) !important}
 .oeil-refus{position:absolute;top:100%;left:50%;transform:translateX(-50%);width:max-content;max-width:320px;margin-top:4px;font-size:13px;color:#FF4B4B;text-align:center}
-@media (prefers-reduced-motion:reduce){.oeil-l .o-dort,.oeil-l .o-appel,.oeil-l .o-regard,.oeil-l .o-souffle{animation:none}.oeil-l .o-onde{display:none}}
+@media (prefers-reduced-motion:reduce){.oeil-l .o-dort,.oeil-l .o-regard,.oeil-l .o-souffle{animation:none}.oeil-l .o-onde{display:none}}

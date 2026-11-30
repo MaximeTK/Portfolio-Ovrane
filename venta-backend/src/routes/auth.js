@@ -110,7 +110,7 @@ export function setupAuthRoutes(app) {
 
   app.post('/api/auth/register', parIp, async (req, res, next) => {
     try {
-      const { email, password, conditions } = req.body || {};
+      const { email, password, conditions, nom } = req.body || {};
       if (!email || !password) return sendError(res, 400, ERROR_MESSAGES.fieldsRequired);
       if (conditions !== true) return sendError(res, 400, ERROR_MESSAGES.conditionsRequises);
       const emailNorm = identifiant(email);
@@ -124,9 +124,10 @@ export function setupAuthRoutes(app) {
       // Haché avant la recherche : une adresse prise ne répond pas plus vite
       const passwordHash = await bcrypt.hash(password, 12);
       if (await User.exists({ email: emailNorm })) return sendError(res, 409, ERROR_MESSAGES.accountTaken);
-      // Pseudo tiré de l'adresse, sans accents ; pris, un suffixe de 4 chiffres
-      const depart = String(email).trim().split('@')[0].normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9\s\-_]/g, '')
-        .replace(/\s+/g, ' ').trim().slice(0, 20).trim() || 'Ovrane';
+      // Pseudo du nom donné ou de l'adresse, sans accents ; pris, 4 chiffres en suffixe
+      const propre = (texte) => texte.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9\s\-_]/g, '')
+        .replace(/\s+/g, ' ').trim().slice(0, 20).trim();
+      const depart = propre(typeof nom === 'string' ? nom : '') || propre(String(email).trim().split('@')[0]) || 'Ovrane';
       // L'identifiant naît du pseudo : ni un pseudo pris, ni un identifiant déjà né
       const idDe = (pseudo) => crypto.createHash('sha256').update(`name:${identifiant(pseudo)}`).digest('hex').slice(0, 16);
       let name = depart;

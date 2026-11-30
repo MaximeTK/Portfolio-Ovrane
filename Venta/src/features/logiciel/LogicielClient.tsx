@@ -16,7 +16,7 @@ import { alignerSession, deconnecterTout, suivreLogiciel, useLogiciel } from './
 const sansAuth: EnvoiAuth = () => Promise.reject(new Error(SANS_SESSION));
 const BOUTON = 'min-h-11 rounded-full border border-white/60 px-5 text-sm font-medium hover:border-white';
 // Illusion à l'écran, devant le logo resté au centre : de la barre à son départ
-const DEDANS: PhaseHub[] = ['barre', 'fenetres', 'colle', 'passe', 'brique', 'rend', 'revient', 'ecarte', 'ferme', 'depart'];
+const DEDANS: PhaseHub[] = ['barre', 'fenetres', 'colle', 'passe', 'brique', 'ecarte', 'ferme', 'depart'];
 
 // La fenêtre du logiciel : les pages d'Illusion, rien d'autre
 export default function LogicielClient() {

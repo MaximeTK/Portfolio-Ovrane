@@ -6,7 +6,9 @@ import { CENTRE_HEADER_PX } from '@/features/site/SiteHeader';
 
 // Largeur du conteneur une fois l'œil logé dans le header (hexagone ~29 px)
 const LARGEUR_EN_HAUT_PX = 96;
-const HEX_POINTS = '0,-60.3 37.8,-31.6 37.8,31.6 0,60.3 -37.8,31.6 -37.8,-31.6';
+const HEX_POINTS = '0,-61.07 37.8,-31.51 37.8,31.51 0,61.07 -37.8,31.51 -37.8,-31.51';
+// La pupille du logo : plus étroite que l'ancienne, tracée avant le quart d'échelle
+export const PUPILLE = '0,-67.7 39,-36.9 39,36.9 0,67.7 -39,36.9 -39,-36.9';
 const MAX_WAVES = 3;
 const MAX_EYE_MOVEMENT_X = 9;
 const MAX_EYE_MOVEMENT_Y = 18;
@@ -37,6 +39,7 @@ export function HexagonalAnimation({ currentAnimation, isSpeaking, getAudioLevel
   const containerRef = useRef<HTMLDivElement>(null);
   const innerHexRef = useRef<SVGGElement>(null);
   const outerHexRef = useRef<SVGPolygonElement>(null);
+  const textureRef = useRef<HTMLSpanElement>(null);
   const rectRef = useRef<DOMRect | null>(null);
   const regardRef = useRef({ x: 0, y: 0 });
   const lastWaveTimeRef = useRef(0);
@@ -66,6 +69,8 @@ export function HexagonalAnimation({ currentAnimation, isSpeaking, getAudioLevel
   const isInteractive = !isSleep && !isAppLocked && !efface;
   // Endormi : deux gris ; éveillé : blanc ; en réflexion : jaune pâle
   const hexColor = isSleep ? (isBreathingIn ? '#A9A9A9' : '#333333') : currentAnimation === 'thinking' ? '#fff9c4' : '#ffffff';
+  // Éveillé au repos : la texture du logo, opaque ; les ondes gardent leur blanc
+  const degrade = !isSleep && currentAnimation === 'standby';
   const libelle = illusion
     ? "Illusion · clic droit : accueil d'Ovrane"
     : page ? "Revenir à l'accueil" : viewMode === 'messaging' ? 'Fermer la messagerie' : 'Ouvrir la messagerie';
@@ -104,15 +109,20 @@ export function HexagonalAnimation({ currentAnimation, isSpeaking, getAudioLevel
   const placerOeil = useCallback((x: number, y: number, echelle = 0.25) => {
     regardRef.current = { x, y };
     innerHexRef.current?.setAttribute('transform', `translate(${x}, ${y}) scale(${echelle})`);
+    // La pupille du calque tournant suit celle du dessin
+    const pupille = textureRef.current?.querySelector<HTMLElement>('.t-pupille');
+    if (pupille) pupille.style.transform = `translate(${x}%, ${y / 1.4}%) scale(${echelle / 0.25})`;
   }, []);
 
   const bounceHexagons = useCallback(() => {
     if (isSleep || !outerHexRef.current) return;
     if (bounceTimeoutRef.current) clearTimeout(bounceTimeoutRef.current);
     outerHexRef.current.style.transform = 'scale(1.05)';
+    textureRef.current?.querySelectorAll<HTMLElement>('.t-ext, .t-halo').forEach((i) => (i.style.scale = '1.05'));
     placerOeil(regardRef.current.x, regardRef.current.y, 0.2625);
     bounceTimeoutRef.current = setTimeout(() => {
       if (outerHexRef.current) outerHexRef.current.style.transform = 'scale(1)';
+      textureRef.current?.querySelectorAll<HTMLElement>('.t-ext, .t-halo').forEach((i) => (i.style.scale = ''));
       placerOeil(regardRef.current.x, regardRef.current.y);
     }, 150);
   }, [isSleep, placerOeil]);
@@ -232,7 +242,7 @@ export function HexagonalAnimation({ currentAnimation, isSpeaking, getAudioLevel
         </div>
 
         <div
-          className={`absolute inset-0 m-auto w-full h-full grid place-items-center transition-opacity duration-200 ${illusion ? 'opacity-0' : ''}`}
+          className={`absolute inset-0 m-auto w-full h-full grid place-items-center [container-type:size] transition-opacity duration-200 ${illusion ? 'opacity-0' : ''}`}
           style={{ scale: '0.25', willChange: 'transform', transform: 'translateZ(0)' }}
         >
           {/* data-cache : l'œil effacé, le fond vivant ne le protège plus */}
@@ -257,8 +267,8 @@ export function HexagonalAnimation({ currentAnimation, isSpeaking, getAudioLevel
             <polygon
               ref={outerHexRef}
               points={HEX_POINTS}
-              stroke={hexColor}
-              strokeWidth="12"
+              stroke={degrade ? 'transparent' : hexColor}
+              strokeWidth="13.18"
               // Néon au survol seulement
               filter={!isSleep && isLogoHover ? 'url(#glow)' : undefined}
               opacity="0.98"
@@ -277,9 +287,9 @@ export function HexagonalAnimation({ currentAnimation, isSpeaking, getAudioLevel
               style={{ transition: 'transform 0.15s ease-out', transformOrigin: '50% 50%', transformBox: 'fill-box' }}
             >
               <polygon
-                points="0,-67 42,-35 42,35 0,67 -42,35 -42,-35"
-                stroke={hexColor}
-                strokeWidth="40"
+                points={PUPILLE}
+                stroke={degrade ? 'transparent' : hexColor}
+                strokeWidth="39.5"
                 filter={!isSleep && isLogoHover ? 'url(#glow)' : undefined}
                 opacity="0.98"
                 className="transition-colors duration-500"
@@ -287,6 +297,15 @@ export function HexagonalAnimation({ currentAnimation, isSpeaking, getAudioLevel
               />
             </g>
           </svg>
+          {/* Prêt : la texture tourne seule sur le compositeur, sous des masques fixes */}
+          <span ref={textureRef} className={`texture-oeil${degrade ? ' allumee' : ''}`} aria-hidden="true">
+            <i className="t-halo"><b /></i>
+            <i className="t-ext"><b /></i>
+            <span className="t-pupille">
+              <i className="t-pup-halo"><b /></i>
+              <i className="t-pup"><b /></i>
+            </span>
+          </span>
         </div>
 
         {/* Logo d'Illusion : place, trajet et survol de l'œil ; le fond suit sa forme */}
