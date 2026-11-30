@@ -59,14 +59,12 @@ function retenir<T>(listes: Record<string, T>, cle: string, valeur: T): Record<s
 // Passes dans l'ordre où une offre les traverse ; un motif filtre les écartées
 // `etapes` : plusieurs étapes à la fois ; `admin` : passe montrée à l'admin seul
 type Passe = { cle: string; libelle: string; motif?: string; etapes?: string; admin?: boolean };
+// Toute offre à laquelle on ne postule pas : chaque motif, dit sur sa ligne
+const TOUS_MOTIFS = '*';
 const PASSES: Passe[] = [
   { cle: '', libelle: 'Total' },
-  { cle: 'fenetre', libelle: 'Hors fenêtre', motif: 'hors fenêtre' },
-  { cle: 'france', libelle: 'Hors France', motif: 'hors France' },
-  { cle: 'banword', libelle: 'Tri banword', motif: 'terme banni' },
-  { cle: 'ia', libelle: 'Tri par IA', motif: 'Hors-Contexte' },
+  { cle: 'fenetre', libelle: 'Hors fenêtre', motif: TOUS_MOTIFS },
   { cle: 'SOCLE', libelle: 'Socle', admin: true },
-  { cle: 'INADAPTEE', libelle: "Tri fiche d'offre" },
   { cle: 'A_POSTULER', libelle: 'En file' },
   { cle: 'A_LA_MAIN', libelle: 'À faire' },
   { cle: 'ENVOYEE', libelle: 'Envoyée' },
@@ -76,10 +74,9 @@ const PASSES: Passe[] = [
   { cle: 'REFUS', libelle: 'Refus' },
   { cle: 'RELANCEE', libelle: 'Relancée' },
   { cle: 'ECHEC', libelle: 'Échec' },
-  { cle: 'ECARTEE', libelle: 'Écartée' },
 ];
-// Motif en double de « Inadaptée » : le compter deux fois gonflait le total
-const MOTIF_FICHE = 'Hors-Profil';
+// Étapes de la file déjà comptées sous « Hors fenêtre », jamais en case à part
+const ETAPES_HORS = ['INADAPTEE', 'ECARTEE'];
 // Tuiles du parcours qui ne sont pas une passe du menu
 const SANS_SOCLE = 'A_POSTULER,A_LA_MAIN,ENVOYEE,INADAPTEE,ECHEC,ECARTEE';
 // Trouvées : les offres vues au dernier cycle de veille, comptées à part
@@ -324,14 +321,14 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
   const passes: Passe[] = [
     { ...PASSES[0], etapes: admin ? undefined : SANS_SOCLE },
     ...PASSES.slice(1).filter((p) => (admin || !p.admin) && (!groupeActif || !p.motif)),
-    ...Object.keys(file?.comptes ?? {}).filter((e) => !PASSES.some((p) => p.cle === e)).map((e) => ({ cle: e, libelle: e })),
-    ...(groupeActif ? [] : Object.keys(parMotif).filter((m) => m !== MOTIF_FICHE && !PASSES.some((p) => p.motif && m.startsWith(p.motif)))
-      .map((m) => ({ cle: `motif:${m}`, libelle: m, motif: m }))),
+    ...Object.keys(file?.comptes ?? {}).filter((e) => !ETAPES_HORS.includes(e) && !PASSES.some((p) => p.cle === e))
+      .map((e) => ({ cle: e, libelle: e })),
   ];
   const compte = (p: Passe): number => {
     if (p.motif) {
       const motifs = p.motif.split('|');
-      return Object.entries(parMotif).filter(([m]) => motifs.some((x) => m.startsWith(x))).reduce((n, [, v]) => n + v, 0);
+      return Object.entries(parMotif).filter(([m]) => p.motif === TOUS_MOTIFS || motifs.some((x) => m.startsWith(x)))
+        .reduce((n, [, v]) => n + v, 0);
     }
     if (!p.cle) return passes.slice(1).reduce((n, q) => n + compte(q), 0);
     if (p === TROUVEES) return file?.trouvees ?? 0;
@@ -360,7 +357,7 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
   const { du, au } = filtres;
   const critereFile = new URLSearchParams({ etape: motif ? '' : choisie.etapes ?? choisie.cle, ...filtres, q }).toString();
   // Les écartées n'ont pas de profil : les autres filtres les resserrent
-  const critereEcartees = new URLSearchParams({ motif: motif ?? '', q, ...sansProfil }).toString();
+  const critereEcartees = new URLSearchParams({ motif: motif === TOUS_MOTIFS ? '' : motif ?? '', q, ...sansProfil }).toString();
   const adresseFile = `/candidatures?${critereFile}&page=1&taille=${motif ? 10 : TRANCHE}`;
   const adresseEcartees = `/vues/offres/ecartees?${critereEcartees}&page=1&taille=${motif ? TRANCHE : 10}`;
   // Les tranches suivantes, sans recompter la file ; ce chemin nomme aussi la liste

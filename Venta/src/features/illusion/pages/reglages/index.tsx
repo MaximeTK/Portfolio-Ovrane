@@ -84,6 +84,7 @@ const GROUPES: Groupe[] = [
           choix: [['genere', 'Généré par Ovrane pour chaque site'], ['fourni', 'Le mien, gardé dans Ovrane']] },
       ] },
       { titre: 'Serveur', admin: true, champs: [
+        { cle: 'candidature_soumettre', libelle: 'Envoyer les candidatures', sorte: 'inter', admin: true },
         { cle: 'candidature_tours', libelle: 'Tours de modèle', sorte: 'nombre', admin: true, min: 1, max: 100, aide: 'Tours de modèle avant abandon sur un formulaire.' },
         { cle: 'guichets', libelle: 'Guichets du serveur', sorte: 'nombre', admin: true, min: 1, aide: 'Candidatures menées en même temps sur le serveur, tous comptes confondus.' },
         { cle: 'candidatures_par_jour', libelle: 'Candidatures par jour et par compte', sorte: 'nombre', admin: true, min: 0, aide: '0 : sans limite.' },

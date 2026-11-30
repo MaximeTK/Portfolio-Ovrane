@@ -27,6 +27,7 @@ type Envoi = {
   id: number; statut: string; date: string; profil_candidature: string; profil_recherche: string; cv: string; lettre_txt: string;
   lettre_pdf: string; competences_manquantes: string[]; competences_ajoutees: string[]; competences_implicites: string[];
   competences_retenues: string[]; gestes: number; aboutis: number; fin: string; motif: string; preparation: string;
+  cv_non_demande?: boolean;
 };
 type Suivi = { cle: string; couleur: string; libelle: string; jours: number; relances: number; origine: string };
 type Courrier = { message_id: string; sens: string; recu_le: string; expediteur: string; sujet: string; tags: string[] };
@@ -516,7 +517,8 @@ function Piece({ envoi, nature, nom, envoyee, occupe, agir }: { envoi: Envoi; na
       <span className="ico-fo">{nature === 'cv' ? ICONES.offre : ICONES.enveloppe}</span>
       <span className="nom-fo">
         <span className="p-nom" title={nom || undefined}>{nom || (nature === 'cv' ? 'CV non joint' : 'Lettre non jointe')}</span>
-        <span className="p-det">{sorte}{nom && envoyee && ` · ${nature === 'cv' ? 'envoyé' : 'envoyée'} le ${jourEtHeure(envoi.date)}`}</span>
+        <span className="p-det">{sorte}{nature === 'cv' && envoi.cv_non_demande ? " · Aucun CV n'a été demandé (Easy Apply)"
+          : nom && envoyee && ` · ${nature === 'cv' ? 'envoyé' : 'envoyée'} le ${jourEtHeure(envoi.date)}`}</span>
       </span>
       {nom && <a className="f-btn" href={`${RACINE}/productions/${envoi.id}/${nature}`} target="_blank" rel="noopener noreferrer" title="Voir" aria-label={`Voir ${nom}`}>{ICONES.oeil}</a>}
       <button type="button" className="f-btn" disabled={occupe} title="Envoyer un autre fichier de votre poste : il entre dans la base, l'ancien en part."
