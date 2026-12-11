@@ -1,0 +1,65 @@
+/* Classement (admin) : compétences candidates, intitulés, groupes. */
+
+/* Tête : le titre, puis les statuts montrés en puces cumulables. */
+.ov.trame [data-fen=veille] .classement .bloc-tete{flex-wrap:wrap}
+.ov.trame [data-fen=veille] .cl-statuts{display:flex;flex-wrap:wrap;gap:6px}
+.ov.trame [data-fen=veille] .cl-statuts .choix{display:inline-flex;align-items:center;height:32px;padding:0 12px;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte-2);white-space:nowrap;cursor:pointer}
+.ov.trame [data-fen=veille] .cl-statuts .choix.actif{color:var(--sur-primaire-doux)}
+.ov.trame [data-fen=veille] .cl-statuts .choix:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* Listes : chaque rangée sur la grille de sa liste, en-tête compris. */
+.ov.trame [data-fen=veille] .cl-l{display:grid;column-gap:12px}
+.ov.trame [data-fen=veille] .cl-l>li{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;min-height:48px;padding:0 8px;border-bottom:1px solid var(--surface-moyenne);font-size:.875rem;white-space:nowrap}
+.ov.trame [data-fen=veille] .cl-l>li>*{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ov.trame [data-fen=veille] .cl-l>li.cl-tete{min-height:44px;border-bottom-color:var(--filet);font-weight:500;color:var(--texte-2)}
+.ov.trame [data-fen=veille] .cl-l>li.vide{display:flex;align-items:center;padding:8px;white-space:normal;color:var(--texte-2)}
+.ov.trame [data-fen=veille] .cl-l>li.ouverte{background:var(--surface-moyenne);box-shadow:inset 3px 0 0 var(--primaire)}
+.ov.trame [data-fen=veille] .cl-l b{font-weight:500;color:var(--texte)}
+.ov.trame [data-fen=veille] .cl-l .cl-gestes{display:flex;justify-content:flex-end;gap:4px;overflow:visible}
+
+/* Compétences : mot, statut, motif, intitulés, offres, confirmations, vue. */
+.ov.trame [data-fen=veille] .cl-candidates{grid-template-columns:minmax(100px,1fr) 104px minmax(120px,1.4fr) 72px 56px 104px 96px minmax(120px,1.4fr) auto}
+@container (max-width:1199px){
+  .ov.trame [data-fen=veille] .cl-candidates{grid-template-columns:minmax(100px,1fr) 104px minmax(120px,1.4fr) 56px 96px minmax(120px,1.4fr) auto}
+  .ov.trame [data-fen=veille] .cl-candidates>li>:is(:nth-child(4),:nth-child(6)){display:none}
+  .ov.trame [data-fen=veille] .cl-candidates .action .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+@container (max-width:899px){
+  .ov.trame [data-fen=veille] .cl-candidates{grid-template-columns:minmax(100px,1fr) 104px minmax(120px,1.4fr) 56px auto}
+  .ov.trame [data-fen=veille] .cl-candidates>li>:is(:nth-child(7),:nth-child(8)){display:none}
+}
+@container (max-width:599px){
+  .ov.trame [data-fen=veille] .cl-candidates{grid-template-columns:minmax(100px,1fr) 104px auto}
+  .ov.trame [data-fen=veille] .cl-candidates>li>:is(:nth-child(3),:nth-child(5)){display:none}
+}
+
+/* Intitulés : sorte, intitulé, offres, dernière vue, puis Ranger. */
+.ov.trame [data-fen=veille] .cl-intitules{grid-template-columns:96px minmax(140px,1fr) 64px 96px auto}
+.ov.trame [data-fen=veille] .cl-l>li.cl-rangement{display:block;padding:6px 8px 10px}
+.ov.trame [data-fen=veille] .cl-rangement>.cl-cherche{max-width:560px}
+@container (max-width:599px){
+  .ov.trame [data-fen=veille] .cl-intitules{grid-template-columns:96px minmax(140px,1fr) 64px auto}
+  .ov.trame [data-fen=veille] .cl-intitules>li>:nth-child(4){display:none}
+  .ov.trame [data-fen=veille] .cl-intitules .action .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+@container (max-width:459px){
+  .ov.trame [data-fen=veille] .cl-intitules{grid-template-columns:96px minmax(100px,1fr) auto}
+  .ov.trame [data-fen=veille] .cl-intitules>li>:nth-child(3){display:none}
+}
+
+/* Groupes : le nom, puis ses fiches en puces et la recherche à leur suite. */
+.ov.trame [data-fen=veille] .cl-groupes{grid-template-columns:minmax(100px,180px) minmax(0,1fr)}
+.ov.trame [data-fen=veille] .cl-groupes>li{padding:6px 8px}
+@container (max-width:599px){
+  .ov.trame [data-fen=veille] .cl-groupes{grid-template-columns:minmax(0,1fr)}
+  .ov.trame [data-fen=veille] .cl-groupes>li{row-gap:6px}
+  .ov.trame [data-fen=veille] .cl-groupes>li.cl-tete{display:none}
+}
+
+/* Recherche d'une fiche : champ à puces, liste au-dessus de la page. */
+.ov.trame [data-fen=veille] .cl-l .cl-cherche{overflow:visible}
+.ov.trame [data-fen=veille] .cl-cherche>.saisie{padding-right:8px;cursor:text}
+.ov.trame [data-fen=veille] .cl-cherche .puce{max-width:100%}
+.ov.trame [data-fen=veille] .cl-cherche .puce>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ov.trame [data-fen=veille] .cl-cherche :is(.puce,.menu-option)>b{flex:none;font-size:.75rem;font-weight:500;color:var(--texte-2)}
+.ov.trame [data-fen=veille] .cl-cherche .menu-option{justify-content:flex-start}
