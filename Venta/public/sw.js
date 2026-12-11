@@ -19,15 +19,25 @@ async function cache(version) {
   return caches.open(PREFIXE + version);
 }
 
-async function garder(requete, reponse) {
+// La version de la page de chaque fenêtre : ses fichiers ne vont qu'à la sienne
+const versions = new Map();
+// Une écriture à la fois : un changement de version n'en croise aucune
+let file = Promise.resolve();
+const enFile = (faire) => (file = file.then(faire, faire));
+
+async function garder(evenement, reponse) {
+  const requete = evenement.request;
   if (reponse.status !== 200 || reponse.type !== 'basic') return;
   if (estPage(requete)) {
     if (!reponse.headers.get('content-type')?.includes('text/html')) return;
     const version = versionDe(await reponse.clone().text());
-    if (version) await (await cache(version)).put(PAGE, reponse);
+    if (!version) return;
+    versions.set(requete.mode === 'navigate' ? evenement.resultingClientId : evenement.clientId, version);
+    await (await cache(version)).put(PAGE, reponse);
     return;
   }
-  const courant = await cache('');
+  const version = versions.get(evenement.clientId);
+  const courant = version && (await caches.has(PREFIXE + version)) && (await caches.open(PREFIXE + version));
   if (courant) await courant.put(requete, reponse);
 }
 
@@ -42,10 +52,11 @@ async function repondre(evenement) {
   try {
     const reponse = await fetch(requete);
     if (MUET.includes(reponse.status)) return (await copie(requete)) ?? reponse;
-    const garde = garder(requete, reponse.clone()).catch(() => {});
+    const double = reponse.clone();
+    const garde = enFile(() => garder(evenement, double)).catch(() => {});
     // La page redemandée est gardée avant ses fichiers, qui la suivent
-    if (requete.mode === 'navigate') evenement.waitUntil(garde);
-    else await garde;
+    if (estPage(requete) && requete.mode !== 'navigate') await garde;
+    else evenement.waitUntil(garde);
     return reponse;
   } catch (erreur) {
     const gardee = await copie(requete);

@@ -105,24 +105,33 @@ def test_la_copie_sert_hors_ligne_sans_api_et_change_avec_la_version(navigateur,
     page.goto(relais.adresse)
     _controlee(page)
     _attendre(lambda: f"logiciel-{BUILD}" in _caches(page) and "/" in _caches(page)[f"logiciel-{BUILD}"])
-    page.evaluate("Promise.allSettled([fetch('/api/session'), fetch('/__ovrane/prompt/essai'), fetch('/API/x')])")
+    vues: list = []
+    page.on("response", lambda r: vues.append((r.url.split(str(relais.port), 1)[1], r.from_service_worker)))
+    # La page appelle elle-même l'API et Prompt : jamais servis ni gardés par lui.
+    sondes = ["/api/auth/compte", "/__ovrane/prompt/wildcards/sdxl", "/API/x", "/%61pi/x", "/robots.txt"]
+    page.evaluate(f"Promise.allSettled({sondes}.map((a) => fetch(a)))")
+    _attendre(lambda: {a for a, _ in vues} >= set(sondes))
+    par_sw = {a: sw for a, sw in vues if a in sondes}
+    assert par_sw == {**{a: False for a in sondes[:-1]}, "/robots.txt": True}, par_sw
     time.sleep(1)
     vus = _caches(page)
     assert list(vus) == [f"logiciel-{BUILD}"], vus
     chemins = vus[f"logiciel-{BUILD}"]
-    assert any(c.startswith("/_next/static/") for c in chemins), chemins
-    assert not [c for c in chemins if c.lower().startswith(("/api/", "/__ovrane/"))], chemins
+    assert any(c.startswith("/_next/static/") for c in chemins) and "/robots.txt" in chemins, chemins
+    assert not [c for c in chemins if c.lower().startswith(("/api/", "/__ovrane/", "/%61pi/"))], chemins
     # Serveur arrêté : la page se recharge depuis la copie, ses fichiers compris.
     relais.arreter()
     erreurs: list[str] = []
     page.on("requestfailed", lambda r: erreurs.append(r.url) if "/_next/static/" in r.url else None)
+    vues.clear()
     reponse = page.reload()
     assert reponse is not None and reponse.status == 200 and BUILD in reponse.text(), reponse
-    assert "content-security-policy" in reponse.headers, "la copie a perdu ses en-têtes"
+    assert reponse.from_service_worker and "content-security-policy" in reponse.headers, "copie sans ses en-têtes"
     page.wait_for_load_state("load")
-    assert not erreurs, erreurs
+    statiques = [sw for a, sw in vues if a.startswith("/_next/static/")]
+    assert statiques and all(statiques) and not erreurs, (vues, erreurs)
     # L'API, jamais copiée, échoue hors ligne comme sans service worker.
-    statut = page.evaluate("fetch('/api/session').then((r) => r.status, () => 'echec')")
+    statut = page.evaluate("fetch('/api/auth/compte').then((r) => r.status, () => 'echec')")
     assert statut == "echec", statut
     # En ligne, une nouvelle version efface l'ancienne copie.
     relais.version = BUILD[::-1]
@@ -130,6 +139,27 @@ def test_la_copie_sert_hors_ligne_sans_api_et_change_avec_la_version(navigateur,
     reponse = page.reload()
     assert reponse is not None and relais.version in reponse.text(), "en ligne, la copie a répondu"
     _attendre(lambda: list(_caches(page)) == [f"logiciel-{relais.version}"])
+    contexte.close()
+
+
+def test_une_page_d_une_version_ne_range_rien_dans_la_copie_d_une_autre(navigateur, relais) -> None:
+    contexte = navigateur.new_context(user_agent=AGENT, service_workers="allow")
+    ancienne = contexte.new_page()
+    ancienne.goto(relais.adresse)
+    _controlee(ancienne)
+    _attendre(lambda: f"logiciel-{BUILD}" in _caches(ancienne))
+    # Le site change de version ; une autre fenêtre l'ouvre et la copie la suit.
+    relais.version = BUILD[::-1]
+    neuve = contexte.new_page()
+    neuve.goto(relais.adresse)
+    _attendre(lambda: list(_caches(neuve)) == [f"logiciel-{relais.version}"])
+    neuve.evaluate(f"caches.open('logiciel-{relais.version}').then((c) => c.delete('/robots.txt'))")
+    # Un fichier demandé par la page de l'ancienne version n'entre pas dans la nouvelle copie.
+    ancienne.evaluate("fetch('/robots.txt')")
+    time.sleep(1)
+    assert "/robots.txt" not in _caches(neuve)[f"logiciel-{relais.version}"], "fichier d'une autre version gardé"
+    neuve.evaluate("fetch('/robots.txt')")
+    _attendre(lambda: "/robots.txt" in _caches(neuve)[f"logiciel-{relais.version}"])
     contexte.close()
 
 
@@ -183,13 +213,14 @@ class Serveur:
             return route.abort("connectionrefused")
         if self.mode == "relais":
             return route.fulfill(status=502, body="")
-        if self.mode == "panne" and chemin == "illusion/app/session":
-            return route.fulfill(status=500, json={"detail": "Panne"})
-        connecte = self.mode != "deconnecte"
+        if self.mode in ("panne", "session502") and chemin == "illusion/app/session":
+            return route.fulfill(status=500 if self.mode == "panne" else 502, json={"detail": "Panne"})
         if chemin == "auth/compte":
-            return route.fulfill(json={"compte": {"email": "admin@exemple.fr"} if connecte else None})
+            if self.mode == "refus":
+                return route.fulfill(status=401, json={"error": "Non connecté"})
+            return route.fulfill(json={"compte": {"email": "admin@exemple.fr"} if self.mode != "deconnecte" else None})
         if chemin == "illusion/app/session":
-            if not connecte:
+            if self.mode in ("deconnecte", "expire"):
                 return route.fulfill(status=401, json={"detail": "Non connecté"})
             return route.fulfill(json={"email": "admin@exemple.fr", "serveur": self.mode == "admin", "pseudo": ""})
         if chemin == "auth/logout":
@@ -222,7 +253,7 @@ def _garde(page):
 
 def _hub(page, prompt: bool) -> None:
     page.wait_for_selector("button.hub-b >> text=Système Illusion", timeout=20000)
-    page.wait_for_function("!document.querySelector('[role=alert].hub-panne')", timeout=10000)
+    _attendre(lambda: page.locator("[role=alert].hub-panne").count() == 0, 10)
     assert page.locator("button.hub-b", has_text="Prompt").count() == (1 if prompt else 0)
 
 
@@ -253,7 +284,7 @@ def test_serveur_muet_l_admin_garde_ouvre_le_hub_et_prompt(navigateur, relais) -
 
 
 def test_un_refus_un_compte_non_admin_ou_la_deconnexion_effacent_le_cache(navigateur, relais) -> None:
-    for mode in ("deconnecte", "membre"):
+    for mode in ("deconnecte", "refus", "expire", "membre"):
         serveur = Serveur()
         contexte, page = _logiciel(navigateur, serveur)
         page.goto(relais.adresse)
@@ -273,6 +304,8 @@ def test_un_refus_un_compte_non_admin_ou_la_deconnexion_effacent_le_cache(naviga
     # Une panne du serveur (500) n'est ni un refus ni un silence : le cache reste.
     serveur.mode = "panne"
     page.reload()
+    page.wait_for_selector("[role=alert].hub-panne", timeout=20000)
+    assert _garde(page) is not None, "une panne 500 a effacé le cache"
     page.get_by_role("button", name="Se déconnecter").click(timeout=20000)
     _attendre(lambda: page.evaluate("window.__appels.some((a) => a[0] === 'deconnecter')"))
     assert _garde(page) is None, "la déconnexion a laissé le cache"
@@ -296,18 +329,36 @@ def test_un_cache_de_plus_de_30_jours_ne_sert_pas(navigateur, relais) -> None:
     contexte.close()
 
 
+def test_le_compte_garde_d_un_autre_ne_sert_pas_et_un_502_garde_son_texte(navigateur, relais) -> None:
+    serveur = Serveur()
+    contexte, page = _logiciel(navigateur, serveur)
+    page.goto(relais.adresse)
+    _attendre(lambda: _garde(page) is not None)
+    # Le site dit admin@, Illusion répond 502 : l'admin gardé d'un autre ne sert pas,
+    # et l'écran dit le refus d'Illusion comme avant.
+    page.evaluate(f"localStorage.setItem('{CLE}', JSON.stringify({{email: 'autre@exemple.fr', admin: true, le: Date.now()}}))")
+    serveur.mode = "session502"
+    page.reload()
+    page.wait_for_selector("[role=alert].hub-panne", timeout=20000)
+    assert "Panne" in page.inner_text("[role=alert].hub-panne"), "le texte d'un serveur muet a changé"
+    assert page.locator("button.hub-b", has_text="Prompt").count() == 0
+    contexte.close()
+
+
 def test_sans_l_agent_du_logiciel_aucun_repli(navigateur, relais) -> None:
     serveur = Serveur()
     contexte, page = _logiciel(navigateur, serveur, NAVIGATEUR)
-    page.goto(relais.adresse)
+    # Le compte admin est bien lu : il ne doit pas être gardé pour autant.
+    with page.expect_request("**/api/illusion/app/session", timeout=20000):
+        page.goto(relais.adresse + "illusion/accueil")
     page.wait_for_load_state("networkidle")
-    assert _garde(page) is None, "hors du logiciel, le compte a été gardé"
+    assert _garde(page) is None, "hors du logiciel, le compte admin lu a été gardé"
+    # Un admin gardé et un serveur muet : le site dit qu'Ovrane ne répond pas.
     page.evaluate(f"localStorage.setItem('{CLE}', JSON.stringify({{email: 'admin@exemple.fr', admin: true, le: Date.now()}}))")
     serveur.mode = "muet"
-    page.goto(relais.adresse + "illusion/prompt")
-    page.wait_for_load_state("networkidle")
-    page.wait_for_timeout(2000)
-    assert page.locator("button.hub-b").count() == 0 and page.get_by_role("button", name="Éditer __couleurs__").count() == 0
+    page.goto(relais.adresse + "illusion/accueil")
+    _attendre(lambda: "Ovrane ne répond pas pour le moment" in page.inner_text("body"))
+    assert "Tableau de bord" not in page.inner_text("body"), "hors du logiciel, l'admin gardé a servi"
     contexte.close()
 
 

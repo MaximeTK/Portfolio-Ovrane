@@ -49,6 +49,8 @@ async function demander(chemin: string, init: RequestInit): Promise<Response> {
     if ((error as Error).name === 'AbortError') throw error;
     throw new ErreurIllusion(INDISPONIBLE, 0);
   }
+  // Un refus du serveur efface aussi le compte admin gardé par le logiciel
+  if (reponse.status === 401) garderAdmin(null);
   if (!reponse.ok) throw await lireErreur(reponse);
   return reponse;
 }
@@ -150,17 +152,25 @@ export async function lireSessionDuSite(): Promise<{ compte?: { email?: string }
 
 // Le compte lu dans le logiciel, gardé s'il est admin ; serveur muet : celui gardé
 export async function lireCompteDuLogiciel(): Promise<Compte | null> {
+  let lu;
   try {
-    const lu = await lireSessionDuSite();
-    if (!lu) return null;
-    const compte = lu.compte ? await lireCompte() : null;
-    garderAdmin(compte);
-    return compte;
+    lu = await lireSessionDuSite();
   } catch (error) {
     const garde = serveurMuet(error) ? adminGarde() : null;
     if (garde) return garde;
     // Relais sans serveur et rien de gardé : comme avant, aucun compte
     if (error instanceof ErreurIllusion && MUETS.includes(error.statut)) return null;
+    throw error;
+  }
+  if (!lu?.compte) return null;
+  try {
+    const compte = await lireCompte();
+    garderAdmin(compte);
+    return compte;
+  } catch (error) {
+    // Le compte gardé ne sert qu'à celui que le site dit connecté
+    const garde = serveurMuet(error) ? adminGarde() : null;
+    if (garde && garde.email.toLowerCase() === lu.compte.email?.toLowerCase()) return garde;
     throw error;
   }
 }

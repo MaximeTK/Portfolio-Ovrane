@@ -2,11 +2,11 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { reprendrePreferences, useUIStore } from '@/lib/uiStore';
-import { lireJson } from '@/lib/reseau';
 import { PageView } from '@/features/site/PageView';
 import type { EnvoiAuth } from '@/features/chat/useChatController';
 import { attendreProfil, useBackgroundStore } from '@/features/fond/backgroundStore';
 import { lireApparence } from '@/features/illusion/apparence';
+import { lireSessionDuSite } from '@/features/illusion/api';
 import { BandeLogiciel } from './BandeLogiciel';
 import { ModeLogiciel, SANS_SESSION, useHub, type PhaseHub } from './contexte';
 import { Hub } from './Hub';
@@ -96,7 +96,7 @@ export default function LogicielClient() {
   useEffect(() => {
     if (session !== 'prete') return;
     const minuteur = setInterval(() => {
-      void lireJson<{ compte?: unknown }>('/api/auth/compte')
+      void lireSessionDuSite()
         .then((lu) => {
           if (lu && !lu.compte) window.location.reload();
         })

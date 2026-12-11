@@ -111,8 +111,8 @@ export async function poser(maj: (e: EtatLogiciel) => EtatLogiciel, geste?: Prom
 
 // Les deux sessions se ferment : celle du site, puis celle du logiciel
 export async function deconnecterTout() {
-  await posterJson('/api/auth/logout').catch(() => undefined);
   garderAdmin(null);
+  await posterJson('/api/auth/logout').catch(() => undefined);
   effacerBrouillons();
   await (await pont()).deconnecter();
 }
@@ -152,7 +152,10 @@ export function alignerSession(): Promise<void> {
     }
     const email = lu?.compte?.email?.toLowerCase();
     if (email && (!vu.email || vu.email.toLowerCase() === email)) return;
-    if (email) await posterJson('/api/auth/logout');
+    if (email) {
+      garderAdmin(null);
+      await posterJson('/api/auth/logout');
+    }
     const { passage, erreur } = await api.passage();
     if (!passage) throw new Error(erreur || SANS_SESSION);
     if (!(await posterJson('/api/auth/passage', { passage })).ok) throw new Error(SANS_SESSION);
