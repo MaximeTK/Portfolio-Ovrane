@@ -65,5 +65,6 @@ export function middleware(request: NextRequest, event: NextFetchEvent) {
 
 // API sauf relais d'Illusion, qui garde seul son corps, et pages hors statiques
 export const config = {
-  matcher: ['/api/:path((?!illusion/app/).*)', '/((?!api|_next/static|_next/image|favicon.ico|assets).*)'],
+  // Dossiers exclus, barre comprise : « /apiculture » est une page, sous nonce
+  matcher: ['/api/:path((?!illusion/app/).*)', '/((?!api/|_next/static/|_next/image|favicon\\.ico|assets/).*)'],
 };
