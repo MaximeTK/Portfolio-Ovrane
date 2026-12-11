@@ -16,10 +16,11 @@ import { usePC } from '../dock/mode';
 import { useReduites, type Reduite, type SousOnglet } from '../dock/reduites';
 import { Action } from '../elements/Action';
 import { ChampZone } from '../elements/Champ';
-import { ICONES, ICONES_ADMIN } from '../elements/icones';
+import { ICONES, ICONES_ADMIN, LOGO_PROMPT } from '../elements/icones';
 import { Menu, useMenu } from '../elements/Menu';
 import { effacerBrouillons } from '../stockage';
-import { ADMINISTRATION, SLUG_LAPIS, titreDe } from '../pages/liste';
+import { ADMINISTRATION, SECTION_PROMPT, SLUG_LAPIS, estPrompt, titreDe } from '../pages/liste';
+import { ArbrePrompt } from '../pages/prompt/section';
 import { initialesDe, useCompteOvrane } from '../pages/compte';
 import { DUREES, ecrire, mouvementReduit } from '../partage/glyphes';
 import { LienIllusion, ouvrirIllusion } from '../partage/LienIllusion';
@@ -57,6 +58,12 @@ export const LOGO = (
     <path d="M9.4632 262.426L112.954 181.479V19.5844" strokeWidth="30.72" pathLength={1} />
     <path d="M316.471 262.426L212.98 181.479V19.5844" strokeWidth="30.72" pathLength={1} />
     <path d="M163.063 262.272V161.894V0" strokeWidth="30.72" pathLength={1} />
+  </svg>
+);
+// Celui de Prompt, section d'Ovrane à part d'Illusion
+const LOGO_SECTION_PROMPT = (
+  <svg viewBox={LOGO_PROMPT.vb} fill="none" stroke="currentColor" aria-hidden="true" data-protege="logo">
+    {LOGO_PROMPT.d.map((d) => <path key={d} d={d} strokeWidth={LOGO_PROMPT.trait} pathLength={1} />)}
   </svg>
 );
 
@@ -129,8 +136,12 @@ export function BarreLaterale({ compte }: { compte: Compte }) {
       return false;
     }
   });
-  // Le logo et le nom mènent au tableau de bord ; de là, dans le logiciel, au hub
-  const versHub = logiciel && ici === 'accueil';
+  // Prompt est une section à part : sa marque, sa page et ses seuls onglets
+  const prompt = estPrompt(ici);
+  const section = prompt ? 'Prompt' : 'Illusion';
+  const marque = <>{prompt ? LOGO_SECTION_PROMPT : LOGO}<span className="bl-titre">{section}</span></>;
+  // Le logo et le nom mènent à la page de départ ; de là, dans le logiciel, au hub
+  const versHub = logiciel && ici === (prompt ? 'prompt' : 'accueil');
   // Entrée par le hub : le logo et le nom s'écrivent, celui du centre parti
   const arrivee = useHub((s) => s.phase === 'brique');
   // Barre montée déjà arrivée, à un changement de page : rien ne se rejoue
@@ -288,7 +299,7 @@ export function BarreLaterale({ compte }: { compte: Compte }) {
     oublier(r.cle);
   };
   // Onglets par provenance : la page affichée d'abord, puis les autres
-  const groupes = [...new Set([...(ici ? [ici] : []), ...reduites.map((r) => r.page), ...Object.keys(souvenirs)])];
+  const groupes = [...new Set([...(ici ? [ici] : []), ...reduites.map((r) => r.page), ...Object.keys(souvenirs)])].filter((p) => estPrompt(p) === prompt);
   // Catégories repliées : leurs fenêtres restent ouvertes, seule la liste se cache
   const [repliees, setRepliees] = useState<string[]>([]);
   // Outils : accueil, barre, écart, vue ; dans le logiciel, posés dans la bande
@@ -329,22 +340,28 @@ export function BarreLaterale({ compte }: { compte: Compte }) {
       <div ref={place} data-tire={tire || undefined}
         className={`barre-place${rail ? ' rail' : ''}${ouvert ? ' tiroir' : ''}${ouvert && auDoigt ? ' au-doigt' : ''}${ouvert && fermeture ? ' fermeture' : ''}`}>
         {bande && outils}
-        <Verre as="aside" className="barre-laterale" aria-label="Illusion"
+        <Verre as="aside" className="barre-laterale" aria-label={section}
           onAnimationEnd={(e: React.AnimationEvent) => e.target === e.currentTarget && e.animationName === 'bl-sortie' && ouvrirTiroir(false)}>
           {!bande && outils}
           <div className="bl-tete">
             {versHub ? (
-              <button type="button" className="bl-marque" title="Ovrane" aria-label="Illusion : revenir à Ovrane" onClick={() => { fermer(); revenirAuHub(pc && disposition !== 'ecart'); }}>
-                {LOGO}<span className="bl-titre">Illusion</span>
+              <button type="button" className="bl-marque" title="Ovrane" aria-label={`${section} : revenir à Ovrane`} onClick={() => { fermer(); revenirAuHub(pc && disposition !== 'ecart'); }}>
+                {marque}
               </button>
             ) : (
-              <LienIllusion vers="accueil" className="bl-marque" title="Tableau de bord" aria-label="Illusion : tableau de bord" onClick={fermer}>
-                {LOGO}<span className="bl-titre">Illusion</span>
+              <LienIllusion vers={prompt ? 'prompt' : 'accueil'} className="bl-marque" title={prompt ? 'Prompt' : 'Tableau de bord'}
+                aria-label={prompt ? 'Prompt' : 'Illusion : tableau de bord'} onClick={fermer}>
+                {marque}
               </LienIllusion>
             )}
             {!bande && <FlechesHistoire className="bl-histoire" />}
           </div>
-          {vue === 'pages' ? (
+          {vue === 'pages' && prompt ? (
+            <nav className="bl-defile" aria-label="Pages de Prompt">
+              {SECTION_PROMPT.map((p) => lien(p.slug, ICONES.prompt, p.titre))}
+              <ArbrePrompt fermer={fermer} />
+            </nav>
+          ) : vue === 'pages' ? (
             <nav className="bl-defile" aria-label="Pages d'Illusion">
               {/* Le tableau de bord d'abord, puis l'Activité, puis les pages */}
               {lien(...PAGES[0])}

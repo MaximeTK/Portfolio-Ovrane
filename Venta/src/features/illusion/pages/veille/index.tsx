@@ -20,6 +20,7 @@ import { ActionOnglet } from '../../elements/Groupes';
 import { ICONES } from '../../elements/icones';
 import { PLATEFORMES, dateUtc, heure, jourMoisIso, libelleSource, message } from '../../elements/format';
 import { PageDock } from '../../activite/PageDock';
+import { Classement } from './classement';
 
 // Clés de chaque plateforme, valables pour toutes les veilles.
 type Champ = { cle: string; libelle: string; nombre?: boolean };
@@ -292,6 +293,7 @@ function Veille() {
               {!jobboards.length && <li className="vide">Aucun jobboard : ajoutez-en un, ou suivez la page d&apos;offres d&apos;une fiche.</li>}
             </ul>
           </section>
+          <Classement dire={dire} />
         </div>
         {avis}
       </Fenetre>

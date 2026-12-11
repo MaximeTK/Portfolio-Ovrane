@@ -58,6 +58,29 @@
 .ov .barre-laterale .bl-sep:hover{color:var(--texte)}
 .ov .barre-laterale .bl-sep svg{flex:none;width:14px;height:14px;transition:rotate .2s}
 .ov .barre-laterale .bl-sep[aria-expanded=false] svg{rotate:-90deg}
+/* Prompt : la version des wildcards, puis l'arbre de ses dossiers. */
+.ov .bl-prompt{flex:none;display:flex;flex-direction:column;gap:2px;margin-top:10px}
+.ov .bl-versions{flex:none;display:flex;align-items:center;justify-content:space-between;height:34px;margin-bottom:4px;padding:0 3px;border:1px solid var(--filet);border-radius:10px}
+.ov .barre-laterale .bl-versions button{flex:none;display:grid;place-items:center;width:28px;height:26px;border-radius:7px;color:var(--texte-2);transition:background-color .15s,color .15s}
+.ov .barre-laterale .bl-versions button:hover{background:var(--surface-moyenne);color:var(--texte)}
+.ov .bl-versions svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ov .bl-versions span{font-size:.8125rem;font-weight:500;color:var(--texte)}
+.ov .barre-laterale .bl-source{flex:none;display:flex;align-items:center;gap:10px;height:32px;padding:0 11px;border-radius:8px;font-size:.8125rem;font-weight:500;text-align:left;white-space:nowrap;color:var(--texte-2);transition:background-color .15s,color .15s}
+.ov .barre-laterale .bl-source:hover:not(:disabled){background:var(--surface-basse);color:var(--texte)}
+.ov .barre-laterale .bl-source:disabled{opacity:.5}
+.ov .bl-source svg{flex:none;width:16px;height:16px}
+.ov .bl-arbre{display:flex;flex-direction:column;gap:2px}
+.ov .bl-dossier{flex:none;display:flex;align-items:center;border-radius:8px;transition:background-color .15s}
+.ov .bl-dossier:hover{background:var(--surface-basse)}
+.ov .bl-dossier.actif{background:var(--primaire-doux)}
+.ov .barre-laterale .bl-d-nom{flex:1;min-width:0;display:flex;align-items:center;height:32px;padding:0 6px 0 calc(11px + var(--niveau) * 14px);font-size:.8125rem;font-weight:500;text-align:left;white-space:nowrap;color:var(--texte-2)}
+.ov .barre-laterale .bl-dossier:hover .bl-d-nom{color:var(--texte)}
+.ov .barre-laterale .bl-dossier.actif .bl-d-nom{color:var(--sur-primaire-doux)}
+.ov .barre-laterale .bl-d-plier{flex:none;display:grid;place-items:center;width:26px;height:26px;margin-right:3px;border-radius:6px;color:var(--texte-2)}
+.ov .barre-laterale .bl-d-plier:hover{color:var(--texte)}
+.ov .bl-d-plier svg{width:14px;height:14px;transition:rotate .2s}
+.ov .bl-d-plier[aria-expanded=false] svg{rotate:-90deg}
+.ov .rail .bl-prompt{display:none}
 
 /* Onglets par provenance : la page en tête, ses fiches et ses fenêtres réduites. */
 .ov .bl-groupe{flex:none;display:flex;flex-direction:column;gap:2px}

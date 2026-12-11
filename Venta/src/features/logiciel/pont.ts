@@ -1,6 +1,7 @@
 import { create } from 'zustand';
-import { lireJson, posterJson } from '@/lib/reseau';
+import { posterJson } from '@/lib/reseau';
 import { effacerBrouillons } from '@/features/illusion/stockage';
+import { adminGarde, garderAdmin, lireSessionDuSite, serveurMuet } from '@/features/illusion/api';
 import { SANS_SESSION } from './contexte';
 
 // Ce que le logiciel Ovrane dit de lui-même, comme sa fenêtre le lisait
@@ -27,6 +28,8 @@ export type EtatLogiciel = {
   } | null;
 };
 export type Refus = { ok?: boolean; erreur?: string };
+// Réponse de Prompt : un dossier choisi ou laissé, les wildcards liées
+export type RenduPrompt = { ok: boolean; erreur?: string; annule?: boolean; nom?: string; groupes?: { id: string; membres: Record<string, string> }[] };
 
 // Les seules fonctions du logiciel ouvertes à la page ; le coffre ne s'y lit pas
 export type Pont = {
@@ -50,6 +53,12 @@ export type Pont = {
   ranger_mot_de_passe?(site: string, mot_de_passe: string): Promise<{ ok: boolean; site?: string; erreur?: string }>;
   retirer_mot_de_passe?(site: string): Promise<{ ok: boolean; erreur?: string }>;
   ouvrir_lien?(adresse: string): Promise<{ ok: boolean; erreur?: string }>;
+  // Prompt : dossiers de ce PC et liens entre versions, gardés par le logiciel ; absents ≤ 1.0.55
+  prompt_choisir?(sorte: string, version: string): Promise<RenduPrompt>;
+  prompt_ecrire?(version: string, fichier: string, texte: string): Promise<RenduPrompt>;
+  prompt_liens?(): Promise<RenduPrompt>;
+  prompt_lier?(de: { version: string; chemin: string }, vers: { version: string; chemin: string }): Promise<RenduPrompt>;
+  prompt_delier?(version: string, chemin: string): Promise<RenduPrompt>;
   // La fenêtre sans barre de titre, menée par la bande ; agrandir rend l'état atteint
   reduire(): Promise<void>;
   agrandir(): Promise<boolean>;
@@ -102,6 +111,7 @@ export async function poser(maj: (e: EtatLogiciel) => EtatLogiciel, geste?: Prom
 
 // Les deux sessions se ferment : celle du site, puis celle du logiciel
 export async function deconnecterTout() {
+  garderAdmin(null);
   await posterJson('/api/auth/logout').catch(() => undefined);
   effacerBrouillons();
   await (await pont()).deconnecter();
@@ -130,10 +140,22 @@ let alignement: Promise<void> | null = null;
 export function alignerSession(): Promise<void> {
   alignement ??= (async () => {
     const api = await pont();
-    const [vu, lu] = await Promise.all([api.etat(), lireJson<{ compte?: { email?: string } | null }>('/api/auth/compte')]);
+    const vu = await api.etat();
+    let lu;
+    try {
+      lu = await lireSessionDuSite();
+    } catch (e) {
+      // Serveur muet : l'admin gardé sur ce PC tient lieu de session
+      const garde = serveurMuet(e) ? adminGarde() : null;
+      if (garde && (!vu.email || vu.email.toLowerCase() === garde.email.toLowerCase())) return;
+      throw e;
+    }
     const email = lu?.compte?.email?.toLowerCase();
     if (email && (!vu.email || vu.email.toLowerCase() === email)) return;
-    if (email) await posterJson('/api/auth/logout');
+    if (email) {
+      garderAdmin(null);
+      await posterJson('/api/auth/logout');
+    }
     const { passage, erreur } = await api.passage();
     if (!passage) throw new Error(erreur || SANS_SESSION);
     if (!(await posterJson('/api/auth/passage', { passage })).ok) throw new Error(SANS_SESSION);

@@ -2,11 +2,11 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { reprendrePreferences, useUIStore } from '@/lib/uiStore';
-import { lireJson } from '@/lib/reseau';
 import { PageView } from '@/features/site/PageView';
 import type { EnvoiAuth } from '@/features/chat/useChatController';
 import { attendreProfil, useBackgroundStore } from '@/features/fond/backgroundStore';
 import { lireApparence } from '@/features/illusion/apparence';
+import { lireSessionDuSite } from '@/features/illusion/api';
 import { BandeLogiciel } from './BandeLogiciel';
 import { ModeLogiciel, SANS_SESSION, useHub, type PhaseHub } from './contexte';
 import { Hub } from './Hub';
@@ -41,6 +41,21 @@ export default function LogicielClient() {
     reprendrePreferences();
     useUIStore.setState({ appState: 'awake', cote: 'illusion' });
     suivreLogiciel();
+    // Sa copie sur le PC sert quand le serveur est injoignable (public/sw.js)
+    const sw = navigator.serviceWorker;
+    if (sw && !sw.controller) {
+      // 1re visite : la page et ses fichiers, venus avant lui, se redemandent
+      const garder = async () => {
+        await fetch(location.pathname, { headers: { Accept: 'text/html' } });
+        const fichiers = performance.getEntriesByType('resource')
+          .filter((e) => !['fetch', 'xmlhttprequest'].includes((e as PerformanceResourceTiming).initiatorType))
+          .map((e) => new URL(e.name))
+          .filter((u) => u.origin === location.origin && !/^\/(api|__ovrane)\//i.test(u.pathname));
+        await Promise.all(fichiers.map((u) => fetch(u).catch(() => {})));
+      };
+      sw.addEventListener('controllerchange', () => void garder().catch(() => {}), { once: true });
+    }
+    sw?.register('/sw.js').catch(() => {});
     // Une panne ne retient pas l'arrivée plus de 6 s ; le fond tardif se fondra
     const minuteur = window.setTimeout(() => {
       setPlafond(true);
@@ -81,7 +96,7 @@ export default function LogicielClient() {
   useEffect(() => {
     if (session !== 'prete') return;
     const minuteur = setInterval(() => {
-      void lireJson<{ compte?: unknown }>('/api/auth/compte')
+      void lireSessionDuSite()
         .then((lu) => {
           if (lu && !lu.compte) window.location.reload();
         })
