@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { partiesIllusion, useUIStore, vueIllusion } from '@/lib/uiStore';
 import { INDISPONIBLE } from '@/lib/messages';
 import { lireJson } from '@/lib/reseau';
-import { ErreurIllusion, lireCompte } from '@/features/illusion/api';
+import { ErreurIllusion, lireCompte, lireCompteDuLogiciel } from '@/features/illusion/api';
 import { ADMINISTRATION, ALIAS_PAGES, MON_ESPACE, PAGE_DEPART, SECTION_PROMPT, chargerAdministration, estAdmin, estPrompt, titreDe } from '@/features/illusion/pages/liste';
 import { PROJETS, trouverProjet } from './projets';
 import { ProjectPage, Sommaire } from './ProjectPage';
@@ -98,8 +98,7 @@ export function PageView({ sendAuth, utilisateur }: PageViewProps) {
   // Compte d'Illusion relu à chaque connexion ; code préparé dès l'accès ouvert
   useEffect(() => {
     let actif = true;
-    lireJson<{ compte?: unknown }>('/api/auth/compte')
-      .then((data) => (data?.compte ? lireCompte() : null))
+    (logiciel ? lireCompteDuLogiciel() : lireJson<{ compte?: unknown }>('/api/auth/compte').then((data) => (data?.compte ? lireCompte() : null)))
       .then((compte) => {
         if (!actif) return;
         // Le logiciel n'a pas de vue Compte : un compte absent y est une erreur

@@ -107,3 +107,60 @@ export async function lireCompte(): Promise<Compte | null> {
     throw error;
   }
 }
+
+// Logiciel seul : le dernier compte admin lu, qui sert 30 jours si le serveur se tait
+const CLE_ADMIN = 'ovrane:admin-garde';
+const GARDE_MS = 30 * 24 * 3600 * 1000;
+const MUETS = [502, 503, 504];
+
+// Erreur réseau, délai dépassé, ou relais sans serveur derrière lui
+export const serveurMuet = (e: unknown) => e instanceof TypeError || (e as Error)?.name === 'TimeoutError'
+  || (e instanceof ErreurIllusion && (e.statut === 0 || MUETS.includes(e.statut)));
+
+export function garderAdmin(compte: Compte | null) {
+  try {
+    if (compte?.admin) localStorage.setItem(CLE_ADMIN, JSON.stringify({ email: compte.email, admin: true, le: Date.now() }));
+    else localStorage.removeItem(CLE_ADMIN);
+  } catch {
+    // Stockage refusé : rien de gardé, rien à servir
+  }
+}
+
+export function adminGarde(): Compte | null {
+  try {
+    const garde = JSON.parse(localStorage.getItem(CLE_ADMIN) ?? 'null');
+    const age = Date.now() - Number(garde?.le);
+    return garde?.admin === true && typeof garde.email === 'string' && age >= 0 && age < GARDE_MS ? { email: garde.email, admin: true } : null;
+  } catch {
+    return null;
+  }
+}
+
+// La session du site ; un serveur muet est une erreur, jamais « non connecté »
+export async function lireSessionDuSite(): Promise<{ compte?: { email?: string } | null } | null> {
+  const reponse = await fetch('/api/auth/compte');
+  if (MUETS.includes(reponse.status)) throw new ErreurIllusion(INDISPONIBLE, reponse.status);
+  if (reponse.status === 401) garderAdmin(null);
+  if (!reponse.ok) return null;
+  const lu = await reponse.json();
+  // Sans session du site : un refus, le compte gardé s'efface
+  if (!lu?.compte) garderAdmin(null);
+  return lu;
+}
+
+// Le compte lu dans le logiciel, gardé s'il est admin ; serveur muet : celui gardé
+export async function lireCompteDuLogiciel(): Promise<Compte | null> {
+  try {
+    const lu = await lireSessionDuSite();
+    if (!lu) return null;
+    const compte = lu.compte ? await lireCompte() : null;
+    garderAdmin(compte);
+    return compte;
+  } catch (error) {
+    const garde = serveurMuet(error) ? adminGarde() : null;
+    if (garde) return garde;
+    // Relais sans serveur et rien de gardé : comme avant, aucun compte
+    if (error instanceof ErreurIllusion && MUETS.includes(error.statut)) return null;
+    throw error;
+  }
+}

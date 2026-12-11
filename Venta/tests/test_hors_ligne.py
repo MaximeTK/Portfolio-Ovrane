@@ -144,6 +144,173 @@ def test_hors_du_logiciel_rien_n_est_garde(navigateur, relais) -> None:
     contexte.close()
 
 
+# Le pont du logiciel, comme pywebview l'expose ; ses gestes Prompt sont notés.
+PONT = """
+(() => {
+  window.__appels = [];
+  const etat = {etat: 'erreur', envois: 0, libelle: '', lignes: [], besoin_connexion: false, maj: '', progression: 0,
+    relance_dans: 30, version: '1.0.99', recherche: '', suivante: '', email: '',
+    reglages: {navigateur: '', navigateurs: [], lancement: false, alertes: false},
+    profil: {repris: '', proposer: false, navigateur: '', mode: ''}, appel: null};
+  const gestes = {
+    etat: async () => etat,
+    passage: async () => ({erreur: 'Serveur injoignable'}),
+    deconnecter: async () => { window.__appels.push(['deconnecter']); },
+    agrandie: async () => true,
+    prompt_choisir: async (s, v) => { window.__appels.push(['choisir', s, v]); return {ok: true, nom: 'mes wildcards'}; },
+    prompt_ecrire: async (v, f, t) => { window.__appels.push(['ecrire', v, f, t]); return {ok: true}; },
+    prompt_liens: async () => ({ok: true, groupes: []}),
+  };
+  // Sans « then » : attendu, le pont ne doit pas passer pour une promesse.
+  const api = new Proxy(gestes, {get: (o, nom) => nom === 'then' ? undefined : o[nom] ?? (async () => null)});
+  window.pywebview = {api};
+  window.addEventListener('DOMContentLoaded', () => window.dispatchEvent(new Event('pywebviewready')));
+})();
+"""
+CLE = "ovrane:admin-garde"
+JOUR_MS = 24 * 3600 * 1000
+
+
+class Serveur:
+    """L'API vue de la page : un admin, un autre compte, déconnecté ou muette."""
+
+    def __init__(self) -> None:
+        self.mode, self.ecrit = "admin", ""
+
+    def api(self, route) -> None:
+        chemin = route.request.url.split("/api/", 1)[1].split("?")[0]
+        if self.mode == "muet":
+            return route.abort("connectionrefused")
+        if self.mode == "relais":
+            return route.fulfill(status=502, body="")
+        if self.mode == "panne" and chemin == "illusion/app/session":
+            return route.fulfill(status=500, json={"detail": "Panne"})
+        connecte = self.mode != "deconnecte"
+        if chemin == "auth/compte":
+            return route.fulfill(json={"compte": {"email": "admin@exemple.fr"} if connecte else None})
+        if chemin == "illusion/app/session":
+            if not connecte:
+                return route.fulfill(status=401, json={"detail": "Non connecté"})
+            return route.fulfill(json={"email": "admin@exemple.fr", "serveur": self.mode == "admin", "pseudo": ""})
+        if chemin == "auth/logout":
+            return route.fulfill(json={"ok": True})
+        return route.fulfill(status=404, json={"error": "absent"})
+
+    def prompt(self, route) -> None:
+        # Comme prompt.servir : liste du dossier, texte d'une wildcard, en JSON.
+        chemin = route.request.url.split("/__ovrane/prompt/", 1)[1].split("?")[0]
+        if chemin == "wildcards/sdxl":
+            corps = {"ok": True, "nom": "mes wildcards", "fichiers": [["couleurs.txt", "rouge\nvert\n"]], "ecartes": 0}
+        elif chemin == "wildcards/sdxl/couleurs.txt":
+            corps = {"ok": True, "texte": "rouge\nvert\n"}
+        else:
+            corps = {"ok": False, "aucun": True}
+        route.fulfill(json=corps)
+
+
+def _logiciel(navigateur, serveur: Serveur, agent: str = AGENT):
+    contexte = navigateur.new_context(user_agent=agent, service_workers="block", viewport={"width": 1600, "height": 900})
+    contexte.add_init_script(PONT)
+    contexte.route("**/api/**", serveur.api)
+    contexte.route("**/__ovrane/prompt/**", serveur.prompt)
+    return contexte, contexte.new_page()
+
+
+def _garde(page):
+    return page.evaluate(f"JSON.parse(localStorage.getItem('{CLE}'))")
+
+
+def _hub(page, prompt: bool) -> None:
+    page.wait_for_selector("button.hub-b >> text=Système Illusion", timeout=20000)
+    page.wait_for_function("!document.querySelector('[role=alert].hub-panne')", timeout=10000)
+    assert page.locator("button.hub-b", has_text="Prompt").count() == (1 if prompt else 0)
+
+
+def test_serveur_muet_l_admin_garde_ouvre_le_hub_et_prompt(navigateur, relais) -> None:
+    serveur = Serveur()
+    contexte, page = _logiciel(navigateur, serveur)
+    page.goto(relais.adresse)
+    _attendre(lambda: (_garde(page) or {}).get("email") == "admin@exemple.fr")
+    garde = _garde(page)
+    assert garde["admin"] is True and abs(garde["le"] - time.time() * 1000) < 60000, garde
+    # Serveur arrêté : le hub s'affiche pour ce compte, Prompt compris.
+    serveur.mode = "muet"
+    page.reload()
+    _hub(page, prompt=True)
+    page.wait_for_timeout(3500)
+    page.locator("button.hub-b", has_text="Prompt").click()
+    # Prompt lit le dossier servi par le logiciel, puis y écrit par le pont.
+    page.get_by_role("button", name="Éditer __couleurs__").click(timeout=20000)
+    page.get_by_label("Contenu de couleurs, SDXL").fill("rouge\nbleu")
+    page.get_by_role("button", name="Enregistrer").click()
+    _attendre(lambda: page.evaluate("window.__appels.filter((a) => a[0] === 'ecrire').length") == 1)
+    assert page.evaluate("window.__appels.find((a) => a[0] === 'ecrire')") == ["ecrire", "sdxl", "couleurs.txt", "rouge\nbleu\n"]
+    # Un relais sans serveur derrière (502) sert aussi le compte gardé.
+    serveur.mode = "relais"
+    page.reload()
+    _hub(page, prompt=True)
+    contexte.close()
+
+
+def test_un_refus_un_compte_non_admin_ou_la_deconnexion_effacent_le_cache(navigateur, relais) -> None:
+    for mode in ("deconnecte", "membre"):
+        serveur = Serveur()
+        contexte, page = _logiciel(navigateur, serveur)
+        page.goto(relais.adresse)
+        _attendre(lambda: _garde(page) is not None)
+        serveur.mode = mode
+        page.reload()
+        _attendre(lambda: _garde(page) is None)
+        serveur.mode = "muet"
+        page.reload()
+        page.wait_for_selector("[role=alert].hub-panne", timeout=20000)
+        contexte.close()
+    # La déconnexion du logiciel efface le cache.
+    serveur = Serveur()
+    contexte, page = _logiciel(navigateur, serveur)
+    page.goto(relais.adresse)
+    _attendre(lambda: _garde(page) is not None)
+    # Une panne du serveur (500) n'est ni un refus ni un silence : le cache reste.
+    serveur.mode = "panne"
+    page.reload()
+    page.get_by_role("button", name="Se déconnecter").click(timeout=20000)
+    _attendre(lambda: page.evaluate("window.__appels.some((a) => a[0] === 'deconnecter')"))
+    assert _garde(page) is None, "la déconnexion a laissé le cache"
+    contexte.close()
+
+
+def test_un_cache_de_plus_de_30_jours_ne_sert_pas(navigateur, relais) -> None:
+    serveur = Serveur()
+    contexte, page = _logiciel(navigateur, serveur)
+    page.goto(relais.adresse)
+    _attendre(lambda: _garde(page) is not None)
+    serveur.mode = "muet"
+    for age, sert in ((29, True), (31, False)):
+        page.evaluate(f"localStorage.setItem('{CLE}', JSON.stringify({{email: 'admin@exemple.fr', admin: true,"
+                      f" le: Date.now() - {age} * {JOUR_MS}}}))")
+        page.reload()
+        if sert:
+            _hub(page, prompt=True)
+        else:
+            page.wait_for_selector("[role=alert].hub-panne", timeout=20000)
+    contexte.close()
+
+
+def test_sans_l_agent_du_logiciel_aucun_repli(navigateur, relais) -> None:
+    serveur = Serveur()
+    contexte, page = _logiciel(navigateur, serveur, NAVIGATEUR)
+    page.goto(relais.adresse)
+    page.wait_for_load_state("networkidle")
+    assert _garde(page) is None, "hors du logiciel, le compte a été gardé"
+    page.evaluate(f"localStorage.setItem('{CLE}', JSON.stringify({{email: 'admin@exemple.fr', admin: true, le: Date.now()}}))")
+    serveur.mode = "muet"
+    page.goto(relais.adresse + "illusion/prompt")
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(2000)
+    assert page.locator("button.hub-b").count() == 0 and page.get_by_role("button", name="Éditer __couleurs__").count() == 0
+    contexte.close()
+
+
 def main() -> int:
     port = _port()
     serveur = subprocess.Popen(["npx", "next", "start", "-p", str(port)], cwd=VENTA,

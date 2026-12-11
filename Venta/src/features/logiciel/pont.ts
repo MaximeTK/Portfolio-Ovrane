@@ -1,6 +1,7 @@
 import { create } from 'zustand';
-import { lireJson, posterJson } from '@/lib/reseau';
+import { posterJson } from '@/lib/reseau';
 import { effacerBrouillons } from '@/features/illusion/stockage';
+import { adminGarde, garderAdmin, lireSessionDuSite, serveurMuet } from '@/features/illusion/api';
 import { SANS_SESSION } from './contexte';
 
 // Ce que le logiciel Ovrane dit de lui-même, comme sa fenêtre le lisait
@@ -111,6 +112,7 @@ export async function poser(maj: (e: EtatLogiciel) => EtatLogiciel, geste?: Prom
 // Les deux sessions se ferment : celle du site, puis celle du logiciel
 export async function deconnecterTout() {
   await posterJson('/api/auth/logout').catch(() => undefined);
+  garderAdmin(null);
   effacerBrouillons();
   await (await pont()).deconnecter();
 }
@@ -138,7 +140,16 @@ let alignement: Promise<void> | null = null;
 export function alignerSession(): Promise<void> {
   alignement ??= (async () => {
     const api = await pont();
-    const [vu, lu] = await Promise.all([api.etat(), lireJson<{ compte?: { email?: string } | null }>('/api/auth/compte')]);
+    const vu = await api.etat();
+    let lu;
+    try {
+      lu = await lireSessionDuSite();
+    } catch (e) {
+      // Serveur muet : l'admin gardé sur ce PC tient lieu de session
+      const garde = serveurMuet(e) ? adminGarde() : null;
+      if (garde && (!vu.email || vu.email.toLowerCase() === garde.email.toLowerCase())) return;
+      throw e;
+    }
     const email = lu?.compte?.email?.toLowerCase();
     if (email && (!vu.email || vu.email.toLowerCase() === email)) return;
     if (email) await posterJson('/api/auth/logout');
