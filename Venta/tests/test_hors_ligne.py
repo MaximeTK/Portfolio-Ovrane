@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import http.client
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -364,7 +365,7 @@ def test_sans_l_agent_du_logiciel_aucun_repli(navigateur, relais) -> None:
 
 def main() -> int:
     port = _port()
-    serveur = subprocess.Popen(["npx", "next", "start", "-p", str(port)], cwd=VENTA,
+    serveur = subprocess.Popen([shutil.which("npx") or "npx", "next", "start", "-p", str(port)], cwd=VENTA,
                                stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
     echecs = 0
     try:
@@ -390,7 +391,10 @@ def main() -> int:
                     relais.arreter()
             navigateur.close()
     finally:
-        serveur.terminate()
+        if os.name == "nt":  # sous Windows, terminate laisse vivre le node de npx.cmd
+            subprocess.run(["taskkill", "/PID", str(serveur.pid), "/T", "/F"], capture_output=True)
+        else:
+            serveur.terminate()
         serveur.wait(10)
     print(f"{echecs} échec(s)" if echecs else "tout est vert")
     return 1 if echecs else 0
