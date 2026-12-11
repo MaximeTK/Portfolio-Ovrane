@@ -44,11 +44,6 @@ const STATUTS: { cle: Statut; filtre: string; nom: string; classe: string }[] = 
   { cle: 'confirme', filtre: 'Confirmées', nom: 'Confirmée', classe: 'env' },
 ];
 const nombre = (n?: number | null) => (n ?? 0).toLocaleString('fr-FR');
-// Deux noms de métier que le serveur rangerait sans doute sous la même clé
-const pareil = (a: string, b: string) => {
-  const n = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-  return n(a) === n(b);
-};
 
 // Admin : ce que le classement des métiers laisse à trancher
 export function Classement({ dire }: { dire: Dire }) {
@@ -132,7 +127,7 @@ export function Classement({ dire }: { dire: Dire }) {
     p.efface?.annuler();
     p.efface = null;
     p.ecrit = ecrire(zone.current, { duree: DUREES.contenu - DUREES.effacer });
-  }, [lignes, erreur]);
+  }, [lignes, erreur, montree, statuts]);
   // Statut cumulable ; le dernier montré reste
   const basculer = (s: Statut) => {
     const neufs = STATUTS.map((x) => x.cle).filter((c) => (c === s ? !choisis.includes(c) : choisis.includes(c)));
@@ -146,7 +141,11 @@ export function Classement({ dire }: { dire: Dire }) {
       const r = await appeler<{ candidate: Candidate }>(ADRESSES.candidates, { methode: 'POST', corps: { cle: c.cle, decision } });
       const neuve = { ...c, ...r.candidate };
       const a = adresse('candidates');
-      setLus((x) => ({ ...x, [a]: { candidates: (x[a]?.candidates ?? []).flatMap((y) => (y.cle !== c.cle ? [y] : choisis.includes(neuve.statut) ? [neuve] : [])) } }));
+      // Les autres statuts déjà lus sont périmés : relus quand on y revient
+      setLus((x) => ({
+        ...Object.fromEntries(Object.entries(x).filter(([b]) => !b.startsWith(ADRESSES.candidates))),
+        [a]: { candidates: (x[a]?.candidates ?? []).flatMap((y) => (y.cle !== c.cle ? [y] : choisis.includes(neuve.statut) ? [neuve] : [])) },
+      }));
       dire(`« ${c.mot} » ${decision === 'confirmer' ? 'confirmée' : 'refusée'}.`);
     }, () => lire('candidates')),
   });
@@ -166,19 +165,20 @@ export function Classement({ dire }: { dire: Dire }) {
     const r = await appeler<Groupe>(ADRESSES.groupes, { methode: 'POST', corps: { nom: g.nom, metiers } });
     setLus((x) => ({ ...x, [ADRESSES.groupes]: { groupes: (x[ADRESSES.groupes]?.groupes ?? []).map((y) => (y.cle === g.cle ? { ...y, ...r } : y)) } }));
   });
-  // Un métier neuf naît avec sa première fiche ; un nom déjà pris la lui ajoute
-  const creer = (nom: string, f: Fiche) => {
-    const existant = listes.groupes?.find((g) => pareil(g.nom, nom));
-    if (existant) return existant.metiers.includes(f.code) ? undefined : poser(existant, [...existant.metiers, f.code]);
-    return geste(async () => {
-      const r = await appeler<Groupe>(ADRESSES.groupes, { methode: 'POST', corps: { nom, metiers: [f.code] } });
-      setLus((x) => {
-        const autres = (x[ADRESSES.groupes]?.groupes ?? []).filter((y) => y.cle !== r.cle);
-        return { ...x, [ADRESSES.groupes]: { groupes: [...autres, r].sort((a, b) => a.nom.localeCompare(b.nom)) } };
-      });
-      setNouveau('');
+  // Un métier neuf naît avec sa première fiche
+  const creer = (nom: string, f: Fiche) => geste(async () => {
+    const neuf = await appeler<Groupe>(ADRESSES.groupes, { methode: 'POST', corps: { nom, metiers: [f.code] } });
+    // Nom rangé par le serveur sous un métier connu : ses fiches reviennent
+    const avant = listes.groupes?.find((y) => y.cle === neuf.cle);
+    const r = avant && avant.metiers.some((m) => !neuf.metiers.includes(m))
+      ? await appeler<Groupe>(ADRESSES.groupes, { methode: 'POST', corps: { nom: avant.nom, metiers: [...new Set([...avant.metiers, f.code])] } })
+      : neuf;
+    setLus((x) => {
+      const autres = (x[ADRESSES.groupes]?.groupes ?? []).filter((y) => y.cle !== r.cle);
+      return { ...x, [ADRESSES.groupes]: { groupes: [...autres, r].sort((a, b) => a.nom.localeCompare(b.nom)) } };
     });
-  };
+    setNouveau('');
+  });
 
   if (!montree) return null;
   // Lecture en échec, même sur une liste montrée, ou liste vide : une ligne
