@@ -27,6 +27,8 @@ export type EtatLogiciel = {
   } | null;
 };
 export type Refus = { ok?: boolean; erreur?: string };
+// Réponse de Prompt : un dossier choisi ou laissé, les wildcards liées
+export type RenduPrompt = { ok: boolean; erreur?: string; annule?: boolean; nom?: string; groupes?: { id: string; membres: Record<string, string> }[] };
 
 // Les seules fonctions du logiciel ouvertes à la page ; le coffre ne s'y lit pas
 export type Pont = {
@@ -50,6 +52,12 @@ export type Pont = {
   ranger_mot_de_passe?(site: string, mot_de_passe: string): Promise<{ ok: boolean; site?: string; erreur?: string }>;
   retirer_mot_de_passe?(site: string): Promise<{ ok: boolean; erreur?: string }>;
   ouvrir_lien?(adresse: string): Promise<{ ok: boolean; erreur?: string }>;
+  // Prompt : dossiers de ce PC et liens entre versions, gardés par le logiciel ; absents ≤ 1.0.55
+  prompt_choisir?(sorte: string, version: string): Promise<RenduPrompt>;
+  prompt_ecrire?(version: string, fichier: string, texte: string): Promise<RenduPrompt>;
+  prompt_liens?(): Promise<RenduPrompt>;
+  prompt_lier?(de: { version: string; chemin: string }, vers: { version: string; chemin: string }): Promise<RenduPrompt>;
+  prompt_delier?(version: string, chemin: string): Promise<RenduPrompt>;
   // La fenêtre sans barre de titre, menée par la bande ; agrandir rend l'état atteint
   reduire(): Promise<void>;
   agrandir(): Promise<boolean>;

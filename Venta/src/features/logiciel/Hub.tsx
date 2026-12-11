@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { Verre } from '@/features/fenetres/Verre';
 import { lireApparence } from '@/features/illusion/apparence';
 import { PC } from '@/features/illusion/dock/mode';
-import { ICONES } from '@/features/illusion/elements/icones';
+import { ICONES, LOGO_PROMPT } from '@/features/illusion/elements/icones';
 import { mouvementReduit } from '@/features/illusion/partage/glyphes';
 import { partiesIllusion, useUIStore, vueIllusion } from '@/lib/uiStore';
 import { useBandeActive } from './BandeLogiciel';
@@ -30,18 +30,22 @@ const LOGOS: Record<string, Logo> = {
       'M64.605 147.82L59.3278 151.948V396.872', 'M64.605 147.82L14.3165 108.486', 'M64.605 147.82L170.883 230.948V475.872'],
   },
   video: { vb: '0 0 424 508', trait: 46.475, d: ['M62.0234 23.2373H379.398L62.0234 477.206', 'M361.566 23.8205H44.5999L361.566 477.206', 'M211.598 507.206V355.349V110.426'] },
+  prompt: LOGO_PROMPT,
 };
 // En hauteurs d'œil : une rangée sous lui, Illusion au centre ; d, le délai
+// Prompt, réservée aux admins, ferme la rangée à droite
 const BRIQUES = ([
   ['illusion', 'Système Illusion', 0, 0.85, 0],
   ['paria', 'Système Paria', -0.8, 0.85, 50],
   ['musique', 'Musique', -1.6, 0.85, 100],
   ['drive', 'Drive', 0.8, 0.85, 50],
   ['video', 'Video', 1.6, 0.85, 100],
+  ['prompt', 'Prompt', 2.4, 0.85, 150],
 ] as const).map(([cle, nom, x, y, d]) => (
   // Elles sortent de l'œil vers leur place
-  { cle, nom, ouverte: cle === 'illusion', style: { '--x': x, '--y': y, '--sx': 0.45 * x, '--sy': 0.45 * y, '--d': d } as CSSProperties }
+  { cle, nom, ouverte: cle === 'illusion' || cle === 'prompt', style: { '--x': x, '--y': y, '--sx': 0.45 * x, '--sy': 0.45 * y, '--d': d } as CSSProperties }
 ));
+const SANS_PROMPT = BRIQUES.filter((b) => b.cle !== 'prompt');
 const HEXA = '0,-61.07 37.8,-31.51 37.8,31.51 0,61.07 -37.8,31.51 -37.8,-31.51';
 const DANS = 'ph-ok ph-fond ph-illusion';
 // Fenêtres posées, le logo du centre passe à la barre ; au retour, plus de logo
@@ -76,10 +80,11 @@ export function Hub({ pret, panne, charge }: { pret: boolean; panne: boolean; ch
   const [menu, setMenu] = useState(false);
   const racine = useRef<HTMLDivElement>(null);
   const comete = useRef<SVGPolygonElement>(null);
+  const briques = useUIStore((s) => s.compteIllusion?.admin) ? BRIQUES : SANS_PROMPT;
   // Hors du hub, ses briques ne se prennent pas et l'œil n'est pas là
   const ailleurs = phase !== 'ok' && phase !== 'fond' && phase !== 'hub';
   // Ouverte, la brique garde son logo au centre jusqu'au retour au hub ; en panne, l'œil
-  const montre = ailleurs ? 'illusion' : panne ? '' : survol;
+  const montre = panne && !ailleurs ? '' : survol;
 
   useLayoutEffect(() => {
     // Le noir s'ouvre depuis l'œil jusqu'à couvrir les coins de l'écran
@@ -135,8 +140,10 @@ export function Hub({ pret, panne, charge }: { pret: boolean; panne: boolean; ch
         image = requestAnimationFrame(attendre);
         return;
       }
+      // Chaque brique ouvre sa page de départ : Prompt la sienne, Illusion le tableau
+      const depart = survol === 'prompt' ? 'prompt' : 'accueil';
       const { page, setPage } = useUIStore.getState();
-      if (partiesIllusion(page)?.slug !== 'accueil') setPage(vueIllusion('accueil'));
+      if (partiesIllusion(page)?.slug !== depart) setPage(vueIllusion(depart));
       useHub.setState({ phase: 'barre' });
     };
     image = requestAnimationFrame(attendre);
@@ -144,7 +151,7 @@ export function Hub({ pret, panne, charge }: { pret: boolean; panne: boolean; ch
       clearTimeout(t);
       cancelAnimationFrame(image);
     };
-  }, [phase, pret]);
+  }, [phase, pret, survol]);
 
   // Puis chaque étape après la précédente ; au bout du retour, l'œil revient
   useEffect(() => {
@@ -185,13 +192,13 @@ export function Hub({ pret, panne, charge }: { pret: boolean; panne: boolean; ch
 
   // Le logo du centre ne change qu'au clic sur une brique, jamais au survol
   const ouvrir = (cle: string) => {
-    if (!BRIQUES.find((b) => b.cle === cle)?.ouverte || useHub.getState().phase !== 'hub') return;
+    if (!briques.find((b) => b.cle === cle)?.ouverte || useHub.getState().phase !== 'hub') return;
     setSurvol(cle);
     useHub.setState({ phase: 'ouvre' });
   };
   // Sans survol : la brique choisie au menu montre son logo, puis s'ouvre
   const choisir = (cle: string) => {
-    if (!BRIQUES.find((b) => b.cle === cle)?.ouverte) return;
+    if (!briques.find((b) => b.cle === cle)?.ouverte) return;
     setMenu(false);
     setSurvol(cle);
     window.setTimeout(() => ouvrir(cle), mouvementReduit() ? 0 : 450);
@@ -211,7 +218,7 @@ export function Hub({ pret, panne, charge }: { pret: boolean; panne: boolean; ch
         </defs>
       </svg>
       <div className="hub-nuit" />
-      {BRIQUES.map((b) => (
+      {briques.map((b) => (
         <button key={b.cle} type="button" className="hub-b" style={b.style} aria-disabled={!b.ouverte || undefined} tabIndex={phase === 'hub' ? undefined : -1}
           onClick={() => ouvrir(b.cle)}>
           <Trace cle={b.cle} />
@@ -227,14 +234,14 @@ export function Hub({ pret, panne, charge }: { pret: boolean; panne: boolean; ch
       </div>
       <span className="hub-libelle" aria-hidden="true">Vérification de la version…</span>
       <div className="hub-apercu" aria-hidden="true">
-        {BRIQUES.map((b) => <Trace key={b.cle} cle={b.cle} vu={montre === b.cle} />)}
+        {briques.map((b) => <Trace key={b.cle} cle={b.cle} vu={montre === b.cle} />)}
       </div>
       <button type="button" className="hub-menu-b" title="Briques" aria-label="Briques" aria-expanded={menu} onClick={() => setMenu(!menu)}>
         {ICONES.menu}
       </button>
       <div className="hub-voile" aria-hidden="true" onClick={() => setMenu(false)} />
       <Verre as="nav" className="hub-menu" aria-label="Briques d'Ovrane" inert={!menu || undefined}>
-        {BRIQUES.map((b) => (
+        {briques.map((b) => (
           <button key={b.cle} type="button" className="hub-menu-l" aria-disabled={!b.ouverte || undefined} onClick={() => choisir(b.cle)}>
             <Trace cle={b.cle} />
             <span>{b.nom}</span>

@@ -39,13 +39,17 @@ export const ADMINISTRATION: InfoPage[] = [
   { slug: 'comptes', titre: 'Comptes' },
 ];
 
+// Prompt, section d'Ovrane à part d'Illusion, ouverte aux seuls admins
+export const SECTION_PROMPT: InfoPage[] = [{ slug: 'prompt', titre: 'Prompt' }];
+
 export const PAGE_DEPART = 'accueil';
 
 // Anciennes adresses : vers Entreprises, Offres, Recherche et le nouveau nom de LAPIS
 export const ALIAS_PAGES: Record<string, string> = { collecte: 'entreprises', parser: 'entreprises', audit: 'entreprises', candidatures: 'offres', 'ma-veille': 'recherche', lapis: SLUG_LAPIS };
 
-export const titreDe = (slug: string) => [...MON_ESPACE, ...ADMINISTRATION].find((p) => p.slug === slug)?.titre ?? 'Accueil';
-export const estAdmin = (slug: string) => ADMINISTRATION.some((p) => p.slug === slug);
+export const titreDe = (slug: string) => [...MON_ESPACE, ...ADMINISTRATION, ...SECTION_PROMPT].find((p) => p.slug === slug)?.titre ?? 'Accueil';
+export const estAdmin = (slug: string) => [...ADMINISTRATION, ...SECTION_PROMPT].some((p) => p.slug === slug);
+export const estPrompt = (slug: string | undefined) => SECTION_PROMPT.some((p) => p.slug === slug);
 
 // Une seule promesse : le rendu y attend le code des pages d'administration
 let administration: Promise<typeof import('./registre-admin')> | undefined;

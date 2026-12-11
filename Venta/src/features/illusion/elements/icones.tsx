@@ -60,6 +60,7 @@ export const ICONES = {
   plus_pages: <svg {...TRAIT} strokeWidth={2.6}><path d="M12 5v14M5 12h14" /></svg>,
   points: <svg {...TRAIT} strokeWidth={3}><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg>,
   portee: <svg {...TRAIT} strokeWidth={2.4}><path d="m6 9 6 6 6-6" /></svg>,
+  prompt: <svg {...TRAIT} strokeLinecap="butt"><path d="M3 4.7h18M3 8.24h6.8m2.12 0H21M3 12h9.08m2.12 0H21M3 15.54h18M3 19.34h9.08m2.12 0H21" /></svg>,
   radar: <svg {...TRAIT}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4.5" /><path d="m12 12 6.5-6.5" /></svg>,
   rattacher: <svg {...TRAIT}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>,
   recherche: <svg {...TRAIT}><path d="M3 5h10M3 10h6M3 15h4" /><circle cx="15" cy="14" r="4" /><path d="m21 20-3.2-3.2" /></svg>,
@@ -95,4 +96,12 @@ export const ICONES_ADMIN: Record<string, ReactNode> = {
   'parametres-serveur': ICONES.serveur,
   'pages-lourdes': ICONES.bouclier,
   comptes: ICONES.contacts,
+  prompt: ICONES.prompt,
+};
+
+// Logo de la section Prompt (Figma 1086-55), au trait : hub et barre latérale
+export const LOGO_PROMPT = {
+  vb: '0 0 397.117 370.475', trait: 46.475,
+  d: ['M0.335879 185.237H76.8805H200.336', 'M247.117 185.237H304.526H397.117', 'M396.898 102.237H320.354L196.898 102.237', 'M150.117 102.237L92.7087 102.237H0.117129',
+    'M0.335879 347.237H76.8805H200.336', 'M247.117 347.237H304.526H397.117', 'M396.898 264.237L245.041 263.472L0.117129 262.237', 'M396.898 25.2372L245.041 24.4718L0.117129 23.2372'],
 };

@@ -6,7 +6,7 @@ import { partiesIllusion, useUIStore, vueIllusion } from '@/lib/uiStore';
 import { INDISPONIBLE } from '@/lib/messages';
 import { lireJson } from '@/lib/reseau';
 import { ErreurIllusion, lireCompte } from '@/features/illusion/api';
-import { ADMINISTRATION, ALIAS_PAGES, MON_ESPACE, PAGE_DEPART, chargerAdministration, estAdmin, titreDe } from '@/features/illusion/pages/liste';
+import { ADMINISTRATION, ALIAS_PAGES, MON_ESPACE, PAGE_DEPART, SECTION_PROMPT, chargerAdministration, estAdmin, estPrompt, titreDe } from '@/features/illusion/pages/liste';
 import { PROJETS, trouverProjet } from './projets';
 import { ProjectPage, Sommaire } from './ProjectPage';
 import { ConditionsPage, ConfidentialitePage, LegalPage } from './LegalPage';
@@ -66,7 +66,8 @@ export function PageView({ sendAuth, utilisateur }: PageViewProps) {
     if (page && window.history.state?.page !== page) window.history.pushState({ page }, '', illusion ? `/${page}` : '/');
     // Retour à l'accueil depuis Illusion : l'adresse redevient celle du site
     else if (!page && window.history.state?.page && window.location.pathname !== '/') window.history.pushState({ page: null }, '', '/');
-    const nom = illusion ? `${titreDe(illusion.slug)} · Illusion` : page ? VUES[page] ?? trouverProjet(page)?.nom : undefined;
+    // Prompt est une section d'Ovrane : son nom seul, sans celui d'Illusion
+    const nom = illusion ? (estPrompt(illusion.slug) ? titreDe(illusion.slug) : `${titreDe(illusion.slug)} · Illusion`) : page ? VUES[page] ?? trouverProjet(page)?.nom : undefined;
     const titre = nom ? `${nom} — Ovrane` : 'Ovrane';
     document.title = titre;
     // Next réécrit son titre au changement d'URL : celui de la vue est remis
@@ -123,12 +124,13 @@ export function PageView({ sendAuth, utilisateur }: PageViewProps) {
     }
     const demande = ALIAS_PAGES[entree.slug] ?? entree.slug;
     // Le tableau de bord est la page de départ, dans le logiciel comme sur le site
-    const connue = [...MON_ESPACE, ...ADMINISTRATION].some((p) => p.slug === demande);
-    const slug = connue && (compteIllusion?.admin || !estAdmin(demande)) ? demande : PAGE_DEPART;
+    const connue = [...MON_ESPACE, ...ADMINISTRATION, ...SECTION_PROMPT].some((p) => p.slug === demande);
+    // Prompt lit les dossiers de ce PC par le logiciel : hors de lui, il ne s'ouvre pas
+    const slug = connue && (compteIllusion?.admin || !estAdmin(demande)) && (logiciel || !estPrompt(demande)) ? demande : PAGE_DEPART;
     const vue = vueIllusion(slug, entree.recherche);
     window.history.replaceState({ page: vue }, '', `/${vue}`);
     setPage(vue);
-  }, [entree, compteIllusion, erreurIllusion, setPage]);
+  }, [entree, compteIllusion, erreurIllusion, logiciel, setPage]);
 
   // Sans accès à Illusion, ses pages laissent place à la vue Compte
   useEffect(() => {

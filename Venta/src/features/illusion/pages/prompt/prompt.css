@@ -1,0 +1,162 @@
+/* Page Prompt : le contenu de la maquette P5 dans les fenêtres du dock. */
+.ov .pr{display:flex;flex-direction:column;min-width:0;min-height:0}
+.ov .pr[hidden]{display:none}
+.ov .pr .outils .compteur{flex:none;white-space:nowrap}
+.ov .pr .defile{flex:1;min-height:0;overflow:auto}
+.ov.trame .pr .f-btn{width:30px;height:30px}
+.ov.trame .pr .f-btn svg{width:16px;height:16px}
+.ov .pr .f-btn:disabled{opacity:.35;cursor:default;background:none}
+.ov .pr .alerte-e{display:flex;align-items:flex-start;gap:8px;margin:8px 12px 0;font-size:.875rem;color:rgb(var(--rouge))}
+.ov .pr .alerte-e svg{flex:none;width:18px;height:18px}
+.ov .pr .vide-g{margin:16px;font-size:.8125rem;color:var(--texte-2)}
+
+/* Réglages du Prompt : un groupe par réglage, espacés comme les filtres. */
+.ov .pr .ruban{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.ov .pr .ruban>*{flex:none}
+.ov .pr .ruban.outils{height:auto;min-height:36px;flex-wrap:wrap;gap:8px 24px}
+.ov .pr .r-lib{font-size:.6875rem;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--texte-2);white-space:nowrap}
+.ov.trame .pr .seg{display:inline-flex;flex:none;gap:2px;padding:2px;border:1px solid var(--filet);border-radius:9px}
+.ov.trame .pr .seg .choix{display:inline-flex;align-items:center;height:26px;padding:0 10px;border:0;border-radius:7px;font-size:.8125rem;font-weight:500;color:var(--texte-2);white-space:nowrap;cursor:pointer}
+.ov.trame .pr .seg .choix:hover{background:var(--surface-moyenne)}
+.ov.trame .pr .seg .choix.actif{background:var(--primaire-doux);color:var(--sur-primaire-doux)}
+.ov .pr .r-champ{display:inline-flex;align-items:center;gap:8px}
+.ov.trame .pr .r-champ .saisie{width:60px;min-height:30px;height:30px;padding:0 8px;border-radius:8px;font-size:.8125rem}
+.ov.trame .pr .r-champ .saisie.graine{width:100px}
+.ov .pr .r-graine{display:inline-flex;align-items:center;gap:6px}
+
+/* Prompt et personnages se partagent la hauteur ; au-delà, le corps défile. */
+.ov .pr .ecr-corps{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:2px 12px 12px;overflow:auto}
+.ov .pr .ed-bloc{display:flex;flex-direction:column;min-width:0;min-height:0}
+.ov .pr .ecr-corps>.ed-bloc{min-height:auto}
+.ov .pr .ecr-corps>.ed-p{flex:1.7 1 0}
+.ov .pr .ecr-corps>.ed-perso{flex:1 1 0}
+.ov .pr .ed-bloc.plie{flex:none}
+.ov .pr :is(.plie>:not(.ed-tete),.ed[hidden]){display:none}
+
+/* En-tête : Prompt et Négatif en onglets ; Personnage à droite. */
+.ov .pr .ed-tete{display:flex;align-items:center;gap:8px;min-width:0;height:24px;margin:0 0 4px}
+.ov .pr .plie>.ed-tete{margin:0}
+.ov .pr .ed-cotes{display:flex;flex:none;gap:2px;margin-left:-4px}
+.ov .pr .ed-cote{height:24px;padding:0 6px;border-radius:6px;font-size:.6875rem;font-weight:500;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;color:var(--texte-2);transition:background-color .15s var(--courbe)}
+.ov .pr .ed-cote:hover{background:var(--surface-moyenne)}
+.ov .pr .ed-cote.actif{color:var(--primaire)}
+.ov .pr .ed-plier svg{transition:rotate .2s}
+.ov .pr .ed-plier[aria-expanded=false] svg{rotate:-90deg}
+.ov .pr .ed-apercu{display:none;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--texte-2)}
+.ov .pr .plie>.ed-tete>.ed-apercu{display:block}
+.ov.trame .pr .ed-tete .f-btn{width:24px;height:24px}
+.ov.trame .pr .ed-tete .ed-plier{margin-left:auto}
+.ov.trame .pr .ed-tete .f-btn svg{width:14px;height:14px}
+.ov .pr .ed-p>.ed-tete{height:28px}
+.ov.trame .pr .ed-tete .ajout-perso{min-height:28px;margin-left:auto;padding:0 10px}
+.ov.trame .pr .ajout-perso .ico{width:16px;height:16px}
+.ov.trame .pr .ajout-perso .ico svg{width:16px;height:16px}
+
+/* Saisie colorée : le calque peint le texte, la saisie transparente le reçoit. */
+.ov .pr .ed.saisie{display:grid;height:auto;min-height:0;padding:0;overflow:hidden}
+.ov.trame .pr .ed.saisie{flex:1;min-height:52px;overflow:auto;border-radius:8px}
+.ov .pr .ed>:is(.ed-calque,.ed-saisie){grid-area:1/1;margin:0;padding:8px 10px;border:0;font:400 12.5px/19px var(--font-geist-mono),ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;tab-size:4}
+.ov .pr .ed-calque{color:var(--texte);pointer-events:none}
+.ov .pr :is(.ed-calque,.res-pos,.res-neg,.res-perso) span{display:inline}
+.ov .pr .ed-saisie{width:100%;height:100%;resize:none;overflow:hidden;background:transparent;color:transparent;caret-color:var(--texte);outline:none}
+.ov .pr .ed-saisie::selection{background:rgb(var(--encre) / .28);color:transparent}
+.ov .pr :is(.h-acc,.r-choix){color:rgb(var(--cyan))}
+.ov .pr :is(.h-quant,.h-poids){color:rgb(var(--vert))}
+.ov .pr :is(.h-joker,.r-joker){color:rgb(var(--orange))}
+.ov .pr .h-var{color:rgb(var(--jaune))}
+.ov .pr .h-comm{color:var(--texte-2)}
+.ov .pr :is(.h-manque,.r-manque){color:rgb(var(--rouge));text-decoration:underline wavy}
+.ov .pr .h-err{background:rgb(var(--rouge) / .3);color:rgb(var(--rouge))}
+
+/* Résultats en liste, chaque personnage sur sa ligne. */
+.ov .pr .res-liste{margin:0;padding:0 0 8px;list-style:none}
+.ov .pr .res-liste>li{display:flex;align-items:flex-start;gap:8px;padding:6px 6px 6px 12px;border-bottom:1px solid var(--filet)}
+.ov .pr .res-n{flex:none;min-width:20px;padding-top:1px;font-size:11px;line-height:18px;color:var(--texte-2);text-align:right}
+.ov .pr .res-txt{flex:1;min-width:0;font:400 12.5px/18px var(--font-geist-mono),ui-monospace,monospace;overflow-wrap:anywhere}
+.ov .pr :is(.res-pos,.res-neg,.res-perso){margin:0}
+.ov .pr .res-neg{margin-top:2px;color:var(--texte-2)}
+.ov .pr .res-perso{margin-top:2px}
+.ov .pr .res-qui{margin-right:6px;font-family:var(--font-geist-sans),sans-serif;font-size:.6875rem;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--texte-2)}
+.ov .pr .res-liste .f-btn{margin-top:-6px}
+.ov .pr .puces-r{flex:none;padding:0 12px 8px}
+.ov .pr .puces-r .puce{max-width:100%}
+.ov .pr .puces-r .puce>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* Filtre LoRA : actif, il prend la teinte douce du primaire. */
+.ov .pr .lora-r{flex:none}
+.ov .pr .lora-r svg{width:16px;height:16px}
+.ov.trame .pr .lora-r{min-width:0;min-height:30px;padding:0 8px}
+.ov.trame .pr .lora-r.actif{background:var(--primaire-doux);color:var(--sur-primaire-doux)}
+
+/* Cartes 9:16 : cinq tailles, la plus petite en liste ; colonnes et hauteur viennent du script. */
+.ov .pr .gal{padding:10px 12px 14px}
+.ov .pr .gal-grille{display:grid;gap:8px;grid-template-columns:repeat(var(--cols),minmax(0,1fr));align-content:start}
+.ov .pr .gal-titre{margin:0 0 6px 2px;font-size:.6875rem;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--texte-2)}
+.ov .pr .bande-tete{display:flex;align-items:center;gap:6px;height:24px;margin:0 0 6px 2px}
+.ov .pr .bande-tete .gal-titre{margin:0}
+.ov .pr .tuile{position:relative;min-width:0;height:var(--carte)}
+.ov .pr .tu-ouvrir{display:flex;flex-direction:column;width:100%;height:100%;padding:0;border:1px solid var(--filet);border-radius:8px;background:var(--surface-basse);text-align:left;overflow:hidden;cursor:pointer}
+.ov .pr .tu-ouvrir:hover{border-color:var(--contour)}
+.ov .pr .vignette{display:block;width:100%;height:100%;border-radius:inherit}
+.ov .pr .tuile .vignette{flex:1;min-height:0;width:100%;height:auto;border-radius:0}
+.ov .pr .vignette.attente{position:relative;display:grid;place-items:center;overflow:hidden;background:var(--surface-moyenne)}
+.ov .pr .vignette.attente>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ov .pr .charge-apercu{height:16px;gap:2px;color:rgb(var(--encre) / var(--opaque, .7))}
+.ov .pr .charge-apercu i{width:3px}
+.ov.trame .pr .charge-apercu{color:var(--texte-2)}
+.ov .pr .tu-pied{display:flex;align-items:center;gap:6px;min-width:0;height:26px;padding:0 8px;font-size:.75rem;color:var(--texte)}
+.ov .pr .tu-nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.ov .pr .tu-rel{display:none}
+.ov .pr .tu-n{flex:none;font-size:.6875rem;color:var(--texte-2)}
+.ov .pr .tuile.coche .tu-ouvrir{border-color:var(--primaire);box-shadow:inset 0 0 0 1px var(--primaire)}
+/* Le petit carré ouvre l'édition ; sans survol possible, il reste visible. */
+.ov .pr .tu-case{position:absolute;top:5px;left:5px;display:grid;place-items:center;width:24px;height:24px;padding:0;border-radius:6px;background:rgb(0 0 0 / .5);color:#fff;opacity:0;transition:opacity .15s,background-color .15s;cursor:pointer}
+.ov .pr .tuile:hover .tu-case,.ov .pr .tu-case:focus-visible{opacity:1}
+.ov .pr .tu-case:hover{background:rgb(0 0 0 / .72)}
+@media (hover:none){.ov .pr .tu-case{opacity:1}}
+.ov .pr .tu-case svg{width:14px;height:14px}
+.ov .pr .gal.z0 .gal-grille{gap:0}
+.ov .pr .gal.z0 .tu-ouvrir{flex-direction:row;align-items:center;gap:8px;height:32px;padding:0 6px 0 34px;border:0;border-radius:6px;background:none;box-shadow:none}
+.ov .pr .gal.z0 .tu-ouvrir:hover{background:var(--surface-moyenne)}
+.ov .pr .gal.z0 .vignette{flex:none;width:auto;height:26px;aspect-ratio:9/16;border-radius:3px}
+.ov .pr .gal.z0 .charge-apercu{display:none}
+.ov .pr .gal.z0 .tu-pied{flex:1;height:auto;padding:0}
+.ov .pr .gal.z0 .tu-rel{display:block;flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.6875rem;color:var(--texte-2)}
+.ov .pr .gal.z0 .tu-case{top:4px;left:4px;opacity:1;background:none;border:1px solid var(--contour);color:var(--texte-2)}
+.ov .pr .gal.z0 .tu-case:hover{background:var(--surface-moyenne);color:var(--texte)}
+.ov .pr .gal.z0 .tuile.coche .tu-ouvrir{background:var(--primaire-doux);color:var(--sur-primaire-doux)}
+
+/* Taille des cartes. */
+.ov .pr .zoom{display:inline-flex;align-items:center;gap:2px;flex:none;color:var(--texte-2)}
+.ov.trame .pr .zoom .f-btn{width:28px;height:28px}
+.ov.trame .pr .zoom .f-btn svg{width:14px;height:14px}
+.ov .pr .zoom input{width:84px;height:20px;margin:0 2px;appearance:none;-webkit-appearance:none;background:none;cursor:pointer}
+.ov .pr .zoom input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:rgb(var(--encre) / .22)}
+.ov .pr .zoom input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border:0;border-radius:50%;background:var(--primaire)}
+.ov .pr .zoom input::-moz-range-track{height:4px;border-radius:2px;background:rgb(var(--encre) / .22)}
+.ov .pr .zoom input::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--primaire)}
+.ov .pr .zoom input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* Édition d'une wildcard : la modale du ticket, un corps de hauteur fixe. */
+.ov .confirmer-f.wc-f{width:min(680px,calc(100vw - 32px))}
+.ov .wc-tete{display:flex;align-items:center;gap:12px}
+.ov .wc-tete .confirmer-titre{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov .wc-versions{flex:none;display:flex;align-items:center;gap:2px;height:34px;padding:0 3px;border:1px solid var(--filet);border-radius:10px}
+.ov .wc-versions button{display:grid;place-items:center;width:28px;height:26px;border-radius:7px;color:var(--texte-2);transition:background-color .15s,color .15s}
+.ov .wc-versions button:hover{background:var(--surface-moyenne);color:var(--texte)}
+.ov .wc-versions svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ov .wc-versions span{min-width:64px;font-size:.8125rem;font-weight:500;text-align:center}
+.ov .wc-corps{display:flex;flex-direction:column;gap:8px;height:min(380px,calc(100vh - 210px));margin-top:16px}
+.ov .wc-meta{display:flex;flex-wrap:wrap;gap:2px 12px;margin:0;font-size:.75rem;line-height:1rem;color:var(--texte-2);overflow-wrap:anywhere}
+.ov .wc-f .wc-saisie{flex:1;min-height:0;height:auto;padding:8px 10px;resize:none;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:.8125rem;line-height:1.3rem}
+.ov .wc-lier{display:flex;gap:8px}
+.ov .wc-lier .saisie{flex:1;min-width:0}
+.ov .wc-vide{margin:0;font-size:.875rem;color:var(--texte-2)}
+.ov .wc-f .erreur-c{margin:0;font-size:.875rem;line-height:1.25rem;color:var(--erreur);overflow-wrap:anywhere}
+.ov .wc-f .confirmer-gestes{margin-top:16px}
+.ov .wc-f .wc-delier{margin-right:auto}
+
+/* Avis de la page, en bas de la fenêtre des wildcards. */
+.ov .pr .avis-pr{position:absolute;right:14px;bottom:14px;z-index:3;max-width:min(520px,calc(100% - 28px));margin:0;padding:8px 12px;border-left:2px solid rgb(var(--encre));background:rgb(var(--sombre-10) / .88);box-shadow:0 8px 24px rgb(0 0 0 / .35);font-size:var(--t-corps,12px);line-height:1.4;color:rgb(var(--encre));cursor:pointer;overflow-wrap:anywhere}
+.ov .pr .avis-pr.erreur{border-left-color:rgb(var(--rouge-3));color:rgb(var(--rouge-2))}
+.ov.trame .pr .avis-pr{border-left:0;border-radius:12px;background:var(--surface);box-shadow:var(--ombre-3);font-size:.875rem;color:var(--texte)}
+.ov.trame .pr .avis-pr.erreur{background:var(--erreur-douce);color:var(--sur-erreur-douce)}
