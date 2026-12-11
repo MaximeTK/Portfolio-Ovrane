@@ -4,6 +4,29 @@ import { forward } from '@/lib/proxy';
 import { JETON_COOKIE, REDIRECT_TARGETS, parseRedirectPath } from '@/lib/redirections';
 import { origineDuSite, requeteDuSite, optionsCookie } from '@/lib/origine';
 
+// CSP des pages : un nonce neuf par requête, que Next pose sur ses scripts
+function pageSousNonce(request: NextRequest) {
+  const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
+  const csp = [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "media-src 'self' blob:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+  const headers = new Headers(request.headers);
+  headers.set('Content-Security-Policy', csp);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set('Content-Security-Policy', csp);
+  return response;
+}
+
 export function middleware(request: NextRequest, event: NextFetchEvent) {
   const url = request.nextUrl;
   const path = url.pathname.toLowerCase();
@@ -19,7 +42,7 @@ export function middleware(request: NextRequest, event: NextFetchEvent) {
 
   // Mots-clés redirect (cv, cvdesign, linkedin, github, portfolio) avec jeton
   const link = parseRedirectPath(path);
-  if (!link) return NextResponse.next();
+  if (!link) return pageSousNonce(request);
 
   // PDF, profil externe ou accueil ; avec jeton, le CV de la candidature
   const cvEnvoye = (link.cible === 'cv' || link.cible === 'cvdesign') && link.jeton;
@@ -42,5 +65,6 @@ export function middleware(request: NextRequest, event: NextFetchEvent) {
 
 // API sauf relais d'Illusion, qui garde seul son corps, et pages hors statiques
 export const config = {
-  matcher: ['/api/:path((?!illusion/app/).*)', '/((?!api|_next/static|_next/image|favicon.ico|assets).*)'],
+  // Dossiers exclus, barre comprise : « /apiculture » est une page, sous nonce
+  matcher: ['/api/:path((?!illusion/app/).*)', '/((?!api/|_next/static/|_next/image|favicon\\.ico|assets/).*)'],
 };

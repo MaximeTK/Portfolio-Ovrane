@@ -291,6 +291,7 @@ test('compte : mot de passe changé avec l\'actuel, sessions fermées puis une n
   assert.equal((await changer(undefined, { actuel: 'ancien-mot-de-passe', nouveau: 'nouveau-mot-de-passe' })).status, 401, 'sans session');
   assert.deepEqual((await changer(s1, { actuel: 'mauvais-mot-de-passe', nouveau: 'nouveau-mot-de-passe' })).json, { error: ERROR_MESSAGES.preuveInvalide, preuve: true });
   assert.deepEqual((await changer(s1, { actuel: 'ancien-mot-de-passe', nouveau: 'court' })).json, { error: ERROR_MESSAGES.passwordLength });
+  assert.deepEqual((await changer(s1, { actuel: 'ancien-mot-de-passe', nouveau: 'Unbelievable' })).json, { error: ERROR_MESSAGES.passwordCourant });
   const change = await changer(s1, { actuel: 'ancien-mot-de-passe', nouveau: 'nouveau-mot-de-passe' });
   assert.equal(change.json.change, true);
   const s3 = change.json.session.jeton;
@@ -333,6 +334,10 @@ test('connexion et inscription : même message que le compte existe ou non, mot 
   for (const password of ['abcdefghijk', 'x'.repeat(12), 'abab'.repeat(3), 'abcdé'.repeat(15), 'abcdefgh'.repeat(9) + 'i', 123456789012]) {
     assert.deepEqual((await nouveau({ password })).json, { error: ERROR_MESSAGES.passwordLength }, String(password));
   }
+  // Mots de passe courants, refusés quelle que soit la casse
+  for (const password of ['unbelievable', 'MotherFucker', 'SCANDINAVIAN']) {
+    assert.deepEqual((await nouveau({ password })).json, { error: ERROR_MESSAGES.passwordCourant }, password);
+  }
   assert.deepEqual((await nouveau({ conditions: 'oui' })).json, { error: ERROR_MESSAGES.conditionsRequises });
   assert.deepEqual((await nouveau({ email: 'ZOE@exemple.fr' })).json, { error: ERROR_MESSAGES.accountTaken });
   assert.equal((await nouveau({ password: 'abcdefghijkl' })).status, 200, '12 caractères différents suffisent');
@@ -360,6 +365,7 @@ test('mot de passe oublié : même réponse, lien par Brevo à usage unique, le 
     const second = lienDe((await mails(2))[1]);
     assert.deepEqual((await reinitialiser(premier)).json, { error: ERROR_MESSAGES.reinitInvalide }, 'le nouveau lien remplace l\'ancien');
     assert.deepEqual((await reinitialiser(second, 'court')).json, { error: ERROR_MESSAGES.passwordLength });
+    assert.deepEqual((await reinitialiser(second, 'ContortioNist')).json, { error: ERROR_MESSAGES.passwordCourant });
     assert.deepEqual((await reinitialiser(second)).json, { reinitialise: true });
     assert.deepEqual((await reinitialiser(second)).json, { error: ERROR_MESSAGES.reinitInvalide }, 'usage unique');
 

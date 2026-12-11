@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Geist, Geist_Mono, Roboto } from "next/font/google";
 import "./globals.css";
 import { Background } from "@/features/fond/Background";
@@ -31,11 +32,13 @@ export const metadata: Metadata = {
   description: "Portfolio de Maxime Thiong-kay",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Rendu à chaque requête : Next y pose le nonce de la CSP du middleware
+  await connection();
   return (
     <html lang="fr">
       <body className={`${geistSans.variable} ${geistMono.variable} ${roboto.variable} antialiased`}>
