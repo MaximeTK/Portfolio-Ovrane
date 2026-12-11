@@ -17,17 +17,20 @@ import { jourEtHeure, jourMois, message } from '../../elements/format';
 
 type Statut = 'en_attente' | 'refuse' | 'confirme';
 type Candidate = {
-  cle: string; mot: string; statut: Statut; motif: string; intitules: number; offres: number; confirmations: number;
-  premiere_vue: string; derniere_vue: string; exemples: string[];
+  cle: string; mot: string; statut: Statut; motif: string | null; intitules: number; offres: number; confirmations: number;
+  premiere_vue: string | null; derniere_vue: string | null; exemples: string[];
 };
-type Intitule = { cle: string; sorte: 'offre' | 'recherche'; langue: string; titre_norm: string; exemple: string; offres: number | null; derniere_vue: string };
-type Groupe = { cle: string; nom: string; metiers: string[] };
+type Intitule = {
+  cle: string; sorte: 'offre' | 'recherche' | null; langue: string | null; titre_norm: string | null; exemple: string | null;
+  offres: number | null; premiere_vue: string | null; derniere_vue: string | null;
+};
+type Groupe = { cle: string; nom: string; metiers: string[]; modifie_le?: string | null };
 type Fiche = { code: string; libelle: string; domaine: string };
 // Chaque réponse est gardée sous son adresse ; sa clé nomme sa liste
 type Reponse = { candidates?: Candidate[]; intitules?: Intitule[]; groupes?: Groupe[] };
 type Liste = keyof Reponse;
 // Le geste qui attend la confirmation modale, ses textes et son envoi
-type Demande = { question: string; detail?: string; action: string; faire: () => Promise<unknown> };
+type Demande = { question: string; detail?: string; faire: () => Promise<unknown> };
 
 const ADRESSES: Record<Liste, string> = {
   candidates: '/veille/competences-candidates', intitules: '/veille/intitules-a-classer', groupes: '/veille/groupes-metiers',
@@ -41,6 +44,11 @@ const STATUTS: { cle: Statut; filtre: string; nom: string; classe: string }[] = 
   { cle: 'confirme', filtre: 'Confirmées', nom: 'Confirmée', classe: 'env' },
 ];
 const nombre = (n?: number | null) => (n ?? 0).toLocaleString('fr-FR');
+// Deux noms de métier que le serveur rangerait sans doute sous la même clé
+const pareil = (a: string, b: string) => {
+  const n = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  return n(a) === n(b);
+};
 
 // Admin : ce que le classement des métiers laisse à trancher
 export function Classement({ dire }: { dire: Dire }) {
@@ -54,6 +62,7 @@ export function Classement({ dire }: { dire: Dire }) {
   const [erreurs, setErreurs] = useState<Partial<Record<Liste, string>>>({});
   const [rangement, setRangement] = useState<string | null>(null);
   const [demande, setDemande] = useState<Demande | null>(null);
+  const [nouveau, setNouveau] = useState('');
   const { occupe, geste } = useGeste((t) => dire(t, true));
 
   const adresse = (l: Liste) => (l === 'candidates' ? `${ADRESSES.candidates}?statut=${statuts}` : ADRESSES[l]);
@@ -84,7 +93,14 @@ export function Classement({ dire }: { dire: Dire }) {
     }
   };
   // La liste montrée, et à la première visite chacune : qui répond, combien
-  useSondage(() => Promise.all(LISTES.filter((l) => !absentes.includes(l) && (l === montree || !lue(l))).map(lire)), 30000, true, `${vue}|${statuts}`);
+  // Autre liste ou statuts : seule une adresse jamais lue part au serveur.
+  const cleSondage = `${vue}|${statuts}`;
+  const derniereCle = useRef(cleSondage);
+  useSondage(() => {
+    const changee = derniereCle.current !== cleSondage;
+    derniereCle.current = cleSondage;
+    return Promise.all(LISTES.filter((l) => !absentes.includes(l) && (changee ? !lus[adresse(l)] : l === montree || !lue(l))).map(lire));
+  }, 30000, true, cleSondage);
 
   const zone = useRef<HTMLDivElement>(null);
   const passage = useRef<{ efface: Controle | null; ecrit: Controle | null; minuteur: number; aEcrire: boolean }>({ efface: null, ecrit: null, minuteur: 0, aEcrire: false });
@@ -126,7 +142,6 @@ export function Classement({ dire }: { dire: Dire }) {
   // Confirmer ou refuser une candidate ; hors des statuts montrés, elle part
   const decider = (c: Candidate, decision: 'confirmer' | 'refuser') => setDemande({
     question: `${decision === 'confirmer' ? 'Confirmer' : 'Refuser'} la compétence « ${c.mot} » ?`,
-    action: decision === 'confirmer' ? 'Confirmer' : 'Refuser',
     faire: () => geste(async () => {
       const r = await appeler<{ candidate: Candidate }>(ADRESSES.candidates, { methode: 'POST', corps: { cle: c.cle, decision } });
       const neuve = { ...c, ...r.candidate };
@@ -137,7 +152,7 @@ export function Classement({ dire }: { dire: Dire }) {
   });
   // L'intitulé rangé quitte la liste, ses offres classées avec lui
   const ranger = (i: Intitule, f: Fiche) => setDemande({
-    question: `Ranger « ${i.exemple || i.titre_norm} » ?`, detail: `${f.code} · ${f.libelle}`, action: 'Ranger',
+    question: `Ranger « ${i.exemple || i.titre_norm} » ?`, detail: `${f.code} · ${f.libelle}`,
     faire: () => geste(async () => {
       const r = await appeler<{ offres: number }>(ADRESSES.intitules, { methode: 'POST', corps: { cle: i.cle, metier: f.code } });
       setRangement(null);
@@ -151,10 +166,23 @@ export function Classement({ dire }: { dire: Dire }) {
     const r = await appeler<Groupe>(ADRESSES.groupes, { methode: 'POST', corps: { nom: g.nom, metiers } });
     setLus((x) => ({ ...x, [ADRESSES.groupes]: { groupes: (x[ADRESSES.groupes]?.groupes ?? []).map((y) => (y.cle === g.cle ? { ...y, ...r } : y)) } }));
   });
+  // Un métier neuf naît avec sa première fiche ; un nom déjà pris la lui ajoute
+  const creer = (nom: string, f: Fiche) => {
+    const existant = listes.groupes?.find((g) => pareil(g.nom, nom));
+    if (existant) return existant.metiers.includes(f.code) ? undefined : poser(existant, [...existant.metiers, f.code]);
+    return geste(async () => {
+      const r = await appeler<Groupe>(ADRESSES.groupes, { methode: 'POST', corps: { nom, metiers: [f.code] } });
+      setLus((x) => {
+        const autres = (x[ADRESSES.groupes]?.groupes ?? []).filter((y) => y.cle !== r.cle);
+        return { ...x, [ADRESSES.groupes]: { groupes: [...autres, r].sort((a, b) => a.nom.localeCompare(b.nom)) } };
+      });
+      setNouveau('');
+    });
+  };
 
   if (!montree) return null;
-  // Liste lue mais vide, ou illisible : une ligne le dit
-  const vide = (texte: string) => (!lignes?.length && (lignes || erreur) ? <li className="vide">{erreur || texte}</li> : null);
+  // Lecture en échec, même sur une liste montrée, ou liste vide : une ligne
+  const vide = (texte: string) => (erreur ? <li className="vide">{erreur}</li> : lignes && !lignes.length ? <li className="vide">{texte}</li> : null);
   return (
     <section className="bloc-v classement" aria-label="Classement">
       <div className="bloc-tete">
@@ -191,7 +219,7 @@ export function Classement({ dire }: { dire: Dire }) {
                 <li key={c.cle}>
                   <b title={c.mot}>{c.mot}</b>
                   <span><span className={`eo ${s?.classe ?? ''}`}>{s?.nom ?? c.statut}</span></span>
-                  <span title={c.motif}>{c.motif || '—'}</span>
+                  <span title={c.motif ?? undefined}>{c.motif || '—'}</span>
                   <span>{nombre(c.intitules)}</span>
                   <span>{nombre(c.offres)}</span>
                   <span>{nombre(c.confirmations)}</span>
@@ -257,11 +285,20 @@ export function Classement({ dire }: { dire: Dire }) {
               </li>
             ))}
             {vide('Aucun groupe de métiers.')}
+            <li className="cl-nouveau">
+              <input type="text" className="saisie" maxLength={LIMITES.ligne} placeholder="Nouveau métier" aria-label="Nom du nouveau métier" value={nouveau}
+                onChange={(e) => setNouveau(e.target.value)} />
+              <ChercheFiche libelle={`Première fiche de ${nouveau.trim() || 'ce métier'}`} dire={dire} choisir={(f) => {
+                setLibelles((x) => ({ ...x, [f.code]: f.libelle }));
+                if (!nouveau.trim()) dire('Nommez le métier avant sa première fiche.', true);
+                else if (!occupe) void creer(nouveau.trim(), f);
+              }} />
+            </li>
           </ul>
         )}
       </div>
       {demande && (
-        <Confirmer admin question={demande.question} detail={demande.detail} action={demande.action} onAnnuler={() => setDemande(null)}
+        <Confirmer admin question={demande.question} detail={demande.detail} action="Confirmer" onAnnuler={() => setDemande(null)}
           onConfirmer={async () => {
             await demande.faire();
             setDemande(null);
