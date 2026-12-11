@@ -1,5 +1,6 @@
 /** Authentification : visiteur, inscription, connexion, oubli, compte */
 import crypto from 'crypto';
+import fs from 'fs';
 import bcrypt from 'bcryptjs';
 import { User } from '../models/User.js';
 import { Passage } from '../models/Passage.js';
@@ -23,9 +24,16 @@ const CINQ_MINUTES = 5 * 60 * 1000;
 // Comparé quand le compte n'existe pas : la réponse prend le même temps
 const HASH_FACTICE = '$2b$12$0L1gLi8C8ektlGfx8x6i3eeeWUWee6wpIA9Yn3PDcvG/i/M3lACEe';
 
+// Mots de passe courants (SecLists, MIT), lus une fois, en minuscules
+const COURANTS = new Set(fs.readFileSync(new URL('../mots-de-passe-courants.txt', import.meta.url), 'utf8')
+  .split(/\r?\n/).filter((ligne) => ligne && !ligne.startsWith('#')));
 // 12 caractères dont 5 différents (CNIL 2022-100) ; bcrypt ne lit que 72 octets
-const motDePasseValide = (motDePasse) => typeof motDePasse === 'string' && motDePasse.length >= 12
-  && Buffer.byteLength(motDePasse) <= 72 && new Set(motDePasse).size >= 5;
+// Rend le message du refus, vide pour un mot de passe accepté
+const motDePasseValide = (motDePasse) => {
+  if (typeof motDePasse !== 'string' || motDePasse.length < 12 || Buffer.byteLength(motDePasse) > 72
+    || new Set(motDePasse).size < 5) return ERROR_MESSAGES.passwordLength;
+  return COURANTS.has(motDePasse.toLowerCase()) ? ERROR_MESSAGES.passwordCourant : '';
+};
 // Photo du compte : un carré réduit par le site, JPEG, PNG ou WebP
 const PHOTO = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
 const PHOTO_MAX = 90 * 1024;
@@ -116,7 +124,8 @@ export function setupAuthRoutes(app) {
       const emailNorm = identifiant(email);
       if (!emailValide(emailNorm)) return sendError(res, 400, ERROR_MESSAGES.emailInvalid);
       if (domaineJetable(emailNorm)) return sendError(res, 400, ERROR_MESSAGES.emailJetable);
-      if (!motDePasseValide(password)) return sendError(res, 400, ERROR_MESSAGES.passwordLength);
+      const refus = motDePasseValide(password);
+      if (refus) return sendError(res, 400, refus);
       // Preuve de travail des visiteurs, à plat ou sous « defi »
       const preuve = req.body.defi?.constructor === Object ? req.body.defi : req.body;
       if (!(await defiResolu(preuve.defi, preuve.solution))) return res.status(403).json({ error: ERROR_MESSAGES.defiRequis, ...nouveauDefi() });
@@ -219,7 +228,8 @@ export function setupAuthRoutes(app) {
   app.post('/api/auth/reinitialiser', parIp, async (req, res, next) => {
     try {
       const { jeton, password } = req.body || {};
-      if (!motDePasseValide(password)) return sendError(res, 400, ERROR_MESSAGES.passwordLength);
+      const refus = motDePasseValide(password);
+      if (refus) return sendError(res, 400, refus);
       if (!(await reinitialiser(jeton, password, req))) return sendError(res, 400, ERROR_MESSAGES.reinitInvalide);
       res.json({ reinitialise: true });
     } catch (error) {
@@ -268,7 +278,8 @@ export function setupAuthRoutes(app) {
   app.post('/api/auth/mot-de-passe', requireSession, calculBorne, parPreuve, exigerPreuve, async (req, res, next) => {
     try {
       const { nouveau } = req.body || {};
-      if (!motDePasseValide(nouveau)) return sendError(res, 400, ERROR_MESSAGES.passwordLength);
+      const refus = motDePasseValide(nouveau);
+      if (refus) return sendError(res, 400, refus);
       const { compte } = req;
       const passwordHash = await bcrypt.hash(nouveau, 12);
       await User.updateOne({ id: compte.id }, { $set: { passwordHash, motDePasseChangeLe: new Date() } });

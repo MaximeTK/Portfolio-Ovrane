@@ -103,6 +103,7 @@ export const ERROR_MESSAGES = {
   emailInvalid: 'Email invalide.',
   emailJetable: 'Les adresses e-mail jetables ne sont pas acceptées.',
   passwordLength: 'Le mot de passe doit contenir de 12 à 72 caractères, dont 5 différents au moins.',
+  passwordCourant: 'Ce mot de passe est trop courant : choisissez-en un autre.',
   pseudoInvalid: 'Pseudo invalide (lettres, chiffres, espace, tiret, underscore, max 25 caractères).',
   pseudoPris: 'Ce pseudo est déjà utilisé.',
   photoInvalide: 'Photo refusée : une image JPEG, PNG ou WebP, plus légère.',
