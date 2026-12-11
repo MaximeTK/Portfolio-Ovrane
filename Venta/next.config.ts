@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
-// CSP appliquée ; 'unsafe-inline' reste pour les scripts que Next injecte
+// CSP de l'API et des fichiers ; celle des pages, à nonce, vient du middleware
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+  "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
@@ -44,10 +44,11 @@ const nextConfig: NextConfig = {
       { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
     ];
+    // Le relais garde la CSP d'Illusion : celle du site la remplacerait
+    const sansPages = ["/api/:path((?!illusion/app/).*)", "/_next/:path*", "/assets/:path*", "/favicon.ico"];
     return [
-      // Le relais garde la CSP d'Illusion : celle du site la remplacerait
-      { source: "/:path((?!api/illusion/app/).*)", headers: [{ key: "Content-Security-Policy", value: csp }, ...communs] },
-      { source: "/api/illusion/app/:path*", headers: communs },
+      ...sansPages.map((source) => ({ source, headers: [{ key: "Content-Security-Policy", value: csp }] })),
+      { source: "/:path*", headers: communs },
     ];
   },
 };
