@@ -195,12 +195,16 @@ const carteVeille = (v: Partial<ProfilVeille>, enregistree: boolean): CarteVeill
   const posees = new Map((v.plateformes ?? []).map((p) => [p.nom, p.actif]));
   return {
     id: ++numero, enregistree, nom: v.nom ?? '', langue: v.langue || 'fr', actif: v.actif !== false, titre_exact: !!v.titre_exact,
-    plateformes: [...new Set([...Object.keys(PLATEFORMES), ...posees.keys()])].map((nom) => ({ nom, actif: !!posees.get(nom) })),
+    plateformes: [...new Set([...Object.keys(PLATEFORMES), ...posees.keys()])].filter((nom) => nom !== '*').map((nom) => ({ nom, actif: !!posees.get(nom) })),
     depuis_jours: String(v.depuis_jours ?? 1), par_source: String(v.par_source ?? 300), max_fiches: String(v.max_fiches ?? 12),
   };
 };
+// Cochées seules, les sources à distance s'ajoutent à toutes les autres (« * »)
+const A_DISTANCE = new Set(['remotive', 'remoteok', 'himalayas']);
 const lireVeille = (c: CarteVeille): ProfilVeille => ({
-  nom: c.nom.trim(), langue: c.langue, actif: c.actif, titre_exact: c.titre_exact, plateformes: c.plateformes,
+  nom: c.nom.trim(), langue: c.langue, actif: c.actif, titre_exact: c.titre_exact,
+  plateformes: c.plateformes.some((p) => p.actif) && c.plateformes.every((p) => !p.actif || A_DISTANCE.has(p.nom))
+    ? [...c.plateformes, { nom: '*', actif: true }] : c.plateformes,
   ...(Object.fromEntries(NOMBRES_VEILLE.map((n) => {
     const v = parseInt(c[n.cle], 10);
     return [n.cle, Number.isNaN(v) ? n.defaut : v];
@@ -258,7 +262,7 @@ export function useProfilsVeille(parametres: Parametres | null, enregistrer: (m:
             <ChampSaisie id={`pv${c.id}-nom`} libelle="Nom" value={c.nom} placeholder="Veille FR" onChange={(e) => modifier(c.id, { nom: e.target.value })} />
             <Champ pour={`pv${c.id}-langue`} titre="La veille mène les profils de recherche actifs de cette langue." libelle="Langue"><ChoixLangue id={`pv${c.id}-langue`} valeur={c.langue} changer={(langue) => modifier(c.id, { langue })} /></Champ>
           </div>
-          <Champ titre="Aucune cochée : toutes celles dont les clés sont posées." groupe libelle="Plateformes">
+          <Champ titre="Aucune cochée : toutes celles dont les clés sont posées. Les sources à distance cochées seules s'y ajoutent." groupe libelle="Plateformes">
             <span className="puces">
               {c.plateformes.map((p) => (
                 <label key={p.nom} className="choix puce-p">

@@ -52,7 +52,8 @@ export function lienSur(url?: string | null) {
 // Les plateformes de la brique Veille, dans l'ordre de l'ancien dashboard
 export const PLATEFORMES: Record<string, string> = {
   france_travail: 'France Travail', apec: 'APEC', free_work: 'Free-Work', wttj: 'Welcome to the Jungle', hellowork: 'HelloWork',
-  linkedin: 'LinkedIn', adzuna: 'Adzuna', jooble: 'Jooble', careerjet: 'Careerjet', indeed: 'Indeed', ats: 'Boards employeurs',
+  linkedin: 'LinkedIn', arbeitnow: 'Arbeitnow', adzuna: 'Adzuna', jooble: 'Jooble', careerjet: 'Careerjet', indeed: 'Indeed', ats: 'Boards employeurs',
+  remotive: 'Remotive', remoteok: 'Remote OK', himalayas: 'Himalayas',
 };
 const SOURCES: Record<string, string> = { ...PLATEFORMES, manuelle: 'Ajoutée à la main', constructeur: 'Constructeur' };
 export const libelleSource = (s: string) => SOURCES[s] ?? (s || '—');
