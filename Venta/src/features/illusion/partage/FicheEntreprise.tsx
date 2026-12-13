@@ -11,6 +11,7 @@ import { Action } from '../elements/Action';
 import { MenuFiltre } from '../elements/Menu';
 import { jourMois, lienSur, message, nomProfil, quand } from '../elements/format';
 import { ICONES } from '../elements/icones';
+import { Outdated } from '../elements/Outdated';
 import { Case, useCoches } from '../elements/Case';
 import { Champ, ChampListe, ChampSaisie, Interrupteur, LibelleValeur, SectionFiche, LIMITES } from '../elements/Champ';
 import { AvisBref, dureeAvis, type Avis } from '../elements/Avis';
@@ -210,7 +211,7 @@ type Historique = {
   etats: { date: string; etat_precedent: string | null; etat_nouveau: string; declencheur: string }[];
   evenements: { date: string; type: string; description: string }[];
 };
-type Offre = { cle: string; titre: string; lieu: string; contrat: string; publiee_le: string; url: string; apply_url: string };
+type Offre = { cle: string; titre: string; lieu: string; contrat: string; publiee_le: string; url: string; apply_url: string; fermee_le?: string | null };
 type Donnees = { e: Detail; historique: Historique; blocs: Bloc[]; offres: Offre[] };
 type AuditEnBase = { quand: string; prealable: boolean; resume: string };
 
@@ -571,7 +572,7 @@ function CorpsFiche({ siren, ouvrirOffre, dejaEnOnglet }: { siren: string | null
       <ul className="liste-f offres-f">
         {offres.map((o) => (
           <li key={o.cle} data-ouvre={ouvrirOffre ? 'fiche-offre' : undefined} data-objet={ouvrirOffre ? o.cle : undefined} onClick={() => ouvrirOffre?.(o.cle)}>
-            <span className="o-date">{jourMois(o.publiee_le)}</span>
+            <span className="o-date">{jourMois(o.publiee_le)}<Outdated fermee={o.fermee_le} /></span>
             <span className="o-titre" title={o.titre}>{ouvrirOffre ? <a href={`#${o.cle}`} onClick={(ev) => ev.preventDefault()}>{o.titre}</a> : o.titre}</span>
             <span className="o-lieu">{[o.lieu, o.contrat].filter(Boolean).join(' · ')}</span>
             {lienSur(o.apply_url || o.url) ? <a className="lien-f" href={lienSur(o.apply_url || o.url)} target="_blank" rel="noopener noreferrer" onClick={(ev) => ev.stopPropagation()}>postuler</a> : <span />}

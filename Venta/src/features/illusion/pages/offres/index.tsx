@@ -20,6 +20,7 @@ import { useAvis } from '../../elements/Avis';
 import { BarreOutils } from '../../elements/BarreOutils';
 import { useOuvreur } from '../../elements/Groupes';
 import { ICONES } from '../../elements/icones';
+import { Outdated } from '../../elements/Outdated';
 import { ouvrable } from '../../elements/Case';
 import { ChampSaisie } from '../../elements/Champ';
 import { ChoixCherche } from '../../elements/Menu';
@@ -29,7 +30,7 @@ import { PageDock } from '../../activite/PageDock';
 type OffreFile = {
   cle: string; entreprise_brute: string; entreprise_siren: string | null; titre: string; lieu: string; source: string;
   publiee_le: string; etape: string; langue: string; metiers: string[]; rattachement: string; raison: string;
-  profil_cv: string; cv_auto: boolean; postule_le: string;
+  profil_cv: string; cv_auto: boolean; postule_le: string; fermee_le?: string | null;
 };
 // Un menu par colonne : chaque valeur et ses offres sous les autres filtres
 // `totaux` : pour chaque menu, les offres sans son propre filtre
@@ -76,15 +77,15 @@ const PASSES: Passe[] = [
   { cle: 'ECHEC', libelle: 'Échec' },
 ];
 // Étapes de la file déjà comptées sous « Hors fenêtre », jamais en case à part
-const ETAPES_HORS = ['INADAPTEE', 'ECARTEE'];
+const ETAPES_HORS = ['INADAPTEE', 'ECARTEE', 'PERIMEE'];
 // Tuiles du parcours qui ne sont pas une passe du menu
-const SANS_SOCLE = 'A_POSTULER,A_LA_MAIN,ENVOYEE,INADAPTEE,ECHEC,ECARTEE';
+const SANS_SOCLE = 'A_POSTULER,A_LA_MAIN,ENVOYEE,INADAPTEE,ECHEC,ECARTEE,PERIMEE';
 // Trouvées : les offres vues au dernier cycle de veille, comptées à part
 const TROUVEES: Passe = { cle: 'TROUVEES', libelle: 'Trouvées' };
 const base = (cle: string) => PASSES.find((p) => p.cle === cle)!;
 const nombre = (n: number) => n.toLocaleString('fr-FR');
 const CLASSE_ETAPE: Record<string, string> = {
-  A_POSTULER: 'file', ENVOYEE: 'env', A_LA_MAIN: 'main', INADAPTEE: 'inad', ECHEC: 'ech', ECARTEE: 'eca',
+  A_POSTULER: 'file', ENVOYEE: 'env', A_LA_MAIN: 'main', INADAPTEE: 'inad', ECHEC: 'ech', ECARTEE: 'eca', PERIMEE: 'eca',
   ENTRETIEN: 'entretien', A_REPONDRE: 'arep', REFUS: 'refus', RELANCEE: 'relancee',
 };
 // Pourquoi une offre n'a pas de fiche : infobulle de l'entreprise
@@ -164,7 +165,7 @@ const LigneFile = memo(function LigneFile({ i, o, etape, coche, ouverte, cocher,
       </span>
       <span className="o-lm">{metiers}</span>
       <span className="o-profil">{nomProfil(o.profil_cv) || (o.cv_auto ? 'automatique' : '—')}{o.cv_auto && o.profil_cv && <span className="auto">auto</span>}</span>
-      <span className="o-l3"><span className="o-src">{libelleSource(o.source)}</span><span className="o-date">{jourMoisIso(o.publiee_le)}</span></span>
+      <span className="o-l3"><span className="o-src">{libelleSource(o.source)}</span><span className="o-date">{jourMoisIso(o.publiee_le)}<Outdated fermee={o.fermee_le} /></span></span>
       <span className={`eo ${CLASSE_ETAPE[o.etape] ?? ''} col-etat`} title={o.raison || undefined}>{etape}</span>
       {o.postule_le && <span className="o-chrono" title="Temps écoulé depuis l'envoi : jours:heures:minutes:secondes"><Chrono iso={o.postule_le} /></span>}
     </div>
@@ -252,7 +253,7 @@ function Tableau({ plage, hauteurVue, motif, total, lue, lues, lireTranche, pass
         if (motif) return <LigneEcartee key={`${i}|${o.cle}`} i={i} o={o as Ecartee} />;
         const f = o as OffreFile;
         return (
-          <LigneFile key={`${i}|${f.cle}`} i={i} o={f} etape={passes.find((p) => p.cle === f.etape)?.libelle ?? f.etape} coche={cochee(f.cle)} ouverte={ouverte(f.cle)}
+          <LigneFile key={`${i}|${f.cle}`} i={i} o={f} etape={passes.find((p) => p.cle === f.etape)?.libelle ?? (f.etape === 'PERIMEE' ? 'Hors délai' : f.etape)} coche={cochee(f.cle)} ouverte={ouverte(f.cle)}
             cocher={cocher} ouvrirOffre={ouvrirOffre} ouvrirEntreprise={ouvrirEntreprise} />
         );
       })}
