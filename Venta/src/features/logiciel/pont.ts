@@ -19,7 +19,7 @@ export type EtatLogiciel = {
   suivante: string;
   email?: string;
   erreur?: string;
-  reglages: { navigateur: string; navigateurs: [string, string][]; lancement: boolean; alertes: boolean };
+  reglages: { navigateur: string; navigateurs: [string, string][]; lancement: boolean; file_auto: boolean; alertes: boolean };
   profil: { repris: string; proposer: boolean; navigateur: string; mode: string };
   // L'appel enregistré puis transcrit sur ce PC ; `debut` en secondes epoch
   appel?: {

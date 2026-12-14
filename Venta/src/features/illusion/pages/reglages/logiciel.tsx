@@ -76,6 +76,7 @@ export function ReglagesLogiciel({ dire }: { dire: Dire }) {
       </SectionFiche>
       <SectionFiche titre="Ce PC">
         <Interrupteur libelle="Lancer avec Windows" checked={r.lancement} onChange={(e) => regler('lancement', e.target.checked)} />
+        <Interrupteur libelle="Lancer la file automatiquement" checked={r.file_auto} onChange={(e) => regler('file_auto', e.target.checked)} />
         <Interrupteur libelle="Me prévenir à chaque envoi" checked={r.alertes} onChange={(e) => regler('alertes', e.target.checked)} />
       </SectionFiche>
       <SectionFiche titre={<>Version<span className="val">{version}</span></>}>
