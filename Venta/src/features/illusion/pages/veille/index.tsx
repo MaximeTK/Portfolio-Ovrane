@@ -103,7 +103,7 @@ function Veille() {
     const armee = etat?.rotation_armee;
     try {
       await appeler(armee ? '/veille/arreter' : '/veille/cycle', { methode: 'POST' });
-      dire(armee ? 'Veille arrêtée — la passe en cours est interrompue.' : `Veille démarrée : une passe part, puis une toutes les ${etat?.rotation_minutes ?? 15} min.`);
+      dire(armee ? 'Veille arrêtée — la passe en cours est interrompue.' : `Veille démarrée : elle passe à son heure, toutes les ${etat?.rotation_minutes ?? 15} min.`);
     } catch (e) {
       dire(message(e), true);
     }
