@@ -52,6 +52,8 @@ const GROUPES: Groupe[] = [
       aide: 'Candidatures menées en même temps sur le serveur, tous comptes confondus. Au-delà, chacune attend son guichet, le compte servi il y a le plus longtemps d’abord ; une attente de plus de 30 s se lit au journal du serveur. Réglé au-dessus de la pointe, il ne ralentit personne.' },
     { cle: 'candidatures_par_jour', libelle: 'Candidatures par jour et par compte', sorte: 'nombre', min: 0,
       aide: 'Le quota atteint, la file du compte attend le lendemain, et son journal le dit une fois. 0 : sans limite.' },
+    { cle: 'depense_par_jour', libelle: 'Dépense en modèles par jour et par compte ($)', sorte: 'nombre', min: 0,
+      aide: 'Depuis minuit, heure du serveur, celui du serveur compris. Le plafond atteint, plus aucun appel ne part jusqu’à minuit. 0 : sans limite.' },
   ] },
 ];
 // Modèle de chaque brique : réglage, libellé et sens du choix vide.

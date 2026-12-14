@@ -194,6 +194,7 @@ export function useOngletAjout({ admin, actif, dire, relire, montrerIncomplet }:
     const r = await appeler<{ lancee: boolean }>('/atelier/candidature', { methode: 'POST', corps: { valeurs: {
       url: saisie.url.trim(), entreprise: saisie.entreprise.trim(), titre: saisie.titre.trim(), profil: saisie.profil,
       navigateur: p.candidature_navigateur, tours: p.candidature_tours, inscription: p.candidature_inscription, rejeu: p.candidature_rejeu,
+      probables: p.candidature_probables,
       ...Object.fromEntries(OPTIONS.filter((o) => !o.admin || admin).map((o) => [o.cle, !!options[o.cle]])),
       ...(cv ? { cv: await televerser(cv) } : {}),
     } } });
