@@ -143,7 +143,8 @@ const GROUPES: Groupe[] = [
       ] },
       { titre: 'Proton Bridge', admin: true, champs: [
         { cle: 'mail_bridge', libelle: 'Lire et envoyer par Proton Bridge', sorte: 'inter', admin: true },
-        { cle: 'mail_adresse', libelle: 'Adresse Proton', sorte: 'texte', admin: true, placeholder: 'vous@proton.me' },
+        { cle: 'mail_adresse', libelle: 'Identifiant du Bridge', sorte: 'texte', admin: true, placeholder: 'vous@proton.me' },
+        { cle: 'mail_candidat', libelle: 'Adresse des candidatures', sorte: 'texte', admin: true, placeholder: 'Celle du Bridge' },
         { cle: 'mail_secret', libelle: 'Mot de passe du Bridge', sorte: 'secret', admin: true },
         { cle: 'mail_imap_hote', libelle: 'Hôte IMAP', sorte: 'texte', admin: true, placeholder: '127.0.0.1' },
         { cle: 'mail_imap_port', libelle: 'Port IMAP', sorte: 'nombre', admin: true, min: 1 },
