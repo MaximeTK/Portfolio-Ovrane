@@ -32,7 +32,7 @@ export function useGeste(echec: (texte: string) => void) {
 export function useLecture<T>(section: string, nom: string, adresse: string, apres?: (lu: T) => void) {
   const [lu, setLu] = useState(() => repris<T | null>(`${section}:${nom}`, null));
   const [erreur, setErreur] = useState('');
-  useGarder(section, { [nom]: lu });
+  useGarder(section, { [nom]: lu }, true);
   const suite = useRef(apres);
   useEffect(() => {
     suite.current = apres;

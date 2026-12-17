@@ -98,7 +98,8 @@ function Boite({ admin, voulu }: { admin: boolean; voulu: string | null }) {
   const [filtres, setFiltres] = useState(() => ({ ...VIDES, ...repris<Partial<Filtres>>('mails:filtres', {}) }));
   const [boite, setBoite] = useState(() => repris<EtatBoite | null>('mails:etat', null));
   const [bande, setBande] = useState(() => repris('mails:bande', false));
-  useGarder('mails', { filtres, etat: boite, bande });
+  useGarder('mails', { bande });
+  useGarder('mails', { filtres, etat: boite }, true);
   const { etiquette, sens, recherche, du, au, piece, offre, brouillon, fil, de, entreprise } = filtres;
   // La recherche part 300 ms après la dernière frappe
   const [saisie, setSaisie] = useState(recherche);

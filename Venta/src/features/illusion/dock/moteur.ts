@@ -186,10 +186,14 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     return { r, L: parseFloat(s.paddingLeft), T: parseFloat(s.paddingTop), R: r.width - parseFloat(s.paddingRight), B: r.height - parseFloat(s.paddingBottom) };
   };
   type Cadre = ReturnType<typeof cadre>;
+  // Hauteur du cadre que l'écran montre : son bas peut passer sous l'écran
+  const hautVisible = (c: Cadre) => Math.min(c.r.height, window.innerHeight - c.r.top);
   // Détachée, une fenêtre reprend sa dernière taille flottante, jamais sa case
   const tailleDetachee = (id: string, r: DOMRect, c: Cadre): Taille => {
-    const m = mini(id), t = etat(id).tailleFlot || o.tailles()[id]?.flot || [r.width, r.height];
-    return [Math.max(Math.min(t[0], c.r.width - 40), m[0]), Math.max(Math.min(t[1], c.r.height - 40), m[1])];
+    const m = mini(id), rangee: Taille = [r.width, Math.min(r.height, TAILLE_DIALOGUE[1])];
+    const t = etat(id).tailleFlot || o.tailles()[id]?.flot || rangee;
+    return [Math.max(Math.min(t[0], c.r.width - 40), m[0]),
+      Math.max(Math.min(t[1], hautVisible(c) - 40), m[1])];
   };
   const zoneUtile = (c: Cadre): Zone => ({ x: c.L, y: c.T, w: c.R - c.L, h: c.B - c.T });
 
@@ -615,10 +619,11 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
   // Rangement en cours : une seule avancée, chaque place en est déduite
   let lien: Lien | null = null, imageLien = 0;
   const dansLEcran = (fl: Zone, c: Cadre) => {
+    const haut = hautVisible(c);
     fl.w = Math.min(fl.w, c.r.width);
-    fl.h = Math.min(fl.h, c.r.height);
+    fl.h = Math.min(fl.h, haut);
     fl.x = Math.min(Math.max(fl.x, 0), c.r.width - fl.w);
-    fl.y = Math.min(Math.max(fl.y, 0), c.r.height - fl.h);
+    fl.y = Math.min(Math.max(fl.y, 0), haut - fl.h);
   };
   // Tenue à la main, une flottante peut dépasser un bord, sa tête reste à portée
   const aPortee = (fl: Zone, c: Cadre) => {
@@ -649,12 +654,14 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
   // Flottante : assez haute pour son contenu, sans petit défilement, sauf tirée
   const ajuster = (id: string, el: HTMLElement, fl: Zone) => {
     const m = debord(el), f = etat(id);
-    if (!m || f.tiree) return;
-    const c = cadre(), h0 = fl.h, y0 = fl.y, h = Math.min(h0 + m, c.r.height - 16);
+    // Un long contenu, une liste, garde son défilement : la fenêtre ne grandit pas
+    if (!m || f.tiree || m > fl.h / 2) return;
+    const c = cadre(), haut = hautVisible(c), h0 = fl.h, y0 = fl.y;
+    const h = Math.min(h0 + m, haut - 16);
     if (h <= h0 + 1) return;
     // Bougée à la main, elle garde son haut ; sinon elle grandit autour du milieu
     const y = f.deplacee ? y0 : y0 - (h - h0) / 2;
-    Object.assign(fl, { h, y: Math.max(8, Math.min(y, c.r.height - 8 - h)) });
+    Object.assign(fl, { h, y: Math.max(8, Math.min(y, haut - 8 - h)) });
     poser(el, fl);
     // Contenu borné : la fenêtre plus haute n'y change rien, elle reste comme avant
     if (debord(el) >= m) {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { parVirgules } from '../../elements/format';
 import { useParametresOuverts } from '../commun';
 
@@ -8,16 +8,31 @@ export const egal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.strin
 export function useFormParametres<P extends Record<string, unknown>, C extends { cle: string; sorte: string }>({ depart, champs, surLu, surErreur }: {
   depart: P | null; champs: C[]; surLu?: (p: P) => void; surErreur: (e: string) => void;
 }) {
-  const [lus, setLus] = useState(depart);
+  const [lus, poserLus] = useState(depart);
   const [valeurs, setValeurs] = useState<Record<string, unknown>>(depart ?? {});
   const [secrets, setSecrets] = useState<Record<string, { saisie: string; effacer: boolean }>>({});
+  // Un enregistrement rendu dépasse la lecture d'ouverture, partie avant lui
+  const ecrit = useRef(false);
+  const setLus = useCallback((p: P) => {
+    ecrit.current = true;
+    poserLus(p);
+  }, []);
   const reprendre = (p: P) => {
     setLus(p);
     setValeurs(p);
     setSecrets({});
     surLu?.(p);
   };
-  useParametresOuverts(true, reprendre, surErreur);
+  useParametresOuverts(true, (p: P) => {
+    if (ecrit.current) return;
+    // Une saisie pas encore enregistrée l'emporte sur la lecture
+    setValeurs((v) => {
+      const saisis = Object.entries(v).filter(([k, x]) => lus && !egal(x, lus[k]));
+      return { ...p, ...Object.fromEntries(saisis) };
+    });
+    poserLus(p);
+    surLu?.(p);
+  }, surErreur);
 
   // Ce qui partira : chaque champ dans sa forme, secrets retapés ou effacés
   const envoi = (c: C): unknown => {

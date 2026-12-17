@@ -134,7 +134,8 @@ function Appels({ admin, moi }: { admin: boolean; moi: string }) {
   const [q, setQ] = useState(() => repris('appels:q', ''));
   const [liste, setListe] = useState(() => repris<ListeLue | null>('appels:liste', null));
   const [offres, setOffres] = useState(() => repris<OffreEnvoyee[]>('appels:offres', []));
-  useGarder('appels', { choisi, filtres, q, liste, offres });
+  useGarder('appels', { choisi });
+  useGarder('appels', { filtres, q, liste, offres }, true);
   // La recherche part 300 ms après la dernière frappe
   const [saisie, setSaisie] = useState(q);
   useEffect(() => {

@@ -100,7 +100,8 @@ function useComptes(dire: Dire) {
   const [recuperables, setRecuperables] = useState(() => repris<string[]>('jobboards:recuperables', []));
   // Ceux qui restent à récupérer : la page quittée puis rouverte reprend la file
   const [file, setFile] = useState(() => repris<string[]>('jobboards:file', []));
-  useGarder('jobboards', { lus, essais, testEnCours, recuperables, file });
+  useGarder('jobboards', { essais, testEnCours, recuperables, file });
+  useGarder('jobboards', { lus }, true);
   const { occupe, geste } = useGeste((t) => dire(`Enregistrement refusé : ${t}`, true));
 
   // Verdicts des tests suivis toutes les 2 s tant qu'un test tourne.

@@ -79,7 +79,8 @@ const PASSES: Passe[] = [
 // Étapes de la file déjà comptées sous « Hors fenêtre », jamais en case à part
 const ETAPES_HORS = ['INADAPTEE', 'ECARTEE', 'PERIMEE'];
 // Tuiles du parcours qui ne sont pas une passe du menu
-const SANS_SOCLE = 'A_POSTULER,A_LA_MAIN,ENVOYEE,INADAPTEE,ECHEC,ECARTEE,PERIMEE';
+const SANS_SOCLE = 'A_POSTULER,A_LA_MAIN,ENVOYEE,ENTRETIEN,A_REPONDRE,REFUS,RELANCEE,' +
+  'INADAPTEE,ECHEC,ECARTEE,PERIMEE';
 // Trouvées : les offres vues au dernier cycle de veille, comptées à part
 const TROUVEES: Passe = { cle: 'TROUVEES', libelle: 'Trouvées' };
 const base = (cle: string) => PASSES.find((p) => p.cle === cle)!;
@@ -300,7 +301,7 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
   // Chaque liste lue garde sa première tranche et les suivantes, par adresse
   const [premieres, setPremieres] = useState(() => repris<Record<string, ReponseFile | ReponseEcartees>>('offres:premieres', {}));
   const [tranches, setTranches] = useState(() => repris<Record<string, Record<number, Ligne[]>>>('offres:tranches', {}));
-  useGarder('offres', { passe, filtres, q, file, ecartees, premieres, tranches });
+  useGarder('offres', { passe, filtres, q, file, ecartees, premieres, tranches }, true);
   // La recherche part 300 ms après la dernière frappe
   const [saisie, setSaisie] = useState(q);
   useEffect(() => {
@@ -403,22 +404,35 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
     setSelection({ tout: false, ids: new Set() });
     defile.current?.scrollTo({ top: 0 });
   }, [cheminTranche, tour, adresse]);
-  // Toutes les 5 s, la file relit ses décomptes et ses seules tranches à l'écran
-  const [sonde, setSonde] = useState(0);
-  useSondage(() => {
-    setSonde((s) => s + 1);
-    for (let k = Math.max(1, plage.current.t0); k <= plage.current.t1; k += 1) lireTranche(k);
-  }, 5000, !motif);
-  useEffect(() => {
+  // Une lecture de la file à la fois : le sondage attend celle en vol
+  const lectureFile = useRef<{ adresse: string; arret: AbortController; fin: Promise<void> }>(null);
+  const lireFile = useCallback(() => {
+    if (lectureFile.current?.adresse === adresseFile) return lectureFile.current.fin;
     const arret = new AbortController();
-    appeler<ReponseFile>(adresseFile, { signal: arret.signal }).then((r) => {
+    const fin = appeler<ReponseFile>(adresseFile, { signal: arret.signal }).then((r) => {
       setFile(r);
       setPremieres((p) => retenir(p, adresseFile, r));
     }).catch((e) => {
       if ((e as Error).name !== 'AbortError') dire(message(e), true);
+    }).finally(() => {
+      if (lectureFile.current?.arret === arret) lectureFile.current = null;
     });
-    return () => arret.abort();
-  }, [adresseFile, tour, sonde, dire]);
+    lectureFile.current = { adresse: adresseFile, arret, fin };
+    return fin;
+  }, [adresseFile, dire]);
+  // Autre liste, geste ou départ : la lecture en vol s'annule
+  useEffect(() => {
+    void lireFile();
+    return () => {
+      lectureFile.current?.arret.abort();
+      lectureFile.current = null;
+    };
+  }, [lireFile, tour]);
+  // Toutes les 5 s, la file relit ses décomptes et ses seules tranches à l'écran
+  useSondage(() => {
+    for (let k = Math.max(1, plage.current.t0); k <= plage.current.t1; k += 1) lireTranche(k);
+    return lireFile();
+  }, 5000, !motif);
   useEffect(() => {
     const arret = new AbortController();
     appeler<ReponseEcartees>(adresseEcartees, { signal: arret.signal }).then((r) => {

@@ -51,7 +51,7 @@ export function Classement({ dire }: { dire: Dire }) {
   const [vue, setVue] = useState(() => repris<Liste>('veille:classement-vue', 'candidates'));
   const [statuts, setStatuts] = useState(() => repris('veille:classement-statuts', 'en_attente,refuse'));
   const [libelles, setLibelles] = useState(() => repris<Record<string, string>>('veille:classement-libelles', {}));
-  useGarder('veille', { classement: lus, 'classement-vue': vue, 'classement-statuts': statuts, 'classement-libelles': libelles });
+  useGarder('veille', { classement: lus, 'classement-vue': vue, 'classement-statuts': statuts, 'classement-libelles': libelles }, true);
   // Routes que le serveur en marche ne sert pas : leur liste ne paraît pas
   const [absentes, setAbsentes] = useState<Liste[]>([]);
   const [erreurs, setErreurs] = useState<Partial<Record<Liste, string>>>({});

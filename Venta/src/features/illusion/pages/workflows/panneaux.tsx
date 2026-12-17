@@ -49,7 +49,7 @@ function Source({ s, saut }: { s?: { sorte?: string; donnee?: string }; saut?: b
 export function useOngletRejouer({ actif, adresse, site, lancer }: { actif: boolean; adresse: string; site: string; lancer: (d: DemandeRejeu) => Promise<void> }): Onglet {
   // Profils lus gardés d'une visite à l'autre, relus à la première ouverture.
   const [profils, setProfils] = useState(() => repris<string[] | null>('workflows:profils', null));
-  useGarder('workflows', { profils });
+  useGarder('workflows', { profils }, true);
   const lus = useRef(false);
   const [url, setUrl] = useState('');
   const [profil, setProfil] = useState(() => profils?.[0] ?? '');

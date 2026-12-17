@@ -90,7 +90,8 @@ function Profils({ admin, depart, fiche, champ, libelle }: { admin: boolean; dep
   const [lus, setLus] = useState(() => repris<Record<string, Lu>>('profil:lus', {}));
   const [saisie, setSaisie] = useState(() => repris('profil:saisie', ''));
   const [filtre, setFiltre] = useState(() => repris<Filtre>('profil:filtre', 'tous'));
-  useGarder('profil', { profils, incomplets, etats, schema, lus, saisie, filtre });
+  useGarder('profil', { etats, saisie, filtre });
+  useGarder('profil', { profils, incomplets, schema, lus }, true);
   const { dire, vue } = useAvis('avis', true);
   // Le logiciel n'a pas la page Compte du site : sa déconnexion est dans Réglages
   const logiciel = useModeLogiciel();

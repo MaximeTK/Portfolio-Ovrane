@@ -468,10 +468,18 @@ export function useReglages(section: string, champs: ChampReglage[], dire: Dire,
   const depuis = useCallback((p: Parametres) => Object.fromEntries(champs.map((c) => [c.cle, versSaisie(c, p[c.cle])])), [champs]);
   // Les réglages gardés remplissent le formulaire, la lecture le met à jour
   const [valeurs, setValeurs] = useState<Record<string, unknown>>(() => (parametres ? depuis(parametres) : {}));
+  // Un enregistrement rendu dépasse la lecture d'ouverture, partie avant lui
+  const ecrit = useRef(false);
+  const ouverts = useRef(valeurs);
   useEffect(() => {
     appeler<Parametres>('/parametres').then((p) => {
+      if (ecrit.current) return;
       setParametres(p);
-      setValeurs(depuis(p));
+      // Une saisie faite avant la lecture l'emporte sur elle
+      setValeurs((v) => {
+        const saisis = Object.entries(v).filter(([k, x]) => x !== ouverts.current[k]);
+        return { ...depuis(p), ...Object.fromEntries(saisis) };
+      });
     }).catch((e) => dire(message(e), true));
   }, [depuis, dire]);
   const change = !!parametres && JSON.stringify(champs.map((c) => versReglage(c, valeurs[c.cle]))) !== JSON.stringify(champs.map((c) => parametres[c.cle]));
@@ -480,6 +488,7 @@ export function useReglages(section: string, champs: ChampReglage[], dire: Dire,
     const envoye = valeurs;
     try {
       const p = await appeler<Parametres>('/parametres', { methode: 'PUT', corps: Object.fromEntries(champs.map((c) => [c.cle, versReglage(c, envoye[c.cle])])) });
+      ecrit.current = true;
       setParametres(p);
       // Ce qui a changé pendant l'envoi reste ; le reste prend la forme du serveur
       setValeurs((v) => ({ ...depuis(p), ...Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== envoye[k])) }));

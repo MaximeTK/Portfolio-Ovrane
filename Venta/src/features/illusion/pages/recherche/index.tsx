@@ -94,7 +94,8 @@ function Recherche({ voulu }: { voulu: string | null }) {
   // Recherche et onglet gardés d'une visite à l'autre
   const [saisie, setSaisie] = useState(() => repris('recherche:saisie', ''));
   const [filtre, setFiltre] = useState<'toutes' | Etat>(() => repris('recherche:filtre', 'toutes'));
-  useGarder('recherche', { profils, incomplets, saisie, filtre });
+  useGarder('recherche', { saisie, filtre });
+  useGarder('recherche', { profils, incomplets }, true);
   const lireProfils = useCallback(async () => {
     try {
       const [p, i] = await Promise.all([appeler<ProfilDispo[]>('/profils-candidature'), appeler<{ profils: Incomplets }>('/profils-incomplets')]);

@@ -63,6 +63,19 @@ function lire(theme: unknown, matiere: unknown, forme: unknown, fondSeul: unknow
 // Un choix fait pendant la lecture l'emporte sur ce qu'elle rapporte
 let choix = 0;
 let enCours: Promise<void> | null = null;
+// Envois en file, partis puis rendus : une lecture faite autour est périmée
+let file: Promise<unknown> = Promise.resolve();
+let envois = 0;
+let rendus = 0;
+function envoyer(corps: Record<string, unknown>) {
+  envois += 1;
+  const envoi = file.then(() => appeler('/parametres', { methode: 'PUT', corps }));
+  file = envoi.catch(() => undefined).finally(() => {
+    envois -= 1;
+    rendus += 1;
+  });
+  return envoi;
+}
 
 // Teinte, matière ou forme changée : un instant, tout glisse vers la suite
 let finPassage = 0;
@@ -88,7 +101,7 @@ const magasin = create<EtatApparence>((set, get) => ({
     if (disposition === get().disposition) return;
     set({ disposition });
     retenirLocal(CLE_DISPOSITION, disposition);
-    if (useUIStore.getState().compteIllusion) appeler('/parametres', { methode: 'PUT', corps: { disposition } }).catch(() => {});
+    if (useUIStore.getState().compteIllusion) envoyer({ disposition }).catch(() => {});
   },
   relire: () => {
     try {
@@ -105,8 +118,10 @@ const magasin = create<EtatApparence>((set, get) => ({
     if (!useUIStore.getState().compteIllusion) return Promise.resolve();
     enCours ??= (async () => {
       const avant = choix;
+      const rendusAvant = rendus;
       try {
         const lu = await appeler<{ theme?: string; matiere?: string; forme?: string | null; fond_seul?: boolean; disposition?: Disposition }>('/parametres', { signal: null });
+        if (envois || rendus !== rendusAvant) return;
         const r = lire(lu.theme ?? 'verre', lu.matiere, lu.forme, lu.fond_seul);
         if (!r) return;
         retenir(r);
@@ -114,7 +129,11 @@ const magasin = create<EtatApparence>((set, get) => ({
           retenirLocal(CLE_DISPOSITION, lu.disposition);
           set({ disposition: lu.disposition });
         }
-        set(avant === choix ? { ...r, enregistre: r } : { enregistre: r });
+        // Un choix pas encore envoyé reste : la lecture ne dit que l'enregistré
+        const { teinte, matiere, forme, fondSeul, enregistre: e } = get();
+        const pose = teinte === e.teinte && matiere === e.matiere
+          && forme === e.forme && fondSeul === e.fondSeul;
+        set(avant === choix && pose ? { ...r, enregistre: r } : { enregistre: r });
       } catch {
         // Sans session ni Illusion, l'apparence par défaut reste
       } finally {
@@ -123,13 +142,22 @@ const magasin = create<EtatApparence>((set, get) => ({
     })();
     return enCours;
   },
+  // L'envoi sert de base aux choix faits pendant lui ; la réponse n'y touche pas
   enregistrer: async (r) => {
-    if (useUIStore.getState().compteIllusion) {
-      await appeler('/parametres', { methode: 'PUT', corps: { theme: r.teinte, matiere: r.matiere, forme: r.forme, fond_seul: r.fondSeul } });
+    const avant = get().enregistre;
+    set({ enregistre: r });
+    try {
+      if (useUIStore.getState().compteIllusion) {
+        await envoyer({
+          theme: r.teinte, matiere: r.matiere, forme: r.forme, fond_seul: r.fondSeul,
+        });
+      }
+    } catch (e) {
+      // Refusé : le choix repartira au prochain enregistrement
+      if (get().enregistre === r) set({ enregistre: avant });
+      throw e;
     }
-    choix += 1;
     retenir(r);
-    set({ ...r, enregistre: r });
   },
 }));
 

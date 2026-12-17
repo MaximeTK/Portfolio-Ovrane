@@ -15,7 +15,7 @@ import { CompteurSaisie } from '../elements/Champ';
 import { AttenteBoite } from '../partage/AttenteBoite';
 import { DemandeCode } from '../partage/DemandeCode';
 import { DUREES, ecrire, mouvementReduit, type Controle } from '../partage/glyphes';
-import { poserCompte } from '../stockage';
+import { poserCompte, useMemoireLue } from '../stockage';
 import { BarreLaterale } from './BarreLaterale';
 
 type ProprietesRacine = {
@@ -39,6 +39,8 @@ export function RacineIllusion({ compte, page, palette, children }: ProprietesRa
   const bande = useBandeActive();
   // Au rendu, avant les pages : leurs brouillons se lisent sous ce compte
   if (compte) poserCompte(compte.email);
+  // Dans le logiciel, les pages partent de leur mémoire du disque, une fois lue
+  const lue = useMemoireLue();
 
   useEffect(() => {
     if (palette) useBackgroundStore.getState().setBackground(palette);
@@ -53,7 +55,7 @@ export function RacineIllusion({ compte, page, palette, children }: ProprietesRa
   const racine = useRef<HTMLDivElement>(null);
   const [ouverture, setOuverture] = useState<string | null>(page);
   if (ouverture !== null && ouverture !== page) setOuverture(null);
-  const ouvre = ouverture === page || entree;
+  const ouvre = lue && (ouverture === page || entree);
   // Écritures de l'arrivée : le contenu lu ensuite s'y écrit encore
   const ecrits = useRef<Controle[]>([]);
   useLayoutEffect(() => () => ecrits.current.forEach((c) => c.annuler()), []);
@@ -75,7 +77,7 @@ export function RacineIllusion({ compte, page, palette, children }: ProprietesRa
       <BandeLogiciel illusion />
       {compte && <BarreLaterale compte={compte} />}
       <div key={page} className="scene">
-        {children}
+        {lue && children}
       </div>
       {compte && <DemandeCode />}
       {compte && <AttenteBoite />}

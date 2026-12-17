@@ -104,7 +104,7 @@ export function Couleurs({ valeurs, changer, libelle, grand }: { valeurs: string
 export type Fichier = { nom: string; taille: number };
 export function useFichiers(route: string, dire: Dire, actif = true, section = '') {
   const [fichiers, setFichiers] = useState(() => (section ? repris<Fichier[] | null>(`${section}:fichiers:${route}`, null) : null));
-  useGarder(section, section ? { [`fichiers:${route}`]: fichiers } : {});
+  useGarder(section, section ? { [`fichiers:${route}`]: fichiers } : {}, true);
   const relire = useCallback(async () => {
     try {
       setFichiers(await appeler<Fichier[]>(route));

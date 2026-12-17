@@ -250,6 +250,9 @@ function Galerie({ admin, donnees, erreur, avis, dire, sorte, setSorte, saisie, 
           e.stopPropagation();
           ouvrir('personne', p.profil_url);
         }}>{contenu}</button>
+    ) : lienSur(x.auteur_url) ? (
+      // Inconnue, la personne ou la page s'ouvre sur LinkedIn par son nom
+      <Sortie href={x.auteur_url} className="rd-par" fleche={false} titre={qui}>{contenu}</Sortie>
     ) : <span className="rd-par" title={qui}>{contenu}</span>;
   };
   // Dernier post lu de chaque auteur, par son profil ou à défaut par son nom
@@ -265,7 +268,7 @@ function Galerie({ admin, donnees, erreur, avis, dire, sorte, setSorte, saisie, 
   const dernierDe = (p: Personne) => derniers.get(profilDe(p.profil_url)) ?? derniers.get(`nom:${plat(p.nom)}`);
 
   const cles = lignes.map((l) => ('profil_url' in l ? l.profil_url : l.urn));
-  const { cocher } = useCoches(selection, setSelection, cles);
+  const { toutes, cocher } = useCoches(selection, setSelection, cles);
   const n = selection.size;
   // Les offres cochées à lien partent une à une ; les autres restent cochées
   const aFiler = sorte === 'personnes' ? [] : (lignes as Post[]).filter((x) => selection.has(x.urn) && x.nature === 'offre' && lienSur(x.offre.lien));
@@ -346,6 +349,11 @@ function Galerie({ admin, donnees, erreur, avis, dire, sorte, setSorte, saisie, 
       {n > 0 && (
         <div className="bande-sel" role="group" aria-label="Sélection">
           <span className="bs-n">{nombre(n)} sélectionnée{n > 1 ? 's' : ''}</span>
+          {!toutes && (
+            <Action className="bs-tout" onClick={() => cocher(cles, true)}>
+              Tout sélectionner
+            </Action>
+          )}
           {aFiler.length > 0 && <Action icone={ICONES.plus_pages} disabled={occupe} onClick={() => void filer()}>Ajouter à la file</Action>}
           <BoutonFermer titre="Tout désélectionner" onClick={() => setSelection(new Set())} />
         </div>
@@ -421,7 +429,14 @@ function Galerie({ admin, donnees, erreur, avis, dire, sorte, setSorte, saisie, 
               <h3 className="cap">{m.titre}</h3>
               <div className="rd-evs">
                 {m.evs.map(({ x, d }) => (
-                  <article key={x.urn} className="rd-carte">
+                  <article key={x.urn}
+                    className={`rd-carte${selection.has(x.urn) ? ' coche' : ''}`}>
+                    <button type="button" role="checkbox" aria-checked={selection.has(x.urn)}
+                      className="hexa rd-ev" title="Sélectionner"
+                      aria-label={`Sélectionner ${x.evenement.nom || x.auteur}`}
+                      onClick={() => cocher([x.urn], !selection.has(x.urn))}>
+                      <span className="h-ini">{initialesDe(x.auteur || '?')}</span>{ICONES.coche}
+                    </button>
                     <span className="rd-jour" title={x.evenement.date || undefined}>
                       <b className="mono">{d ? String(d.getDate()).padStart(2, '0') : '—'}</b>
                       <span className="cap">{d ? d.toLocaleDateString('fr-FR', { weekday: 'short' }) : ''}</span>
@@ -431,8 +446,8 @@ function Galerie({ admin, donnees, erreur, avis, dire, sorte, setSorte, saisie, 
                       <span className="rd-sous">{[x.evenement.lieu || 'Lieu à préciser', x.entreprise].filter(Boolean).join(' · ')}</span>
                     </span>
                     <span className="rd-act">
-                      <Sortie href={x.evenement.lien} className="f-btn" fleche={false} titre="Page de l'événement">{ICONES.sortie}</Sortie>
-                      <Sortie href={x.url} className="f-btn" fleche={false} titre="Voir le post">{ICONES.fleche}</Sortie>
+                      <Sortie href={x.url} className="f-btn" fleche={false} titre="Voir le post">{ICONES.sortie}</Sortie>
+                      <Sortie href={x.evenement.lien} className="f-btn" fleche={false} titre="Page de l'événement">{ICONES.fleche}</Sortie>
                     </span>
                     {auteur(x)}
                   </article>
@@ -479,7 +494,10 @@ function FichePersonne({ p, donnees }: { p: Personne; donnees: Lapis }) {
   const posts = [...donnees.posts, ...donnees.offres, ...donnees.evenements].filter((x) => deLui(p, x) && !vus.has(x.urn) && vus.add(x.urn))
     .sort((a, b) => b.lu_le.localeCompare(a.lu_le));
   const offres = donnees.offres.filter((x) => deLui(p, x));
-  const trouvee = p.origine.genre === 'post' ? <>Un post · <Sortie href={p.origine.url}>voir le post</Sortie></>
+  const trouvee = p.origine.genre === 'post'
+    ? <>Un post{lienSur(p.origine.url) && (
+      <> · <Sortie href={p.origine.url}>voir le post</Sortie></>
+    )}</>
     : p.origine.genre === 'offre' && p.origine.cle ? (
       <button type="button" className="lien-d" aria-haspopup="dialog" title={p.origine.texte} data-ouvre="fiche-offre" data-objet={p.origine.cle} onClick={() => ouvrir('fiche-offre', p.origine.cle!)}>L&apos;offre « {p.origine.texte} »</button>
     ) : p.recherche ? `Recherche « ${p.recherche} »` : '—';
@@ -632,6 +650,9 @@ export function useOngletReglages({ actif, fermer, dire, relire, suivre }: {
   const { occupe, geste } = useGeste(setErreur);
   const relu = useRef(false);
   const finie = useRef(false);
+  // Formulaire de départ ; un enregistrement rendu dépasse la lecture d'ouverture
+  const depart = useRef(lu);
+  const ecrit = useRef(false);
   const lire = useCallback(async (ouverture = false) => {
     try {
       // Secteurs et postes RH par défaut : lus à l'ouverture seulement
@@ -642,8 +663,11 @@ export function useOngletReglages({ actif, fermer, dire, relire, suivre }: {
         garder: !!p.lapis_garder,
         modele: p.lapis_modele ?? '',
       };
-      setLu(forme);
-      setF(forme);
+      if (!ecrit.current) {
+        setLu(forme);
+        // Une saisie pas encore enregistrée l'emporte sur la lecture
+        setF((actuel) => (JSON.stringify(actuel) !== JSON.stringify(depart.current) ? actuel : forme));
+      }
       setModeles(p.modeles ?? []);
       if (o) setOptions(o);
       setErreur('');
@@ -678,6 +702,7 @@ export function useOngletReglages({ actif, fermer, dire, relire, suivre }: {
         })),
         lapis_garder: !!form.garder,
       } });
+      ecrit.current = true;
       setLu((v) => v && (modele ? { ...v, modele: form.modele } : { ...form, modele: v.modele }));
       setErreur('');
       await relire();
@@ -856,7 +881,11 @@ function FicheOffreReperee({ post, auteur, dire, suivre }: { post: Post; auteur?
           </LibelleValeur>
           <LibelleValeur as="li" libelle="Lue le" d>{jourMoisIso(post.lu_le)}, recherche « {post.recherche} »</LibelleValeur>
           {o.lien && <LibelleValeur as="li" libelle="Lien de l'offre"><Sortie href={o.lien} className="d lien">{o.lien.replace(/^https?:\/\//i, '')}</Sortie></LibelleValeur>}
-          <LibelleValeur as="li" libelle="Post"><Sortie href={post.url} className="d lien">Voir le post</Sortie></LibelleValeur>
+          {lienSur(post.url) && (
+            <LibelleValeur as="li" libelle="Post">
+              <Sortie href={post.url} className="d lien">Voir le post</Sortie>
+            </LibelleValeur>
+          )}
         </ul>
         {post.texte && <p className="resume-offre texte-post">{post.texte}</p>}
       </div>

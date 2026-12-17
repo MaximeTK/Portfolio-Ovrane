@@ -69,7 +69,7 @@ function disposer(personnes: Personne[]) {
 export default function PageRelations(_: ProprietesPage) {
   // Le nuage lu reste d'une visite à l'autre, relu derrière
   const [donnees, setDonnees] = useState(() => repris<Donnees | null>('relations:donnees', null));
-  useGarder('relations', { donnees });
+  useGarder('relations', { donnees }, true);
   const [erreur, setErreur] = useState('');
   const { dire, vue } = useAvis('avis-r', true, erreur);
   const relire = useCallback(async () => {
