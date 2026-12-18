@@ -6,7 +6,7 @@ import { DUREES, ecrire, effacer, mouvementReduit, voiler, type Controle } from 
 import { Verre } from '@/features/fenetres/Verre';
 import { quitterSection, type Compte } from '../api';
 import { aOublier } from '../stockage';
-import { DUREE_FLOTTANTE, DUREE_RANGEMENT, ECART, LENTEUR_FLOTTANTE, MARGE_GLISSE, PRISES, CONTENU, installerDock, poserFige, type Arbre, type DefFenetre, type Moteur, type OptionsRangement, type Repli, type Zone } from './moteur';
+import { ANCRES, DUREE_FLOTTANTE, DUREE_RANGEMENT, ECART, LENTEUR_FLOTTANTE, MARGE_GLISSE, PRISES, CONTENU, installerDock, poserFige, type Arbre, type DefFenetre, type Moteur, type OptionsRangement, type Repli, type Zone } from './moteur';
 import { useModeFenetres } from './mode';
 import { useReduites, type Reduite } from './reduites';
 import { useBarre } from './barre';
@@ -36,11 +36,19 @@ const arbreDePage = (principal: string, miniPrincipal = TAILLES_PRINCIPALE.mini!
 type Mode = 'holo' | 'organique' | 'ecrit';
 
 // Fenêtre d'éléments : `objets` garde le dernier objet montré de chaque sorte
-export type Vue = { id: string; cle: string | null; objets: Record<string, string>; serie: number; ferme?: boolean; dialogue?: boolean };
+// `ancre` : les filtres, sous ce bouton (null : ouverts sans bouton, au centre)
+export type Vue = { id: string; cle: string | null; objets: Record<string, string>; serie: number; ferme?: boolean; dialogue?: boolean;
+  ancre?: HTMLElement | null };
 // Onglet de la page : ce que montre une fenêtre ouverte, même réduite
 export type Carte = { cle: string; objet?: string };
 // Fenêtres en plus : six fenêtres ouvertes au plus avec la principale et le panneau
 const EN_PLUS = ['panneau-2', 'panneau-3', 'panneau-4', 'panneau-5'];
+// Onglet des filtres (clé et groupe « filtres ») : posé sous son bouton
+export const FILTRES = 'filtres';
+// Sa fenêtre : une petite flottante, hors des six
+const ANCREE = 'ancree';
+// Le bouton pressé à l'instant : les filtres qu'il ouvre se posent sous lui
+const BOUTON: { el: HTMLElement | null } = { el: null };
 // Fenêtres à l'écran, invitées comprises, et depuis quand elles y sont
 const MONTREES = new Map<string, { depuis: number; reduire: () => void; garder: boolean }>();
 // Au-delà de six, les plus anciennes se réduisent, sauf la principale
@@ -379,8 +387,8 @@ export function Dock({ id, principal = 'principal', arbre, fenetres, prises = PR
   const onglet = vues[0].cle;
   const objet = (onglet && vues[0].objets[onglet]) ?? null;
   const ouverts = useMemo(() => vues.flatMap((v) => (v.cle && !v.ferme ? [v.cle] : [])), [vues]);
-  // Un onglet par contenu de fenêtre : il change avec elle, sans s'ajouter
-  const cartes = useMemo(() => vues.reduce<Carte[]>((l, v) => {
+  // Un onglet par fenêtre, hors filtres : il change avec elle, sans s'ajouter
+  const cartes = useMemo(() => vues.filter((v) => v.id !== ANCREE).reduce<Carte[]>((l, v) => {
     const objet = v.cle ? v.objets[v.cle] : undefined;
     return v.cle && !v.ferme && !l.some((x) => x.cle === v.cle && x.objet === objet) ? [...l, { cle: v.cle, objet }] : l;
   }, []), [vues]);
@@ -391,7 +399,8 @@ export function Dock({ id, principal = 'principal', arbre, fenetres, prises = PR
   const etat = useRef({ vues, focus });
   useLayoutEffect(() => {
     etat.current = { vues, focus };
-    GARDEES.set(cle, { vues, focus });
+    // Les filtres ne se gardent pas : ils se rouvrent sous leur bouton
+    GARDEES.set(cle, { vues: vues.filter((v) => v.id !== ANCREE), focus });
   });
   // Le panneau change d'élément ; sans objet, il reprend le dernier de la sorte
   const setOnglet = useCallback((cle: string | null, objet?: string) => setVues((v) => [
@@ -473,6 +482,21 @@ export function Dock({ id, principal = 'principal', arbre, fenetres, prises = PR
   useLayoutEffect(() => {
     if (!invite) moteur.current?.changerMemoire(cleMode);
   }, [cleMode, invite]);
+  // Le bouton pressé, noté avant son geste ; oublié après
+  useLayoutEffect(() => {
+    const coq = coquille.current;
+    if (invite || !coq) return;
+    const noter = (e: Event) => {
+      BOUTON.el = (e.target as Element).closest<HTMLElement>('button,[role=button]');
+      window.setTimeout(() => { BOUTON.el = null; });
+    };
+    coq.addEventListener('click', noter, true);
+    coq.addEventListener('contextmenu', noter, true);
+    return () => {
+      coq.removeEventListener('click', noter, true);
+      coq.removeEventListener('contextmenu', noter, true);
+    };
+  }, [invite]);
 
   const ranger = useCallback((anime = true, options?: OptionsRangement) => (invite ? hote?.ranger(anime, options) : moteur.current?.ranger(anime, options)), [invite, hote]);
   const basculer = useCallback((k: string) => (invite ? hote?.basculer(k) : moteur.current?.basculer(k)), [invite, hote]);
@@ -535,16 +559,44 @@ export function Dock({ id, principal = 'principal', arbre, fenetres, prises = PR
     return EN_PLUS.find((x) => !v.some((y) => y.id === x)) ?? v.find((x) => x.id === f && x.id !== 'panneau' && !x.ferme)?.id ?? null;
   }, []);
 
+  const fermerVue = useCallback((cible: string) => {
+    oublier(cible);
+    if (cible === 'panneau') {
+      arreterEchange();
+      setOnglet(null);
+      return;
+    }
+    setVues((v) => v.map((x) => (x.id === cible ? { ...x, ferme: true } : x)));
+    // Le focus revient à la dernière fenêtre en plus ouverte (filtres à part)
+    const autre = (x: Vue) => ![cible, 'panneau', ANCREE].includes(x.id) && !x.ferme;
+    const reste = [...etat.current.vues].reverse().find(autre);
+    setFocus((f) => (f === cible ? reste?.id ?? 'panneau' : f));
+    // Flottante, elle reste le temps de son repli, plus lent ; rouverte entre-temps, elle reste
+    const flot = coquille.current?.querySelector<HTMLElement>(`[data-fen="${cible}"]`)?.dataset.flot !== undefined;
+    window.setTimeout(() => setVues((v) => v.filter((x) => x.id !== cible || !x.ferme)), (flot ? DUREE_FLOTTANTE : DUREE_RANGEMENT) + 80);
+  }, [arreterEchange, oublier, setOnglet]);
+  // Filtres : une petite flottante sous le bouton pressé, qui la referme
+  const ancrer = useCallback((cle: string, basculer: boolean) => {
+    if (etat.current.vues.some((x) => x.id === ANCREE && x.cle === cle && !x.ferme)) {
+      if (basculer) fermerVue(ANCREE);
+      return;
+    }
+    const nouvelle: Vue = { id: ANCREE, cle, objets: {}, serie: 0, ancre: BOUTON.el };
+    setVues((v) => [...v.filter((x) => x.id !== ANCREE), nouvelle]);
+  }, [fermerVue]);
+
   const ouvrir = useCallback((cle: string, objet?: string) => {
+    if (cle === FILTRES) return ancrer(cle, true);
     const { vues: v, focus: f } = etat.current;
     // Mode fixe : tout s'ouvre dans la fenêtre secondaire
     const enFocus = proprietes.current.fixe ? undefined : v.find((x) => x.id === f && x.id !== 'panneau' && !x.ferme)?.id;
     if (enFocus) poserVue(enFocus, cle, objet);
     else ouvrirPanneau(cle, objet);
-  }, [ouvrirPanneau, poserVue]);
+  }, [ancrer, ouvrirPanneau, poserVue]);
 
   // Mode fixe : le bouton ouvre un dialogue, ramené devant s'il est déjà là
   const ouvrirDialogue = useCallback((cle: string) => {
+    if (cle === FILTRES) return ancrer(cle, true);
     const { vues: v } = etat.current;
     const deja = v.find((x) => x.cle === cle && !x.ferme);
     if (deja) {
@@ -556,10 +608,11 @@ export function Dock({ id, principal = 'principal', arbre, fenetres, prises = PR
     const cible = EN_PLUS.find((x) => !v.some((y) => y.id === x));
     if (cible) poserVue(cible, cle, undefined, true);
     else ouvrirPanneau(cle);
-  }, [ouvrirPanneau, poserVue, rendre]);
+  }, [ancrer, ouvrirPanneau, poserVue, rendre]);
 
   // Déjà montré : sa fenêtre prend le focus ; panneau fermé : il s'ouvre dessus
   const ouvrirFenetre = useCallback((cle: string) => {
+    if (cle === FILTRES) return ancrer(cle, false);
     if (proprietes.current.fixe) return ouvrirDialogue(cle);
     const { vues: v } = etat.current;
     const deja = v.find((x) => x.cle === cle && !x.ferme);
@@ -570,29 +623,15 @@ export function Dock({ id, principal = 'principal', arbre, fenetres, prises = PR
     const cible = v[0].cle === null ? null : EN_PLUS.find((x) => !v.some((y) => y.id === x));
     if (cible) poserVue(cible, cle);
     else ouvrirPanneau(cle);
-  }, [ouvrirDialogue, ouvrirPanneau, poserVue, rendre]);
+  }, [ancrer, ouvrirDialogue, ouvrirPanneau, poserVue, rendre]);
 
   const ailleurs = useCallback((cle: string, objet?: string) => {
+    if (cle === FILTRES) return ancrer(cle, false);
     const cible = proprietes.current.fixe || etat.current.vues[0].cle === null ? null : placeLibre();
     if (cible) poserVue(cible, cle, objet);
     else ouvrirPanneau(cle, objet);
-  }, [ouvrirPanneau, placeLibre, poserVue]);
+  }, [ancrer, ouvrirPanneau, placeLibre, poserVue]);
 
-  const fermerVue = useCallback((cible: string) => {
-    oublier(cible);
-    if (cible === 'panneau') {
-      arreterEchange();
-      setOnglet(null);
-      return;
-    }
-    setVues((v) => v.map((x) => (x.id === cible ? { ...x, ferme: true } : x)));
-    // Le focus revient à la dernière fenêtre en plus ouverte, sinon au panneau
-    const reste = [...etat.current.vues].reverse().find((x) => x.id !== cible && x.id !== 'panneau' && !x.ferme);
-    setFocus((f) => (f === cible ? reste?.id ?? 'panneau' : f));
-    // Flottante, elle reste le temps de son repli, plus lent ; rouverte entre-temps, elle reste
-    const flot = coquille.current?.querySelector<HTMLElement>(`[data-fen="${cible}"]`)?.dataset.flot !== undefined;
-    window.setTimeout(() => setVues((v) => v.filter((x) => x.id !== cible || !x.ferme)), (flot ? DUREE_FLOTTANTE : DUREE_RANGEMENT) + 80);
-  }, [arreterEchange, oublier, setOnglet]);
   // Fermer depuis un élément : la fenêtre en focus, celle du clic
   const fermer = useCallback(() => fermerVue(etat.current.vues.some((x) => x.id === etat.current.focus && !x.ferme) ? etat.current.focus : 'panneau'), [fermerVue]);
 
@@ -638,7 +677,9 @@ export function Dock({ id, principal = 'principal', arbre, fenetres, prises = PR
   }, [fermerVue, ouvrirPanneau, poserVue]);
   // Chaque écran de la page entre à l'historique ; les flèches le rendent ici
   useLayoutEffect(() => {
-    if (!invite) noterEcran({ page: pageDock, dock: cle, vues: vues.filter((v) => !v.ferme), focus });
+    // Les filtres, passagers, n'entrent pas à l'historique
+    const montrees = vues.filter((v) => !v.ferme && v.id !== ANCREE);
+    if (!invite) noterEcran({ page: pageDock, dock: cle, vues: montrees, focus });
   }, [invite, pageDock, cle, vues, focus]);
   useLayoutEffect(() => {
     if (invite) return;
@@ -731,6 +772,8 @@ type ProprietesFenetre = Omit<React.HTMLAttributes<HTMLElement>, 'id'> & {
   flottante?: boolean;
   // Fermer cette fenêtre (panneau, fenêtre en plus) ; sinon elle se ferme ici
   onFermer?: () => void;
+  // Filtres : sous ce bouton, sans prise, ni bords, ni réduire (null : centre)
+  ancre?: HTMLElement | null;
   // Nom de sa barre de titre, son libellé sinon ; false : elle porte la sienne
   titre?: string | false;
 };
@@ -754,7 +797,7 @@ export function Fenetre(p: ProprietesFenetre) {
 
 // Fenêtre du dock : verre, prise, poignées ; cachée, elle garde sa place
 function FenetreDock({ id, as: Balise = 'section', className, titrePrise = 'Glisser pour détacher la fenêtre', hidden: demandee = false, passage = 'fondu', flottante,
-  onFermer, titre, invite, children, ...reste }: ProprietesFenetre & { invite: ContexteInvite | null }) {
+  onFermer, ancre, titre, invite, children, ...reste }: ProprietesFenetre & { invite: ContexteInvite | null }) {
   const { ranger, basculer, quandPose, avant: avantDock, prevue, posee, fixe, principal } = useContexte();
   // Réduite dans la barre latérale ou fermée par son bouton : cachée, à sa place
   const slug = useUIStore((s) => partiesIllusion(s.page)?.slug ?? '');
@@ -766,6 +809,7 @@ function FenetreDock({ id, as: Balise = 'section', className, titrePrise = 'Glis
   // Principale fermée, par sa croix ou son onglet : cachée jusqu'au retour
   const fermee = useReduites((s) => id === principal && s.fermees.includes(pageFen));
   const hidden = demandee || reduite || fermee || (!!invite && !invite.actif(id));
+  const ancree = ancre !== undefined;
   // Son nom aux onglets ouverts : l'élément montré, sinon son libellé ; sa sorte, son rôle
   const nom = () => el.current?.querySelector('.p-tete .p-onglet.actif')?.textContent?.trim() || reste['aria-label'] || id;
   const sorte = (reste as Record<string, unknown>)['data-sorte'] as string | undefined;
@@ -787,18 +831,41 @@ function FenetreDock({ id, as: Balise = 'section', className, titrePrise = 'Glis
   const enCours = useRef<EnCours>({ tour: 0, anims: [], minuteurs: [], sortie: 'non' });
   // Montrée, elle compte parmi les six ; la principale de la page reste
   const garder = id === principal && !invite;
-  const reduireVif = useRef(reduire);
+  const reduireVif = useRef(reduire), fermerVif = useRef(fermerIci);
   useLayoutEffect(() => {
     reduireVif.current = reduire;
+    fermerVif.current = fermerIci;
   });
   useLayoutEffect(() => {
-    if (hidden) return;
+    if (hidden || ancree) return;
     MONTREES.set(cleGlobale, { depuis: performance.now(), reduire: () => reduireVif.current(), garder });
     limiter(cleGlobale);
     return () => {
       MONTREES.delete(cleGlobale);
     };
-  }, [hidden, cleGlobale, garder]);
+  }, [hidden, ancree, cleGlobale, garder]);
+  // Des filtres : le moteur les pose sous leur bouton
+  useLayoutEffect(() => {
+    if (ancre && el.current) ANCRES.set(el.current, ancre);
+  }, [ancre]);
+  // Un clic hors d'eux et de leur bouton, ou Échap ailleurs, ferme des filtres
+  useLayoutEffect(() => {
+    if (!ancree || hidden) return;
+    const dehors = (e: Event) => {
+      const t = e.target as Node;
+      if (!el.current?.contains(t) && !ancre?.contains(t)) fermerVif.current();
+    };
+    const echap = (e: KeyboardEvent) => {
+      const dedans = el.current?.contains(e.target as Node);
+      if (e.key === 'Escape' && !e.defaultPrevented && !dedans) fermerVif.current();
+    };
+    document.addEventListener('pointerdown', dehors, true);
+    document.addEventListener('keydown', echap);
+    return () => {
+      document.removeEventListener('pointerdown', dehors, true);
+      document.removeEventListener('keydown', echap);
+    };
+  }, [ancree, ancre, hidden]);
 
   // Arrête le passage en cours : textes rendus, minuteurs oubliés
   const arreter = useCallback(() => {
@@ -922,15 +989,15 @@ function FenetreDock({ id, as: Balise = 'section', className, titrePrise = 'Glis
   const aidePrise = `${titrePrise ?? 'Glisser pour détacher'} · double clic : détacher ou remettre en place`;
   return (
     <Verre as={Balise} ref={poserEl} data-fen={id} data-passage={passage} data-fermee={hidden || undefined} data-cle={invite ? k : undefined} data-flottante={flottante || undefined} data-reduite={reduite || undefined} data-ctrl data-principal={(id === principal && !invite) || undefined}
-      className={className} hidden={cachee} {...reste}>
+      className={className} hidden={cachee} data-ancree={ancree || undefined} {...reste}>
       {/* Téléphone : le menu des pages ; avant la prise, qui reste collée à l'en-tête */}
       {id === principal && !invite && (
         <button type="button" className="menu-pages" title="Pages" aria-label="Pages" onClick={() => useBarre.getState().ouvrirTiroir(true)}>
           {ICONES.menu}
         </button>
       )}
-      {/* Mode fixe : ni prise ni bords, aucune fenêtre ne se saisit */}
-      {!fixe && (
+      {/* Mode fixe ou filtres : ni prise ni bords, la fenêtre ne se saisit pas */}
+      {!fixe && !ancree && (
         <button type="button" className="prise" title={aidePrise} aria-label={aidePrise}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" /></svg>
         </button>
@@ -941,16 +1008,19 @@ function FenetreDock({ id, as: Balise = 'section', className, titrePrise = 'Glis
       )}
       {children}
       <span className="f-ctrl">
-        <button type="button" className="f-ctrl-b" title="Réduire" aria-label="Réduire la fenêtre" onClick={reduire}>{ICONE_REDUIRE}</button>
+        {/* Des filtres n'ont que Fermer */}
+        {!ancree && (
+          <button type="button" className="f-ctrl-b" title="Réduire" aria-label="Réduire la fenêtre" onClick={reduire}>{ICONE_REDUIRE}</button>
+        )}
         {/* Mode écart : décrochée elle flotte, accrochée elle reprend sa place */}
-        {!fixe && (
+        {!fixe && !ancree && (
           <button type="button" className="f-ctrl-b f-accroche" title="Décrocher ou accrocher" aria-label="Décrocher ou accrocher la fenêtre" onClick={() => basculer(k)}>
             {ICONE_DECROCHER}{ICONE_ACCROCHER}
           </button>
         )}
         <button type="button" className="f-ctrl-b" title="Fermer" aria-label="Fermer la fenêtre" onClick={fermerIci}>{ICONES.croix_dock}</button>
       </span>
-      {!fixe && (
+      {!fixe && !ancree && (
         <>
           <span className="taille d" data-taille="d" aria-hidden="true" />
           <span className="taille b" data-taille="b" aria-hidden="true" />

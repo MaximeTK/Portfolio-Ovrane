@@ -14,7 +14,7 @@ import { useUIStore } from '@/lib/uiStore';
 import { useModeLogiciel } from '@/features/logiciel/contexte';
 import { useEchap, useGeste } from '../commun';
 import { Action } from '../../elements/Action';
-import { BarreOutils } from '../../elements/BarreOutils';
+import { BarreOutils, BarreSelection } from '../../elements/BarreOutils';
 import { ouvrable, useCoches } from '../../elements/Case';
 import { ICONES } from '../../elements/icones';
 import { useAvis, type Dire } from '../../elements/Avis';
@@ -173,7 +173,8 @@ function Profils({ admin, depart, fiche, champ, libelle }: { admin: boolean; dep
   const visibles = trouves.filter((p) => filtre === 'tous' || bilans[p.nom].cle === filtre);
   const alertes = filtre === 'ko' ? [] : (profils ?? []).filter((p) => bilans[p.nom].cle === 'ko' && p.nom !== montre && !fermees.has(p.nom));
   const suggestions = (profils ?? []).map((p) => sansJson(p.nom));
-  const { cocher } = useCoches(selection, setSelection, visibles.map((p) => p.nom));
+  const montres = visibles.map((p) => p.nom);
+  const { toutes, cocher } = useCoches(selection, setSelection, montres);
   const n = selection.size;
 
   // Une sélection supprimée profil après profil ; ceux qui résistent restent cochés
@@ -243,13 +244,11 @@ function Profils({ admin, depart, fiche, champ, libelle }: { admin: boolean; dep
             </button>
           ))}
         </div>
-        {n > 0 && (
-          <div className="bande-sel" role="group" aria-label="Sélection">
-            <span className="bs-n">{n} sélectionné{n > 1 ? 's' : ''}</span>
-            <Action rouge icone={ICONES.supprimer} aria-haspopup="dialog" disabled={occupe} onClick={() => setConfirmer(true)}>Supprimer</Action>
-            <BoutonFermer titre="Tout désélectionner" onClick={() => setSelection(new Set())} />
-          </div>
-        )}
+        <BarreSelection n={n} toutes={toutes} toutSelectionner={() => cocher(montres, true)}
+          vider={() => setSelection(new Set())}
+          supprimer={{
+            'aria-haspopup': 'dialog', disabled: occupe, onClick: () => setConfirmer(true),
+          }} />
         {confirmer && n > 0 && (
           <Confirmer question={`Supprimer ${n} profil${n > 1 ? 's' : ''} ?`} detail="Ils sont effacés ; les CV qui en sortaient ne seront plus fabriqués." action="Supprimer"
             occupe={occupe} onAnnuler={() => setConfirmer(false)} onConfirmer={supprimerSelection} />

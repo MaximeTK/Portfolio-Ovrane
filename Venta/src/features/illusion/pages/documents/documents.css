@@ -18,10 +18,6 @@
 .ov .docs-galerie .tout-d{flex:none;width:32px;height:32px;margin-left:-8px}
 .ov .docs-galerie .tout-d:disabled{opacity:.35;cursor:default}
 .ov .docs-galerie .tout-d.hexa:disabled::before{border-color:var(--case-bord)}
-/* Sélection : le compte, Supprimer, puis la croix qui la vide */
-.ov .docs-galerie .bande-sel{flex:none;display:flex;align-items:center;gap:4px;min-height:52px;padding:4px 6px 4px 16px;border-bottom:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--primaire);font-size:.875rem;color:var(--texte)}
-.ov .docs-galerie .bande-sel .bs-n{margin-right:12px}
-.ov .docs-galerie .bande-sel>.f-btn{margin-left:auto}
 
 /* Séparer par et l'ordre, à droite ; sans libellé à l'étroit */
 .ov .docs-galerie :is(.separer-d,.ordre-d){flex:none}
@@ -71,7 +67,7 @@ transition:background-color .15s var(--courbe),border-color .15s var(--courbe)}
 .ov .docs-galerie .cd-nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.8125rem;font-weight:600;color:var(--texte)}
 .ov:is(.th-verre,.th-sombre) .docs-galerie .carte-d.ouverte .cd-nom{text-shadow:0 0 6px rgb(var(--encre) / .55)}
 /* Le badge du type coche la pièce : coche au survol, lumineux une fois coché */
-.ov .docs-galerie .cd-type{--ty:rgb(var(--neon-cyan,var(--cyan)));flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:4px;background:var(--ty);
+.ov .docs-galerie .cd-type{--ty:rgb(var(--neon-cyan,var(--cyan)));position:relative;flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:4px;background:var(--ty);
 color:#0a0a0e;font:700 9px/1 var(--font-geist-mono),ui-monospace,monospace;letter-spacing:.04em;box-shadow:0 0 10px color-mix(in srgb,var(--ty) 45%,transparent);
 transition:background-color .15s var(--courbe),box-shadow .15s var(--courbe)}
 .ov .docs-galerie .cd-type.lettre{--ty:rgb(var(--neon-orange,var(--orange)))}

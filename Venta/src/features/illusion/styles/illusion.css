@@ -113,6 +113,9 @@
 .ov [data-fen]:is([data-l=m],[data-l=s],[data-l=xs]) .outils .action:not(.plein) .txt,.ov [data-fen][data-l=xs] .outils .action.plein .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .ov [data-fen]:is([data-l=m],[data-l=s],[data-l=xs]) .outils .actions{gap:16px}
 .ov [data-fen]:is([data-l=s],[data-l=xs]) .outils .filtre .lib{display:none}
+/* Ajout « + » : son premier mot seul, puis le + seul ; tout reste lu. */
+.ov [data-fen][data-l=s] .repli-fin,.ov [data-fen][data-l=xs] .repli{position:absolute;width:1px;
+  height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* La copie d'un profil prend la place de la rangée d'outils, à même hauteur. */
 .ov .confirmer{display:flex;flex:none;align-items:center;gap:20px;height:36px;margin:8px 14px 4px;padding:0 12px;white-space:nowrap;border-left:2px solid rgb(var(--rouge-3));background:rgb(var(--rouge-3) / .08);font-size:var(--t-corps,12.5px);color:rgb(var(--encre) / var(--opaque, .88))}
@@ -193,6 +196,9 @@
 .ov :is(.case:checked,.hexa[aria-checked=true],[aria-pressed=true]>.hexa.carre)::before{border-color:var(--case-on);background:var(--case-on);box-shadow:0 0 6px var(--case-on),0 0 14px color-mix(in srgb,var(--case-on) 55%,transparent)}
 .ov .case:focus-visible{outline:1px solid rgb(var(--encre));outline-offset:3px}
 .ov .hexa[role=checkbox]:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* Une case se coche aussi autour de son carré : la marge de sa ligne compte. */
+.ov :is(.hexa[role=checkbox],.cd-type[role=checkbox],:is(td,th)>.case)::after{content:"";
+  position:absolute;inset:-8px -12px -8px -16px}
 
 /* Étape : un trait de sa couleur puis son nom. */
 .ov .eo{display:inline-flex;align-items:center;gap:7px;font-size:var(--t-corps,12px);font-weight:500;color:rgb(var(--encre) / var(--opaque, .82))}
@@ -482,6 +488,11 @@
 .ov .taille.c{right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 60%,rgb(var(--encre) / .45) 60% 66%,transparent 66% 76%,rgb(var(--encre) / .45) 76% 82%,transparent 82%)}
 /* Flottante : son pied garde la place du coin, aucune ligne ne passe dessous. */
 .ov .dock[data-mode=ecart] [data-flot]{padding-bottom:18px}
+/* Filtres sous leur bouton : ni coin à tirer, ni prise, ni défilement. */
+.ov .dock [data-fen][data-ancree]{padding-bottom:0}
+.ov .dock [data-ancree]>.p-tete{cursor:auto;touch-action:auto}
+.ov.trame [data-fen][data-ancree] .f-corps{scrollbar-width:none !important}
+.ov.trame [data-fen][data-ancree] .f-corps::-webkit-scrollbar{display:none !important}
 
 /* Brut : angles droits, voyants compris ; arrondis : fenêtres à 16 px. */
 .ov .verre{--verre-rayon:0px}
@@ -501,6 +512,19 @@
 .ov .menu-choix .menu-option.vise{background:rgb(var(--encre) / .05);color:rgb(var(--encre))}
 .ov.trame .menu-choix .menu-option.vise{background:var(--surface-moyenne);color:var(--texte)}
 .ov.th-verre .menu-choix{background:none}
+/* Recherche : la fin proposée en gris derrière la saisie ; une croix par suggestion. */
+.ov .cr{position:relative;flex:1 1 auto;display:flex;align-items:center;min-width:0}
+.ov .cr-fantome{position:absolute;inset:0;display:flex;align-items:center;overflow:hidden;
+  white-space:pre;pointer-events:none;color:var(--texte-2,rgb(var(--encre) / .6))}
+.ov .cr-fantome>span{color:transparent}
+.ov .menu-choix .sugg{position:relative}
+.ov .menu-choix .sugg>.menu-option{width:100%;padding-right:44px}
+.ov .menu-choix .sugg-x{position:absolute;top:0;right:8px;bottom:0;display:grid;place-items:center;
+  width:28px;height:28px;margin:auto 0;border-radius:50%;
+  color:var(--texte-2,rgb(var(--encre) / .6))}
+.ov .menu-choix .sugg-x:hover{background:var(--surface-moyenne,rgb(var(--encre) / .08));
+  color:var(--texte,rgb(var(--encre)))}
+.ov .menu-choix .sugg-x svg{width:14px;height:14px}
 /* Néons des tuiles en thème clair : les teintes du verre, sans assombrir */
 .ov.th-clair{--neon-orange:255 192 138;--neon-violet:185 168 255;--neon-jaune:255 245 141;--neon-rouge:255 176 176;--neon-vert:147 255 179;--neon-cyan:147 244 255;--neon-rose:255 158 219}
 

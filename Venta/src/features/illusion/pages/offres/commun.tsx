@@ -6,7 +6,7 @@ import { repris, useGarder } from '../../stockage';
 import { useSondage } from '../../activite/sondage';
 import { Confirmer } from '../../dock/Panneau';
 
-import { Action } from '../../elements/Action';
+import { Action, Repli } from '../../elements/Action';
 import type { Dire } from '../../elements/Avis';
 import { Champ, Interrupteur, ChampSaisie } from '../../elements/Champ';
 import { ICONES } from '../../elements/icones';
@@ -178,7 +178,11 @@ export function RetraitCarte({ cartes, id, enregistree, question, admin, titre, 
 
 // Le pied de l'éditeur : ajouter une carte ; tout changement part seul
 export function PiedCartes({ libelle, ajouter }: { libelle: string; ajouter: () => void }) {
-  return <Action className="gauche" icone={ICONES.plus_pages} onClick={ajouter}>{libelle}</Action>;
+  return (
+    <Action className="gauche" icone={ICONES.plus_pages} onClick={ajouter}>
+      <Repli libelle={libelle} />
+    </Action>
+  );
 }
 
 // Profils de veille : une carte par langue, dans l'ordre du cycle, déplaçable

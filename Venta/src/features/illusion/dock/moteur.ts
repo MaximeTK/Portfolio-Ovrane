@@ -157,6 +157,25 @@ const feuille = (n: Arbre): n is Feuille => (n as Feuille).id !== undefined;
 export const cleDe = (el: HTMLElement) => el.dataset.cle ?? el.dataset.fen!;
 // Taille d'un dialogue sans taille flottante déclarée
 const TAILLE_DIALOGUE: Taille = [460, 560];
+// Fenêtre de filtres et le bouton qui l'a ouverte, sous lequel elle se pose
+export const ANCRES = new WeakMap<HTMLElement, HTMLElement>();
+// Écart au bouton, et marge aux bords de la page
+const PRES = 6, BORD_ANCREE = 8;
+type Rect = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom' | 'width'>;
+// Sous le bouton et alignée sur lui, dans sa fenêtre si elle y tient
+// Trop peu de place dessous et plus au-dessus : elle passe au-dessus du bouton
+function sousLeBouton(b: Rect, f: Rect, p: Rect, haut: number, [w0, h0]: Taille): Zone {
+  const w = Math.min(w0, p.width - 2 * BORD_ANCREE);
+  const pg = p.left + BORD_ANCREE, pd = p.right - BORD_ANCREE;
+  // Bords de sa fenêtre, dans ceux de la page ; trop proches, ceux de la page
+  const fg = Math.max(f.left, pg), fd = Math.min(f.right, pd);
+  const [g, d] = fd - fg >= w ? [fg, fd - w] : [pg, pd - w];
+  const sous = haut - BORD_ANCREE - (b.bottom - p.top + PRES);
+  const dessus = b.top - p.top - PRES - BORD_ANCREE;
+  const h = Math.max(Math.min(h0, Math.max(sous, dessus)), 0);
+  const y = h <= sous || sous >= dessus ? b.bottom - p.top + PRES : b.top - p.top - PRES - h;
+  return { x: Math.max(Math.min(b.left, d), g) - p.left, y, w, h };
+}
 const copie = <T,>(n: T): T => JSON.parse(JSON.stringify(n));
 const ids = (n: Arbre | null): string[] => (!n ? [] : feuille(n) ? [n.id] : n.enfants.flatMap(ids));
 // Colonnes et lignes des fenêtres vues ; une revenue de trop reprend une case
@@ -557,6 +576,8 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
         rentrer(f, el);
         f.deplacee = f.tiree = false;
       }
+      // Des filtres rouverts oublient leur place : ils se reposent sous leur bouton
+      if (f.flot && el.dataset.ancree !== undefined) rentrer(f, el);
       el.style.zIndex = f.z;
       if (!f.flot) {
         delete el.dataset.flot;
@@ -576,12 +597,20 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     }
     vus.forEach((id) => {
       const el = els[id], f = etat(id);
-      // Un dialogue ou une réduite garde sa place flottante, même cachée
-      const gardee = !!el && (el.dataset.flottante !== undefined || el.dataset.reduite !== undefined);
+      // Un dialogue, une réduite ou des filtres gardent leur place, même cachés
+      const gardee = !!el && ['flottante', 'reduite', 'ancree'].some((k) => k in el.dataset);
       if (f.flot && el?.hidden && !sorties.has(id) && !gardee) {
         rentrer(f, el);
       }
       if (f.flot || ids(memoire.racine).includes(id)) return;
+      // Des filtres naissent flottants, sous leur bouton, au premier plan
+      if (el?.dataset.ancree !== undefined) {
+        f.flot = sousAncre(id, el);
+        el.dataset.flot = '1';
+        el.style.zIndex = f.z = String(++flots.zMax);
+        poser(el, f.flot);
+        return;
+      }
       // Un dialogue naît flottant, au centre, au premier plan
       if (el?.dataset.flottante !== undefined) {
         f.flot = centree(id);
@@ -653,6 +682,7 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
   };
   // Flottante : assez haute pour son contenu, sans petit défilement, sauf tirée
   const ajuster = (id: string, el: HTMLElement, fl: Zone) => {
+    if (el.dataset.ancree !== undefined) return ajusterAncree(id, el, fl);
     const m = debord(el), f = etat(id);
     // Un long contenu, une liste, garde son défilement : la fenêtre ne grandit pas
     if (!m || f.tiree || m > fl.h / 2) return;
@@ -677,6 +707,45 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
       const f = fen[id];
       if (els[id] === el && f?.flot && !el.hidden) ajuster(id, el, f.flot);
     }, t);
+  };
+  // Filtres : la hauteur de leur contenu, mesurée à leur largeur
+  const hauteurs = new Map<string, number>();
+  // Filtres : sous leur bouton ; sans bouton, au centre
+  const sousAncre = (id: string, el: HTMLElement): Zone => {
+    const b = ANCRES.get(el);
+    const w = (o.tailles()[id]?.flot ?? TAILLE_DIALOGUE)[0];
+    const h = hauteurs.get(id) ?? TAILLE_DIALOGUE[1];
+    if (!b?.isConnected) return auCentre(w, h);
+    const c = cadre(), f = (b.closest('[data-fen]') ?? coq).getBoundingClientRect();
+    return sousLeBouton(b.getBoundingClientRect(), f, c.r, hautVisible(c), [w, h]);
+  };
+  // Filtres : hauts de leur contenu, mesuré sans hauteur imposée, hors figés
+  const ajusterAncree = (id: string, el: HTMLElement, fl: Zone) => {
+    Object.assign(fl, sousAncre(id, el));
+    poser(el, fl);
+    if (el.dataset.fige !== undefined || el.hidden) return;
+    const h = el.style.height;
+    el.style.height = 'auto';
+    hauteurs.set(id, Math.ceil(el.getBoundingClientRect().height));
+    el.style.height = h;
+    Object.assign(fl, sousAncre(id, el));
+    poser(el, fl);
+  };
+  // Filtres ouverts : à chaque image, ils suivent leur bouton
+  let imageSuivi = 0;
+  const suivre = () => {
+    imageSuivi = 0;
+    let ouverts = false;
+    for (const id in els) {
+      const el = els[id], fl = fen[id]?.flot;
+      if (!el || !fl || el.dataset.ancree === undefined || el.hidden) continue;
+      ouverts = true;
+      const z = sousAncre(id, el);
+      if (meme(z, fl)) continue;
+      Object.assign(fl, z);
+      poser(el, fl);
+    }
+    if (ouverts) imageSuivi = requestAnimationFrame(suivre);
   };
   // Le glissement porté par la fenêtre elle-même vaut aussi pour une flottante
   const glisser = (el: HTMLElement, duree = DUREE_RANGEMENT, delai = 0, c = VIVE) => {
@@ -730,6 +799,11 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     for (const id in fen) {
       const el = els[id], fl = fen[id].flot;
       if (!el || !fl) continue;
+      // Des filtres restent sous leur bouton, à la hauteur de leur contenu
+      if (el.dataset.ancree !== undefined) {
+        ajusterAncree(id, el, fl);
+        continue;
+      }
       // Mode fixe : un dialogue que la main n'a pas bougé reste au centre
       if (el.dataset.flottante !== undefined && !o.libre() && !fen[id].deplacee) {
         const [w, h] = fen[id].tailleFlot ?? [fl.w, fl.h];
@@ -871,6 +945,7 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
     }
     coq.dataset.pret = '1';
     if (sans) requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.remove('sans-anim')));
+    if (!imageSuivi) suivre();
   };
   // Icône de remise : visible et au clavier si la disposition a changé
   const montrerRemise = (vu: boolean) => {
@@ -934,7 +1009,7 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
   const doubler = (e: MouseEvent) => {
     const cible = e.target as HTMLElement;
     const el = cible.closest<HTMLElement>('[data-fen]');
-    if (!el || !o.libre()) return;
+    if (!el || !o.libre() || el.dataset.ancree !== undefined) return;
     const prise = cible.closest('.prise, ' + (o.tailles()[cleDe(el)]?.prises ?? o.prises()));
     if (prise && el.contains(prise) && (cible.closest('.prise') || !cible.closest(INTERACTIF))) basculer(cleDe(el));
   };
@@ -956,8 +1031,9 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
       return;
     }
     // Mode fixe : les fentes seules se tirent, aucune fenêtre ne se saisit
+    // Des filtres ne se saisissent jamais : ils restent sous leur bouton
     const el = dessus;
-    if (!el || !o.libre()) return;
+    if (!el || !o.libre() || el.dataset.ancree !== undefined) return;
     const id = cleDe(el), r = el.getBoundingClientRect();
     const taille = cible.closest<HTMLElement>('.taille');
     if (taille && etat(id).flot) {
@@ -1233,6 +1309,7 @@ export function installerDock(coq: HTMLElement, o: OptionsDock): Moteur {
       observateur.disconnect();
       contenus.disconnect();
       clearTimeout(minuteurContenu);
+      cancelAnimationFrame(imageSuivi);
       // Glissements en cours finis : leur minuteur rend la transition au dock remonté
       sepEls.forEach((s) => s.remove());
       ov.classList.remove('glisse-en-cours', 'tire-en-cours', 'sans-anim');

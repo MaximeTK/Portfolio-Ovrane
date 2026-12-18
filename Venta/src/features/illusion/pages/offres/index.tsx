@@ -1,13 +1,15 @@
 'use client';
 
 import './offres.css';
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  Fragment, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore,
+} from 'react';
 import { useUIStore } from '@/lib/uiStore';
 import { appeler } from '../../api';
 import { repris, useGarder } from '../../stockage';
 import { useSondage } from '../../activite/sondage';
 import { Fenetre, usePanneau, type ArbreDepart } from '../../dock/Dock';
-import { BoutonFermer, Confirmer, Panneau, type Onglet } from '../../dock/Panneau';
+import { Confirmer, Panneau, type Onglet } from '../../dock/Panneau';
 import { ConfirmerQuestion, initialesDe, ongletFicheEntreprise, useFicheEntreprise, useQuestionsFiche } from '../../partage/FicheEntreprise';
 import { OFFRE_CHANGEE, ongletFicheOffre } from '../../partage/FicheOffre';
 import { DUREES, ecrire, effacer, mouvementReduit, type Controle } from '../../partage/glyphes';
@@ -15,15 +17,14 @@ import type { ProprietesPage } from '../liste';
 import { useEtatVeille, useGestesStock } from './commun';
 import { ongletProfilIncomplet, useOngletAjout, useOngletDirect, useOngletReglages, type Incomplet } from './candidature';
 import { useEchap, useGeste } from '../commun';
-import { Action, ActionSupprimer } from '../../elements/Action';
+import { Action } from '../../elements/Action';
 import { useAvis } from '../../elements/Avis';
-import { BarreOutils } from '../../elements/BarreOutils';
+import { BarreOutils, BarreSelection } from '../../elements/BarreOutils';
 import { useOuvreur } from '../../elements/Groupes';
 import { ICONES } from '../../elements/icones';
-import { Outdated } from '../../elements/Outdated';
 import { ouvrable } from '../../elements/Case';
 import { ChampSaisie } from '../../elements/Champ';
-import { ChoixCherche, MenuCoches } from '../../elements/Menu';
+import { ChoixCherche, MenuFiltre } from '../../elements/Menu';
 import { dateUtc, jourMoisIso, libelleSource, message, nomProfil, optionsGroupe } from '../../elements/format';
 import { PageDock } from '../../activite/PageDock';
 
@@ -31,25 +32,36 @@ import { PageDock } from '../../activite/PageDock';
 type OffreFile = {
   cle: string; entreprise_brute: string; entreprise_siren: string | null; titre: string; titre_court?: string;
   lieu: string; lieu_court?: string; source: string; publiee_le: string; etape: string; rattachement: string;
-  raison: string; profil_cv: string; cv_auto: boolean; postule_le: string; fermee_le?: string | null;
+  raison: string; profil_cv: string; cv_auto: boolean; postule_le: string;
 };
 // Un menu par colonne : chaque valeur et ses offres sous les autres filtres
 // `totaux` : pour chaque menu, les offres sans son propre filtre
 type Menu = 'sources' | 'profils' | 'entreprises' | 'intitules' | 'lieux';
 type Groupes = Partial<Record<Menu | 'totaux', Record<string, number>>>;
 type Filtres = { source: string; profil: string; entreprise: string; intitule: string; lieu: string; du: string; au: string };
-type ReponseFile = { comptes: Record<string, number>; trouvees?: number; statistiques?: { total: number }; groupes: Groupes; offres: OffreFile[]; total_filtre: number };
+// Une partie de la liste séparée : sa clé et ses offres, dans l'ordre de toute la liste
+type Partie = { cle: string; n: number };
+type ReponseFile = {
+  comptes: Record<string, number>; trouvees?: number; fenetre?: number;
+  statistiques?: { total: number }; groupes: Groupes; offres: OffreFile[]; total_filtre: number;
+  parties?: Partie[];
+};
 type Ecartee = {
   cle: string; motif: string; detail: string; source: string; titre: string; titre_court?: string;
   entreprise: string; lieu: string; lieu_court?: string; publiee_le: string;
 };
-type ReponseEcartees = { resume: { par_motif: Record<string, number> }; groupes?: Groupes; offres: Ecartee[]; total_filtre: number };
+type ReponseEcartees = {
+  resume: { par_motif: Record<string, number> }; groupes?: Groupes; offres: Ecartee[];
+  total_filtre: number; parties?: Partie[];
+};
 type Ligne = OffreFile | Ecartee;
 // Lignes lues par demande au défilement ; lignes rendues au-delà de l'écran
 const TRANCHE = 50;
 const MARGE = 8;
 // Un rendu toutes les quatre lignes franchies : la marge couvre l'écart
 const PAS = 4;
+// Hauteur d'un titre de partie, la même qu'en CSS
+const TETE = 44;
 // Listes lues gardées en mémoire, au plus 20 : on y revient sans les relire
 const LISTES = 20;
 const AUCUNE: Record<number, Ligne[]> = {};
@@ -61,35 +73,45 @@ function retenir<T>(listes: Record<string, T>, cle: string, valeur: T): Record<s
   return { ...autres, [cle]: valeur };
 }
 
-// Passes dans l'ordre où une offre les traverse ; un motif filtre les écartées
-// `etapes` : plusieurs étapes à la fois ; `admin` : passe montrée à l'admin seul
+// Une passe des tuiles du tableau de bord ; un motif la ferme sous un profil
 type Passe = { cle: string; libelle: string; motif?: string; etapes?: string; admin?: boolean };
-// Toute offre à laquelle on ne postule pas : chaque motif, dit sur sa ligne
-const TOUS_MOTIFS = '*';
-// Hors fenêtre se lit à part de la file : coché, il est seul
+// Hors fenêtre se lit à part de la file : les écartées et leur motif
 const HORS = 'fenetre';
-const PASSES: Passe[] = [
-  { cle: '', libelle: 'Total' },
-  { cle: HORS, libelle: 'Hors fenêtre', motif: TOUS_MOTIFS },
-  { cle: 'SOCLE', libelle: 'Socle', admin: true },
-  { cle: 'A_POSTULER', libelle: 'En file' },
-  { cle: 'A_LA_MAIN', libelle: 'À faire' },
-  { cle: 'ENVOYEE', libelle: 'Envoyée' },
-  // Une envoyée passe dans un seul état de son suivi, d'après son courrier
-  { cle: 'ENTRETIEN', libelle: 'Entretien' },
-  { cle: 'A_REPONDRE', libelle: 'À répondre' },
-  { cle: 'REFUS', libelle: 'Refus' },
-  { cle: 'RELANCEE', libelle: 'Relancée' },
-  { cle: 'ECHEC', libelle: 'Échec' },
-];
-// Étapes de la file déjà comptées sous « Hors fenêtre », jamais en case à part
-const ETAPES_HORS = ['INADAPTEE', 'ECARTEE', 'PERIMEE'];
 // Le Total : les étapes de la file ; l'inadaptée n'est qu'hors fenêtre
 const SANS_SOCLE = 'A_POSTULER,A_LA_MAIN,ENVOYEE,ENTRETIEN,A_REPONDRE,REFUS,RELANCEE,' +
   'ECHEC,ECARTEE,PERIMEE';
-// Trouvées : les offres vues au dernier cycle de veille, comptées à part
-const TROUVEES: Passe = { cle: 'TROUVEES', libelle: 'Trouvées' };
-const base = (cle: string) => PASSES.find((p) => p.cle === cle)!;
+// Un onglet à la fois : le Total, puis chaque état avec le néon de son étape
+const ONGLETS = [
+  { cle: '', libelle: 'Total', classe: '' },
+  { cle: 'TROUVEES', libelle: 'Trouvées', classe: 'o-blanc' },
+  { cle: HORS, libelle: 'Hors fenêtre', classe: 'o-inad' },
+  { cle: 'A_POSTULER', libelle: 'En file', classe: 'o-file' },
+  { cle: 'ECHEC', libelle: 'Échecs', classe: 'o-ech' },
+  { cle: 'ENVOYEE', libelle: 'Envoyées', classe: 'o-env' },
+  { cle: 'A_LA_MAIN', libelle: 'À faire', classe: 'o-main' },
+  { cle: 'ENTRETIEN', libelle: 'Entretien', classe: 'o-entretien' },
+  { cle: 'A_REPONDRE', libelle: 'À répondre', classe: 'o-arep' },
+  { cle: 'REFUS', libelle: 'Refus', classe: 'o-refus' },
+  { cle: 'RELANCEE', libelle: 'Relancée', classe: 'o-relancee' },
+];
+// L'étape d'une ligne ; une étape imprévue garde son code
+const ETAPES: Record<string, string> = {
+  SOCLE: 'Socle', A_POSTULER: 'En file', A_LA_MAIN: 'À faire', ENVOYEE: 'Envoyée',
+  ENTRETIEN: 'Entretien', A_REPONDRE: 'À répondre', REFUS: 'Refus', RELANCEE: 'Relancée',
+  ECHEC: 'Échec', PERIMEE: 'Hors délai',
+};
+// Séparer par : un titre par partie ; « Aucun » rend une seule liste
+type Separation = 'date' | 'source' | 'profil' | 'lieu' | 'aucun';
+const SEPARATIONS: { cle: Separation; libelle: string }[] = [
+  { cle: 'date', libelle: 'Date' }, { cle: 'source', libelle: 'Source' },
+  { cle: 'profil', libelle: 'Profil' }, { cle: 'lieu', libelle: 'Lieu' },
+  { cle: 'aucun', libelle: 'Aucun' },
+];
+// Par ordre : la date de publication, sur toute la liste
+type Ordre = 'desc' | 'asc';
+const ORDRES: { cle: Ordre; libelle: string }[] = [
+  { cle: 'desc', libelle: 'Plus récentes' }, { cle: 'asc', libelle: 'Plus anciennes' },
+];
 const nombre = (n: number) => n.toLocaleString('fr-FR');
 const CLASSE_ETAPE: Record<string, string> = {
   A_POSTULER: 'file', ENVOYEE: 'env', A_LA_MAIN: 'main', INADAPTEE: 'inad', ECHEC: 'ech', ECARTEE: 'eca', PERIMEE: 'eca',
@@ -105,6 +127,20 @@ const PREFIXE_BANNI = 'terme banni : ';
 const libelleMotif = (m: string) => (m.startsWith(PREFIXE_BANNI) ? `terme banni « ${m.slice(PREFIXE_BANNI.length)} »` : m);
 // Le néon d'un motif : orange l'inadaptée, rouge un terme banni, neutre le reste
 const classeMotif = (m: string) => (m === 'Inadapté' ? 'inad' : m.startsWith(PREFIXE_BANNI) ? 'ech' : 'eca');
+// Le titre d'un jour : « Aujourd'hui », « Hier », sinon le jour en toutes lettres
+const nomDuJour = (cle: string): [string, string] => {
+  if (!cle) return ['Sans date', ''];
+  const [a, m, j] = cle.split('-').map(Number), d = new Date(a, m - 1, j), auj = new Date();
+  const minuit = new Date(auj.getFullYear(), auj.getMonth(), auj.getDate());
+  const ecart = Math.round((minuit.getTime() - d.getTime()) / 86_400_000);
+  const annee = a === auj.getFullYear() ? {} : { year: 'numeric' as const };
+  const long = d.toLocaleDateString('fr-FR', {
+    weekday: 'long', day: 'numeric', month: 'long', ...annee,
+  });
+  if (ecart === 0) return ["Aujourd'hui", long];
+  if (ecart === 1) return ['Hier', long];
+  return [long[0].toUpperCase() + long.slice(1), ''];
+};
 
 // Téléphone, mode fixe : la fiche ouverte prend toute la largeur de la liste
 const TEL = '(max-width: 599px)';
@@ -173,11 +209,9 @@ const LigneOffre = memo(function LigneOffre({ i, o, etape, coche, ouverte, coche
             }}>{entreprise || '—'}</button>
         ) : <span className="o-ent" title={f ? RAISONS[f.rattachement] ?? f.rattachement : entreprise}>{entreprise || '—'}</span>}
       </span>
-      <span className="o-meta">
-        <span className="o-date">{jourMoisIso(o.publiee_le)}{f && <Outdated fermee={f.fermee_le} />}</span>
-        <span className="o-lieu" title={o.lieu || undefined}>{o.lieu_court || o.lieu || '—'}</span>
-        <span className="o-src">{libelleSource(o.source)}</span>
-      </span>
+      <span className="o-date">{jourMoisIso(o.publiee_le)}</span>
+      <span className="o-lieu" title={o.lieu || undefined}>{o.lieu_court || o.lieu || '—'}</span>
+      <span className="o-src">{libelleSource(o.source)}</span>
       {f && <span className="o-profil">{nomProfil(f.profil_cv) || (f.cv_auto ? 'automatique' : '—')}</span>}
       <span className="o-etat col-etat">
         <span className={`eo ${f ? CLASSE_ETAPE[f.etape] ?? '' : classe}`} title={(f ? f.raison : e?.detail) || undefined}>{etape}</span>
@@ -190,11 +224,19 @@ const LigneOffre = memo(function LigneOffre({ i, o, etape, coche, ouverte, coche
 type Selection = { tout: boolean; ids: Set<string> };
 
 // Liste virtuelle : défiler ne rend qu'elle, pas toute la page
-function Tableau({ plage, hauteurVue, motif, total, lue, lues, lireTranche, passes, choisie, selection, cocher, ouverte, ouvrirOffre, ouvrirEntreprise }: {
-  plage: React.RefObject<{ t0: number; t1: number }>; hauteurVue: React.RefObject<number>; motif?: string; total: number;
-  lue: ReponseFile | ReponseEcartees | null; lues: Record<number, Ligne[]>; lireTranche: (k: number) => void; passes: Passe[]; choisie: string;
-  selection: Selection; cocher: (cle: string, oui: boolean) => void; ouverte: (cle: string) => boolean;
+// Séparée, chaque partie a son titre, collé en haut tant qu'elle défile
+function Tableau({
+  plage, hauteurVue, hors, total, lue, lues, lireTranche, choisie, selection, cocher, ouverte,
+  ouvrirOffre, ouvrirEntreprise, replies, basculer, nomPartie,
+}: {
+  plage: React.RefObject<{ t0: number; t1: number }>; hauteurVue: React.RefObject<number>;
+  hors: boolean; total: number; lue: ReponseFile | ReponseEcartees | null;
+  lues: Record<number, Ligne[]>;
+  lireTranche: (k: number) => void; choisie: string; selection: Selection;
+  cocher: (cle: string, oui: boolean) => void; ouverte: (cle: string) => boolean;
   ouvrirOffre: (cle: string) => void; ouvrirEntreprise: (s: string, cle?: string) => void;
+  replies: Set<string>; basculer: (cle: string) => void;
+  nomPartie: (cle: string) => [string, string];
 }) {
   const liste = useRef<HTMLDivElement>(null);
   // Hauteur réelle d'une ligne, mesurée au rendu
@@ -228,12 +270,35 @@ function Tableau({ plage, hauteurVue, motif, total, lue, lues, lireTranche, pass
     if (!h || Math.abs(h - hauteur) <= 0.5) return;
     hauteurVue.current = h;
     setHauteur(h);
-  }, [hauteur, hauteurVue, motif, lue, lues]);
-  const premiere = Math.min(total, Math.max(0, ecran.rang - MARGE));
-  const derniere = Math.min(total, ecran.rang + Math.ceil(ecran.haut / hauteur) + MARGE);
-  const t0 = Math.floor(premiere / TRANCHE), t1 = Math.floor(Math.max(premiere, derniere - 1) / TRANCHE);
+  }, [hauteur, hauteurVue, hors, lue, lues]);
+  // Parties : un titre puis ses lignes ; sans séparation, une seule, sans titre
+  const groupes = lue?.parties ?? [];
+  type Bloc = Partie & {
+    titre: boolean; depliee: boolean; rang: number; y: number; lignes: number;
+  };
+  const parties: (Bloc & { fin: number })[] = [];
+  for (const g of groupes.length ? groupes : [{ cle: '', n: total }]) {
+    const avant = parties[parties.length - 1];
+    const titre = groupes.length > 0, depliee = !titre || !replies.has(g.cle);
+    const y = avant?.fin ?? 0, lignes = y + (titre ? TETE : 0);
+    const fin = lignes + (depliee ? g.n * hauteur : 0);
+    parties.push({ ...g, titre, depliee, rang: avant ? avant.rang + avant.n : 0, y, lignes, fin });
+  }
+  // Ce qui existe : l'écran et quelques lignes de part et d'autre ; `j0`, `j1` : ses lignes
+  const haut0 = (ecran.rang - MARGE) * hauteur, bas0 = (ecran.rang + MARGE) * hauteur + ecran.haut;
+  const vues = parties.filter((p) => p.fin > haut0 && p.y < bas0).map((p) => {
+    const j0 = Math.max(0, Math.floor((haut0 - p.lignes) / hauteur));
+    const j1 = p.depliee ? Math.max(j0, Math.min(p.n, Math.ceil((bas0 - p.lignes) / hauteur))) : j0;
+    // Un titre se rend dès qu'une de ses lignes se voit : il reste collé en haut
+    const fin = j1 > j0 ? p.lignes + j1 * hauteur : p.lignes;
+    return { ...p, j0, j1, debut: p.titre ? p.y : p.lignes + j0 * hauteur, fin };
+  });
+  const debut = vues[0]?.debut ?? 0;
+  const reste = (parties[parties.length - 1]?.fin ?? 0) - (vues[vues.length - 1]?.fin ?? 0);
+  const rangsVus = vues.filter((p) => p.j1 > p.j0), dernier = rangsVus[rangsVus.length - 1];
+  const t0 = rangsVus.length ? Math.floor((rangsVus[0].rang + rangsVus[0].j0) / TRANCHE) : 0;
+  const t1 = dernier ? Math.floor((dernier.rang + dernier.j1 - 1) / TRANCHE) : -1;
   const ligneDe = (i: number) => (i < TRANCHE ? lue?.offres[i] : lues[Math.floor(i / TRANCHE)]?.[i % TRANCHE]);
-  const rangs = Array.from({ length: Math.max(0, derniere - premiere) }, (_, j) => premiere + j);
   useEffect(() => {
     plage.current = { t0, t1 };
   }, [plage, t0, t1]);
@@ -245,24 +310,53 @@ function Tableau({ plage, hauteurVue, motif, total, lue, lues, lireTranche, pass
   }, [t0, t1, lues, lireTranche]);
   const { tout, ids } = selection;
   const cochee = (cle: string) => tout !== ids.has(cle);
+  // Une ligne garde la clé de son offre d'une lecture à l'autre ; un doublon, son rang
+  const rendues = new Set<string>();
+  const rangee = (i: number) => {
+    const o = ligneDe(i);
+    // Une tranche pas encore arrivée : des lignes vides de même hauteur
+    if (!o) {
+      const style = { height: hauteur };
+      return (
+        <div key={`attente-${i}`} className="ligne-o attente" aria-hidden="true" style={style} />
+      );
+    }
+    const cle = rendues.has(o.cle) ? `${o.cle}|${i}` : o.cle;
+    rendues.add(o.cle);
+    const etape = 'etape' in o ? ETAPES[o.etape] ?? o.etape : libelleMotif(o.motif);
+    return (
+      <LigneOffre key={cle} i={i} o={o} etape={etape} coche={cochee(o.cle)} ouverte={ouverte(o.cle)}
+        cocher={cocher} ouvrirOffre={ouvrirOffre} ouvrirEntreprise={ouvrirEntreprise} />
+    );
+  };
 
   return (
     <div ref={liste} className="lignes-o">
-      {premiere > 0 && <div className="espaceur" aria-hidden="true" style={{ height: premiere * hauteur }} />}
-      {rangs.map((i) => {
-        const o = ligneDe(i);
-        // Une tranche pas encore arrivée : des lignes vides de même hauteur
-        if (!o) return <div key={`attente-${i}`} className="ligne-o attente" aria-hidden="true" style={{ height: hauteur }} />;
-        const etape = !('etape' in o) ? libelleMotif(o.motif)
-          : passes.find((p) => p.cle === o.etape)?.libelle ?? (o.etape === 'PERIMEE' ? 'Hors délai' : o.etape);
+      {debut > 0 && <div className="espaceur" aria-hidden="true" style={{ height: debut }} />}
+      {vues.map((p) => {
+        const lignes = Array.from({ length: p.j1 - p.j0 }, (_, j) => rangee(p.rang + p.j0 + j));
+        if (!p.titre) return <Fragment key="§liste">{lignes}</Fragment>;
+        const [lib, sous] = nomPartie(p.cle);
         return (
-          <LigneOffre key={`${i}|${o.cle}`} i={i} o={o} etape={etape} coche={cochee(o.cle)} ouverte={ouverte(o.cle)}
-            cocher={cocher} ouvrirOffre={ouvrirOffre} ouvrirEntreprise={ouvrirEntreprise} />
+          <section key={p.cle} className="partie-o" aria-label={lib}>
+            <button type="button" className="partie-tete" aria-expanded={p.depliee}
+              onClick={() => basculer(p.cle)}>
+              {ICONES.chevron}<b>{lib}</b>{sous && <span className="partie-sous">{sous}</span>}
+              <span className="partie-n">{nombre(p.n)}</span>
+            </button>
+            {p.j0 > 0 && p.j1 > p.j0 && (
+              <div className="espaceur" aria-hidden="true" style={{ height: p.j0 * hauteur }} />
+            )}
+            {lignes}
+          </section>
         );
       })}
-      {derniere < total && <div className="espaceur" aria-hidden="true" style={{ height: (total - derniere) * hauteur }} />}
+      {reste > 0 && <div className="espaceur" aria-hidden="true" style={{ height: reste }} />}
       {lue && !total && (
-        <p className="vide-liste">{motif ? 'Aucune offre écartée à cette passe.' : choisie ? 'Aucune offre à cette passe.' : 'Aucune offre : démarrez la veille pour en ramener.'}</p>
+        <p className="vide-liste">
+          {hors ? 'Aucune offre hors fenêtre.' : choisie ? 'Aucune offre à cet état.'
+            : 'Aucune offre : démarrez la veille pour en ramener.'}
+        </p>
       )}
     </div>
   );
@@ -279,8 +373,10 @@ export default function PageOffres({ compte, recherche }: ProprietesPage) {
   );
 }
 
-// `etape` : la tuile demandée par l'adresse (tableau de bord), sinon la dernière
-function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; etape: string | null }) {
+// `etape` : l'onglet demandé par l'adresse (tableau de bord), sinon le dernier
+function Offres({ admin, direct, etape: demandee }: {
+  admin: boolean; direct: boolean; etape: string | null;
+}) {
   const { onglet, objet, ouvrir, estOuvert, fermer } = usePanneau();
   const ouvreur = useOuvreur();
   const { dire, vue: avis } = useAvis();
@@ -290,10 +386,15 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
   const [incomplet, setIncomplet] = useState<Incomplet | null>(null);
   const { occupe, geste } = useGeste((t) => dire(t, true));
   // Ce qui a été lu et choisi reste d'une visite à l'autre, relu en arrière-plan
-  // `etats` : les états cochés au menu ; aucun, le Total
-  const [etats, setEtats] = useState<string[]>(() => (etape ? [etape] : repris<string[]>('offres:etats', [])));
-  // Le menu suit chaque clic ; la liste ne change qu'une fois l'ancienne effacée
-  const [coches, setCoches] = useState(etats);
+  // Un onglet inconnu, gardé d'avant, ramène au Total
+  const [etape, setEtape] = useState(() => {
+    const voulue = demandee ?? repris('offres:etape', '');
+    return ONGLETS.some((o) => o.cle === voulue) ? voulue : '';
+  });
+  const [separer, setSeparer] = useState(() => repris<Separation>('offres:separer', 'date'));
+  const [ordre, setOrdre] = useState<Ordre>(() => repris<Ordre>('offres:ordre', 'desc'));
+  // Parties repliées de la liste séparée
+  const [replies, setReplies] = useState<Set<string>>(new Set());
   const [filtres, setFiltres] = useState<Filtres>(() => {
     // Seuls les filtres connus se reprennent ; l'ancien « depuis » devient « du »
     const { depuis, source = '', profil = '', entreprise = '', intitule = '', lieu = '', du = depuis ?? '', au = '' } =
@@ -306,7 +407,9 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
   // Chaque liste lue garde sa première tranche et les suivantes, par adresse
   const [premieres, setPremieres] = useState(() => repris<Record<string, ReponseFile | ReponseEcartees>>('offres:premieres', {}));
   const [tranches, setTranches] = useState(() => repris<Record<string, Record<number, Ligne[]>>>('offres:tranches', {}));
-  useGarder('offres', { etats, filtres, q, file, ecartees, premieres, tranches }, true);
+  useGarder('offres', {
+    etape, separer, ordre, filtres, q, file, ecartees, premieres, tranches,
+  }, true);
   // La recherche part 300 ms après la dernière frappe
   const [saisie, setSaisie] = useState(q);
   useEffect(() => {
@@ -322,48 +425,29 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
   const [etat, relireEtat] = useEtatVeille(dire);
   const gestes = useGestesStock(etat, relireEtat, dire, recharger);
 
-  // Sous un profil, les étapes seules ; un motif imprévu a sa passe
+  // Sous un profil, Hors fenêtre se ferme : ses écartées n'en ont pas
   const groupeActif = !!filtres.profil;
-  const passes: Passe[] = [
-    { ...PASSES[0], etapes: admin ? `SOCLE,${SANS_SOCLE}` : SANS_SOCLE },
-    ...PASSES.slice(1).filter((p) => (admin || !p.admin) && (!groupeActif || !p.motif)),
-    ...Object.keys(file?.comptes ?? {}).filter((e) => !ETAPES_HORS.includes(e) && !PASSES.some((p) => p.cle === e))
-      .map((e) => ({ cle: e, libelle: e })),
-  ];
-  // Les états du menu : chacun filtre la liste, son néon dit l'étape
-  const tuiles: Tuile[] = [
-    { passe: TROUVEES, libelle: 'Trouvées', classe: 't-blanc' },
-    { passe: base(HORS), libelle: 'Hors fenêtre', classe: 't-orange' },
-    { passe: base('A_POSTULER'), libelle: 'En file', classe: 't-offres' },
-    { passe: base('ECHEC'), libelle: 'Échecs', classe: 't-rouge' },
-    { passe: base('ENVOYEE'), libelle: 'Envoyées', classe: 't-envoi' },
-    { passe: base('A_LA_MAIN'), libelle: 'À faire', classe: 't-faire' },
-    { passe: base('ENTRETIEN'), libelle: 'Entretien', classe: 't-entretien' },
-    { passe: base('A_REPONDRE'), libelle: 'À répondre', classe: 't-arep' },
-    { passe: base('REFUS'), libelle: 'Refus', classe: 't-refus' },
-    { passe: base('RELANCEE'), libelle: 'Relancée', classe: 't-relance' },
-  ];
-  // Le menu est le seul filtre d'étape : un état gardé d'avant ne vaut plus
-  // Cochés, leurs étapes s'unissent ; Hors fenêtre lit ses écartées, seul
-  const cochees = tuiles.filter((t) => etats.includes(t.passe.cle));
-  const choisie: Passe = cochees.some((t) => t.passe.motif) ? base(HORS) : cochees.length ? {
-    cle: cochees.map((t) => t.passe.cle).join(','), libelle: '',
-    etapes: cochees.map((t) => t.passe.etapes ?? t.passe.cle).join(','),
-  } : passes[0];
-  const motif = choisie.motif;
+  const hors = etape === HORS;
+  const totales = admin ? `SOCLE,${SANS_SOCLE}` : SANS_SOCLE;
+  // Une écartée n'a pas de profil : séparées par lui, elles ne le sont pas
+  const separation = hors && separer === 'profil' ? 'aucun' : separer;
 
-  // La liste montrée lit sa première tranche avec les décomptes ; l'autre, 10 lignes
+  // La liste montrée lit sa première tranche avec les décomptes ; hors fenêtre, 10 lignes
   const { profil: _profil, ...sansProfil } = filtres;
   const { du, au } = filtres;
-  const critereFile = new URLSearchParams({ etape: motif ? '' : choisie.etapes ?? choisie.cle, ...filtres, q }).toString();
+  const rangement = { separer: separation, ordre };
+  const critereFile = new URLSearchParams({
+    etape: hors ? '' : etape || totales, ...filtres, q, ...(hors ? {} : rangement),
+  }).toString();
   // Les écartées n'ont pas de profil : les autres filtres les resserrent
-  const critereEcartees = new URLSearchParams({ motif: motif === TOUS_MOTIFS ? '' : motif ?? '', q, ...sansProfil }).toString();
-  const adresseFile = `/candidatures?${critereFile}&page=1&taille=${motif ? 10 : TRANCHE}`;
-  const adresseEcartees = `/vues/offres/ecartees?${critereEcartees}&page=1&taille=${motif ? TRANCHE : 10}`;
+  const critereEcartees = new URLSearchParams({ q, ...sansProfil, ...rangement }).toString();
+  const adresseFile = `/vues/offres/liste?${critereFile}&page=1&taille=${hors ? 10 : TRANCHE}`;
+  const adresseEcartees = `/vues/offres/ecartees?${critereEcartees}&page=1&taille=${TRANCHE}`;
   // Les tranches suivantes, sans recompter la file ; ce chemin nomme aussi la liste
-  const cheminTranche = motif ? `/vues/offres/ecartees?${critereEcartees}` : `/candidatures?${critereFile}&decomptes=0`;
+  const cheminTranche = hors ? `/vues/offres/ecartees?${critereEcartees}`
+    : `/vues/offres/liste?${critereFile}&decomptes=0`;
   // Une liste déjà lue revient de mémoire, relue ensuite en arrière-plan
-  const adresse = motif ? adresseEcartees : adresseFile;
+  const adresse = hors ? adresseEcartees : adresseFile;
   const lue = premieres[adresse] ?? null;
   const lues = tranches[cheminTranche] ?? AUCUNE;
   const total = lue?.total_filtre ?? 0;
@@ -430,10 +514,10 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
   useSondage(() => {
     for (let k = Math.max(1, plage.current.t0); k <= plage.current.t1; k += 1) lireTranche(k);
     return lireFile();
-  }, 5000, !motif);
-  // Les écartées ne se lisent que hors fenêtre : le menu ne les compte plus
+  }, 5000, !hors);
+  // Les écartées ne se lisent que hors fenêtre ; leurs onglets comptent par la file
   useEffect(() => {
-    if (!motif) return;
+    if (!hors) return;
     const arret = new AbortController();
     appeler<ReponseEcartees>(adresseEcartees, { signal: arret.signal }).then((r) => {
       setEcartees(r);
@@ -442,7 +526,7 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
       if ((e as Error).name !== 'AbortError') dire(message(e), true);
     });
     return () => arret.abort();
-  }, [adresseEcartees, motif, tour, dire]);
+  }, [adresseEcartees, hors, tour, dire]);
 
 
   // Une passe qui finit, un stock ou une fiche qui change : la file se relit
@@ -520,8 +604,9 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
     recharger();
   });
   const supprimer = () => agir(async () => {
-    // « Tout » : le serveur relit la tuile, la recherche et les filtres
-    const corps = tout ? { etape: choisie.etapes ?? choisie.cle, filtres: { ...filtres, q }, sauf: [...ids] } : { cles: [...ids] };
+    // « Tout » : le serveur relit l'onglet, la recherche et les filtres
+    const corps = tout ? { etape: etape || totales, filtres: { ...filtres, q }, sauf: [...ids] }
+      : { cles: [...ids] };
     const r = await appeler<{ offres: number; candidatures: number; fichiers: number; mails: number }>(tout ? '/vues/offres/supprimer-tout' : '/offres/supprimer', { methode: 'POST', corps });
     setSelection({ tout: false, ids: new Set() });
     return `${r.offres} offre(s) supprimée(s) : ${r.candidatures} candidature(s), ${r.fichiers} fichier(s), ${r.mails} mail(s) détaché(s).`;
@@ -529,19 +614,16 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
   const viderHistorique = () => agir(async () => `${(await appeler<{ efface: number }>('/candidatures/vider', { methode: 'POST' })).efface} candidature(s) effacée(s) de l'historique.`);
   const reprendre = () => agir(async () => `${(await appeler<{ reprises: number }>('/candidatures/echecs/reprendre', { methode: 'POST' })).reprises} offre(s) rendue(s) à la file.`);
 
-  // Sur une passe d'écartées, tout sauf le profil se compte parmi elles
-  const ecartes = motif ? ecartees?.groupes : undefined;
+  // Hors fenêtre, tout sauf le profil se compte parmi les écartées
+  const ecartes = hors ? ecartees?.groupes : undefined;
   const groupes: Groupes = { ...file?.groupes, ...ecartes, totaux: { ...file?.groupes?.totaux, ...ecartes?.totaux } };
   // Suggestions de la recherche : entreprises, intitulés et lieux, les plus vus d'abord
   const suggestions = (['entreprises', 'intitules', 'lieux'] as const).flatMap((m) => Object.entries(groupes[m] ?? {}))
     .filter(([v]) => v !== '-').sort((a, b) => b[1] - a[1]).map(([v]) => v);
   const changerFiltres = (modifs: Partial<Filtres>) => {
     setFiltres((f) => ({ ...f, ...modifs }));
-    // Un profil choisi sur une passe d'écartées ramène à la file, seule rangée
-    if (modifs.profil && motif) {
-      setEtats([]);
-      setCoches([]);
-    }
+    // Un profil choisi hors fenêtre ramène au Total, seule liste qui en a
+    if (modifs.profil && hors) setEtape('');
   };
   // La date compte pour un filtre, ses deux bornes ensemble
   const nFiltres = [du || au, filtres.entreprise, filtres.intitule, filtres.lieu, filtres.profil, filtres.source].filter(Boolean).length;
@@ -565,7 +647,7 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
       </div>
     ),
   };
-  // Autres états : la liste s'efface, puis la nouvelle s'écrit en glyphes
+  // Autre onglet : la liste s'efface, puis la nouvelle s'écrit en glyphes
   const passage = useRef<{ efface: Controle | null; ecrit: Controle | null; minuteur: number; aEcrire: boolean }>({ efface: null, ecrit: null, minuteur: 0, aEcrire: false });
   const arreterPassage = useCallback(() => {
     const p = passage.current;
@@ -575,19 +657,15 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
     Object.assign(p, { efface: null, ecrit: null, aEcrire: false });
   }, []);
   useLayoutEffect(() => arreterPassage, [arreterPassage]);
-  const choisir = (suite: string[]) => {
-    const montrer = () => {
-      // La nouvelle liste se lit depuis son début
-      defile.current?.scrollTo({ top: 0 });
-      setEtats(suite);
-    };
+  const choisirEtape = (cle: string) => {
+    if (cle === etape) return;
     arreterPassage();
     const p = passage.current;
-    if (!defile.current || mouvementReduit()) return montrer();
+    if (!defile.current || mouvementReduit()) return setEtape(cle);
     p.efface = effacer(defile.current, { duree: DUREES.effacer });
     p.minuteur = window.setTimeout(() => {
       p.aEcrire = true;
-      montrer();
+      setEtape(cle);
     }, DUREES.effacer);
   };
   // Lignes effacées : la nouvelle liste s'écrit dès qu'elle est lue
@@ -598,13 +676,26 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
     p.efface?.annuler();
     p.efface = null;
     p.ecrit = ecrire(defile.current, { duree: DUREES.contenu - DUREES.effacer });
-  }, [etats, lue]);
-  // Hors fenêtre coché décoche les autres états, et l'inverse
-  const basculer = (c: string) => {
-    const suite = coches.includes(c) ? coches.filter((x) => x !== c) : c === HORS ? [c] : [...coches.filter((x) => x !== HORS), c];
-    setCoches(suite);
-    choisir(suite);
+  }, [etape, lue]);
+  // Le compte d'un onglet : le Total additionne ses étapes, socle compris pour l'admin
+  const comptes = file?.comptes ?? {};
+  const compte = (cle: string) => {
+    if (cle === '') return totales.split(',').reduce((s, e) => s + (comptes[e] ?? 0), 0);
+    if (cle === 'TROUVEES') return file?.trouvees ?? 0;
+    return cle === HORS ? file?.fenetre ?? 0 : comptes[cle] ?? 0;
   };
+  const nomPartie = (cle: string): [string, string] => {
+    if (separation === 'date') return nomDuJour(cle);
+    if (separation === 'source') return [cle ? libelleSource(cle) : 'Sans source', ''];
+    if (separation === 'profil') return [cle ? nomProfil(cle) : 'Automatique', ''];
+    return [cle || 'Sans lieu', ''];
+  };
+  const basculerPartie = (cle: string) => setReplies((r) => {
+    const s = new Set(r);
+    if (s.has(cle)) s.delete(cle);
+    else s.add(cle);
+    return s;
+  });
 
   // L'admin a son onglet : les gestes sur le stock et les réglages du serveur
   const ongletAdmin: Onglet = {
@@ -652,39 +743,65 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
       <Fenetre id="offres" as="div" className="tableau" aria-label="Offres" titrePrise="Glisser pour détacher les offres">
         <BarreOutils recherche={{ section: 'offres', suggestions, valeur: saisie, changer: setSaisie, placeholder: 'Poste, entreprise, lieu…', 'aria-label': 'Rechercher dans les offres' }}
           filtre={(
-            <MenuCoches lib="État" titre="États des offres" coches={coches} basculer={basculer}
-              valeur={tuiles.filter((t) => coches.includes(t.passe.cle)).map((t) => t.libelle).join(', ') || 'Tous'}
-              choix={tuiles.map((t) => ({ cle: t.passe.cle, libelle: t.libelle, classe: t.classe, disabled: groupeActif && !!t.passe.motif }))} />
+            <Action icone={ICONES.filtres} allume={estOuvert('filtres') || nFiltres > 0}
+              aria-haspopup="dialog" aria-expanded={estOuvert('filtres')}
+              title={nFiltres ? `Filtres · ${nFiltres}` : 'Filtres'} aria-label="Filtres"
+              {...ouvreur('filtres')} />
           )}
           ajout={{ libelle: 'Ajouter une offre', title: 'Ajouter une offre', 'aria-haspopup': 'dialog', 'aria-expanded': estOuvert('ajout'), ...ouvreur('ajout') }}>
-          <Action icone={ICONES.filtres} allume={estOuvert('filtres') || nFiltres > 0} aria-haspopup="dialog" aria-expanded={estOuvert('filtres')}
-            title={nFiltres ? `Filtres · ${nFiltres}` : 'Filtres'} aria-label="Filtres" {...ouvreur('filtres')} />
           <Action icone={ICONES.reglages} allume={reglagesOuverts} aria-pressed={reglagesOuverts} title="Réglages des candidatures" aria-label="Réglages des candidatures"
             onClick={() => (reglagesOuverts ? fermer() : ouvrir('reglages'))} />
         </BarreOutils>
+        <div className="etapes-rangee">
+          <div className="onglets-fe etapes-ong" role="tablist" aria-label="États des offres">
+            {ONGLETS.map((o) => (
+              <button key={o.cle} type="button" role="tab" aria-selected={etape === o.cle}
+                className="onglet-fe" disabled={groupeActif && o.cle === HORS}
+                onClick={() => choisirEtape(o.cle)}>
+                {o.classe && <span className={`trait ${o.classe}`} aria-hidden="true" />}
+                {o.libelle}
+                <b>{nombre(compte(o.cle))}</b>
+              </button>
+            ))}
+          </div>
+          <MenuFiltre lib="Séparer par" arreter courant={separation}
+            valeur={SEPARATIONS.find((s) => s.cle === separation)?.libelle}
+            choix={hors ? SEPARATIONS.filter((s) => s.cle !== 'profil') : SEPARATIONS}
+            choisir={(c) => {
+              setSeparer(c as Separation);
+              setReplies(new Set());
+            }} />
+          <MenuFiltre lib="Par ordre" arreter choix={ORDRES} courant={ordre}
+            valeur={ORDRES.find((o) => o.cle === ordre)?.libelle}
+            choisir={(c) => setOrdre(c as Ordre)} />
+        </div>
+        <BarreSelection n={nChoisies} feminin toutes={tout && !ids.size}
+          toutSelectionner={() => setSelection({ tout: true, ids: new Set() })}
+          vider={() => setSelection({ tout: false, ids: new Set() })}
+          supprimer={{
+            title: `Supprimer ${nChoisies} offre(s)`, 'aria-haspopup': 'dialog',
+            onClick: () => setConfirmation('supprimer'),
+          }} />
         {confirmation === 'supprimer' && (
           <Confirmer question={`Supprimer ${nChoisies} offre${nChoisies > 1 ? 's' : ''} ?`} detail="Leurs dossiers sont effacés, leurs mails détachés." action="Supprimer"
             occupe={occupe} onAnnuler={() => setConfirmation(null)} onConfirmer={() => void supprimer()} />
         )}
         {question && <ConfirmerQuestion question={question} fermer={fermer} />}
-        <div className={`liste-o${motif ? ' ecartees' : ''}`}>
-          {nChoisies > 0 && (
-            <div className="bande-sel" role="group" aria-label="Sélection">
-              <span className="bs-n">{nombre(nChoisies)} sélectionnée{nChoisies > 1 ? 's' : ''}</span>
-              {!tout && <Action className="bs-tout" onClick={() => setSelection({ tout: true, ids: new Set() })}>Tout sélectionner</Action>}
-              <ActionSupprimer n={nChoisies} title={`Supprimer ${nChoisies} offre(s)`} aria-haspopup="dialog" onClick={() => setConfirmation('supprimer')} />
-              <BoutonFermer titre="Tout désélectionner" onClick={() => setSelection({ tout: false, ids: new Set() })} />
-            </div>
-          )}
+        <div className={`liste-o${hors ? ' ecartees' : ''}`}>
           <div className="lignes-tete">
             <button type="button" role="checkbox" aria-checked={tout && !ids.size} className="hexa o-tout" title="Tout sélectionner" aria-label="Tout sélectionner"
               onClick={() => setSelection({ tout: !(tout && !ids.size), ids: new Set() })}>{ICONES.coche}</button>
-            <span>Offre</span><span>Date</span><span>Lieu</span>{!motif && <span className="t-profil">Profil</span>}<span>Source</span>
-            <span className="col-etat">{motif ? 'Motif' : 'Étape'}</span>
+            <span>Offre</span><span className="t-date">Date</span>
+            <span className="t-lieu">Lieu</span><span className="t-src">Source</span>
+            {!hors && <span className="t-profil">Profil</span>}
+            <span className="col-etat">{hors ? 'Motif' : 'Étape'}</span>
           </div>
           <div className="defile" ref={defile}>
-            <Tableau key={cheminTranche} plage={plage} hauteurVue={hauteurVue} motif={motif} total={total} lue={lue} lues={lues} lireTranche={lireTranche} passes={passes}
-              choisie={choisie.cle} selection={selection} cocher={cocher} ouverte={ouverte} ouvrirOffre={ouvrirOffre} ouvrirEntreprise={ouvrirEntreprise} />
+            <Tableau key={cheminTranche} plage={plage} hauteurVue={hauteurVue} hors={hors}
+              total={total} lue={lue} lues={lues} lireTranche={lireTranche} choisie={etape}
+              selection={selection} cocher={cocher} ouverte={ouverte} ouvrirOffre={ouvrirOffre}
+              ouvrirEntreprise={ouvrirEntreprise}
+              replies={replies} basculer={basculerPartie} nomPartie={nomPartie} />
           </div>
         </div>
         {avis}
@@ -697,7 +814,7 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
 // Une tuile : son nombre filtre la liste ; son néon dit l'étape
 export type Tuile = { passe: Passe; libelle: string; classe?: string };
 
-// Les tuiles d'Offres, reprises par le tableau de bord
+// Les tuiles reprises par le tableau de bord ; chacune ouvre Offres sur son onglet
 export function Tuiles({ tuiles, label, passe, choisir, groupeActif, compte }: {
   tuiles: Tuile[]; label: string; passe: string; choisir: (cle: string) => void; groupeActif: boolean; compte: (p: Passe) => number;
 }) {

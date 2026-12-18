@@ -6,14 +6,14 @@ import { appeler } from '../../api';
 import { repris, useGarder } from '../../stockage';
 
 import { Fenetre, usePanneau, type ArbreDepart } from '../../dock/Dock';
-import { BoutonFermer, Panneau, type Onglet } from '../../dock/Panneau';
+import { Panneau, type Onglet } from '../../dock/Panneau';
 import { ongletFicheOffre } from '../../partage/FicheOffre';
 import { initialesDe, sansProtocole } from '../../partage/FicheEntreprise';
 import { DUREES, ecrire, effacer, mouvementReduit, type Controle } from '../../partage/glyphes';
 import { NOM_LAPIS, type ProprietesPage } from '../liste';
 import { useEchap, useGeste, useLecture } from '../commun';
-import { Action } from '../../elements/Action';
-import { BarreOutils } from '../../elements/BarreOutils';
+import { Action, Repli } from '../../elements/Action';
+import { BarreOutils, BarreSelection } from '../../elements/BarreOutils';
 import { ouvrable, useCoches } from '../../elements/Case';
 import { Champ, ChampSaisie, ChampListe, Interrupteur, LibelleValeur, OptionsModele, SectionFiche, LIMITES } from '../../elements/Champ';
 import { useOuvreur } from '../../elements/Groupes';
@@ -145,26 +145,59 @@ export default function PageLapis({ compte }: ProprietesPage) {
     ? (toutes as Personne[]).filter((p) => (!filtres.rel || p.relation === filtres.rel) && (!filtres.role || roleDe(p).cle === filtres.role)
       && (filtres.par === null || p.recherche === filtres.par) && dedans(p.nom, p.titre, p.entreprise, p.poste))
     : (toutes as Post[]).filter((x) => dedans(x.offre.intitule, x.evenement.nom, x.resume, x.auteur, x.auteur_titre, x.entreprise, x.offre.lieu, x.evenement.lieu));
+
+  // Filtres des personnes : un choix par groupe, chacun compté sur toutes
+  const tous = donnees?.personnes ?? [];
+  const roles = [...ROLES, AUTRE].filter((r) => r !== AUTRE || tous.some((p) => roleDe(p) === AUTRE));
+  const pars = [...new Set(tous.map((p) => p.recherche))].sort((a, b) => Number(!a) - Number(!b) || a.localeCompare(b, 'fr'));
+  const groupes: { cap: string; choix: { cle: string; libelle: string; n: number; actif: boolean; trait?: string; choisir: () => void }[] }[] = [
+    { cap: 'Relation', choix: RELATIONS.map((d) => ({ cle: d, libelle: DEGRES[d], n: tous.filter((p) => p.relation === d).length, actif: filtres.rel === d,
+      choisir: () => setFiltres({ ...filtres, rel: filtres.rel === d ? '' : d }) })) },
+    { cap: 'Rôle', choix: roles.map((r) => ({ cle: r.cle, libelle: r.libelle, n: tous.filter((p) => roleDe(p) === r).length, actif: filtres.role === r.cle, trait: `rd-${r.cle}`,
+      choisir: () => setFiltres({ ...filtres, role: filtres.role === r.cle ? '' : r.cle }) })) },
+    { cap: 'Trouvée par', choix: pars.map((r) => ({ cle: r || '-', libelle: r || 'Posts et offres', n: tous.filter((p) => p.recherche === r).length, actif: filtres.par === r,
+      choisir: () => setFiltres({ ...filtres, par: filtres.par === r ? null : r }) })) },
+  ];
+  const ongletFiltres: Onglet = {
+    cle: 'filtres', titre: 'Filtres', label: 'Filtres des personnes', groupe: 'filtres',
+    corps: (
+      <div className="filtres-l">
+        {groupes.map((g) => (
+          <div key={g.cap} className="groupe-f">
+            <span className="cap" aria-hidden="true">{g.cap}</span>
+            <div className="rangee" role="group" aria-label={g.cap}>
+              {g.choix.map((c) => (
+                <button key={c.cle} type="button" className={`choix${c.actif ? ' actif' : ''}`}
+                  aria-pressed={c.actif} onClick={c.choisir}>
+                  {c.trait && <span className={`trait ${c.trait}`} aria-hidden="true" />}
+                  {c.libelle}<b>{nombre(c.n)}</b>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    ),
+  };
   return (
     <PageDock id="lapis" principal="galerie" arbre={ARBRE} fenetres={{ galerie: { mini: [tel ? 0 : 470, 220] } }} panneau={null}>
       <Galerie admin={compte.admin} donnees={donnees} erreur={erreur} avis={avis} dire={dire} sorte={sorte} setSorte={setSorte}
-        saisie={saisie} setSaisie={setSaisie} filtres={filtres} setFiltres={setFiltres} lignes={lignes} />
-      <PanneauLapis admin={compte.admin} donnees={donnees} dire={dire} relire={relire} suivre={suivre} />
+        saisie={saisie} setSaisie={setSaisie} filtres={filtres} lignes={lignes} />
+      <PanneauLapis admin={compte.admin} donnees={donnees} dire={dire} relire={relire} suivre={suivre}
+        filtres={ongletFiltres} />
     </PageDock>
   );
 }
 
 type ProprietesGalerie = {
   admin: boolean; donnees: Lapis | null; erreur: string; avis: React.ReactNode; dire: Dire; sorte: Sorte; setSorte: (s: Sorte) => void;
-  saisie: string; setSaisie: (s: string) => void; filtres: Filtres; setFiltres: (f: Filtres) => void; lignes: (Personne | Post)[];
+  saisie: string; setSaisie: (s: string) => void; filtres: Filtres; lignes: (Personne | Post)[];
 };
 
 // Fenêtre principale : la barre d'outils, les sections, puis leurs lignes
-function Galerie({ admin, donnees, erreur, avis, dire, sorte, setSorte, saisie, setSaisie, filtres, setFiltres, lignes }: ProprietesGalerie) {
+function Galerie({ admin, donnees, erreur, avis, dire, sorte, setSorte, saisie, setSaisie, filtres, lignes }: ProprietesGalerie) {
   const { onglet, objet, ouvrir, fermer, estOuvert } = usePanneau();
   const ouvreur = useOuvreur();
-  const [bande, setBande] = useState(() => repris('lapis:bande', false));
-  useGarder('lapis', { bande });
   const [selection, setSelection] = useState<Set<string>>(new Set());
   const { occupe, geste } = useGeste((t) => dire(t, true));
   const defile = useRef<HTMLDivElement>(null);
@@ -285,19 +318,7 @@ function Galerie({ admin, donnees, erreur, avis, dire, sorte, setSorte, saisie, 
   };
   const filerUne = (x: Post) => geste(async () => dire((await versLaFile(x)) ? 'Offre ajoutée à la file.' : 'Cette offre était déjà en base.'));
 
-  // Filtres des personnes : un choix par groupe, chacun compté sur toutes
-  const tous = donnees?.personnes ?? [];
   const nFiltres = [filtres.rel, filtres.role, filtres.par !== null].filter(Boolean).length;
-  const roles = [...ROLES, AUTRE].filter((r) => r !== AUTRE || tous.some((p) => roleDe(p) === AUTRE));
-  const pars = [...new Set(tous.map((p) => p.recherche))].sort((a, b) => Number(!a) - Number(!b) || a.localeCompare(b, 'fr'));
-  const groupes: { cap: string; choix: { cle: string; libelle: string; n: number; actif: boolean; trait?: string; choisir: () => void }[] }[] = [
-    { cap: 'Relation', choix: RELATIONS.map((d) => ({ cle: d, libelle: DEGRES[d], n: tous.filter((p) => p.relation === d).length, actif: filtres.rel === d,
-      choisir: () => setFiltres({ ...filtres, rel: filtres.rel === d ? '' : d }) })) },
-    { cap: 'Rôle', choix: roles.map((r) => ({ cle: r.cle, libelle: r.libelle, n: tous.filter((p) => roleDe(p) === r).length, actif: filtres.role === r.cle, trait: `rd-${r.cle}`,
-      choisir: () => setFiltres({ ...filtres, role: filtres.role === r.cle ? '' : r.cle }) })) },
-    { cap: 'Trouvée par', choix: pars.map((r) => ({ cle: r || '-', libelle: r || 'Posts et offres', n: tous.filter((p) => p.recherche === r).length, actif: filtres.par === r,
-      choisir: () => setFiltres({ ...filtres, par: filtres.par === r ? null : r }) })) },
-  ];
 
   // Événements par mois, du plus proche au plus lointain ; sans date à la fin
   const mois = sorte !== 'evenements' ? [] : Object.values((lignes as Post[]).reduce<Record<string, { cle: string; titre: string; evs: { x: Post; d: Date | null }[] }>>((acc, x) => {
@@ -314,10 +335,12 @@ function Galerie({ admin, donnees, erreur, avis, dire, sorte, setSorte, saisie, 
     <Fenetre id="galerie" as="main" className="tableau lapis" aria-label={NOM_LAPIS} titrePrise={`Glisser pour détacher la liste de ${NOM_LAPIS}`}>
       <BarreOutils recherche={{ section: 'lapis', suggestions: lignes.slice(0, 200).flatMap((l) => ('profil_url' in l ? [l.nom, l.entreprise] : [l.offre.intitule ?? l.evenement.nom ?? '', l.auteur, l.entreprise])),
         valeur: saisie, changer: setSaisie, placeholder: 'Nom, poste, entreprise…', 'aria-label': `Rechercher dans ${NOM_LAPIS}` }}
+        filtre={sorte === 'personnes' ? (
+          <Action icone={ICONES.filtres} allume={estOuvert('filtres') || nFiltres > 0}
+            aria-haspopup="dialog" aria-expanded={estOuvert('filtres')} aria-label="Filtres"
+            title={nFiltres ? `Filtres · ${nFiltres}` : 'Filtres'} {...ouvreur('filtres')} />
+        ) : undefined}
         ajout={{ libelle: 'Nouvelle recherche', title: `Régler puis lancer les recherches de ${NOM_LAPIS} ; personne n'est contacté`, 'aria-haspopup': 'dialog', 'aria-expanded': estOuvert('reglages'), ...ouvreur('reglages') }}>
-        {sorte === 'personnes' && (
-          <Action icone={ICONES.filtres} allume={bande || nFiltres > 0} aria-pressed={bande} title={nFiltres ? `Filtres · ${nFiltres}` : 'Filtres'} aria-label="Filtres" onClick={() => setBande((b) => !b)} />
-        )}
         {admin && (
           <Action icone={ICONES.reglages} allume={onglet === 'admin'} aria-pressed={onglet === 'admin'} title="Administration" aria-label="Administration"
             onClick={() => (onglet === 'admin' ? fermer() : ouvrir('admin'))} />
@@ -330,37 +353,22 @@ function Galerie({ admin, donnees, erreur, avis, dire, sorte, setSorte, saisie, 
           </button>
         ))}
       </div>
-      {bande && sorte === 'personnes' && (
-        <div className="bande-filtres" role="group" aria-label="Filtres des personnes">
-          {groupes.map((g) => (
-            <div key={g.cap} className="groupe-f">
-              <span className="cap" aria-hidden="true">{g.cap}</span>
-              <div className="rangee" role="group" aria-label={g.cap}>
-                {g.choix.map((c) => (
-                  <button key={c.cle} type="button" className={`choix${c.actif ? ' actif' : ''}`} aria-pressed={c.actif} onClick={c.choisir}>
-                    {c.trait && <span className={`trait ${c.trait}`} aria-hidden="true" />}{c.libelle}<b>{nombre(c.n)}</b>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-      {n > 0 && (
-        <div className="bande-sel" role="group" aria-label="Sélection">
-          <span className="bs-n">{nombre(n)} sélectionnée{n > 1 ? 's' : ''}</span>
-          {!toutes && (
-            <Action className="bs-tout" onClick={() => cocher(cles, true)}>
-              Tout sélectionner
-            </Action>
-          )}
-          {aFiler.length > 0 && <Action icone={ICONES.plus_pages} disabled={occupe} onClick={() => void filer()}>Ajouter à la file</Action>}
-          <BoutonFermer titre="Tout désélectionner" onClick={() => setSelection(new Set())} />
-        </div>
-      )}
+      <BarreSelection n={n} feminin toutes={toutes} toutSelectionner={() => cocher(cles, true)}
+        vider={() => setSelection(new Set())}>
+        {aFiler.length > 0 && (
+          <Action icone={ICONES.plus_pages} disabled={occupe} onClick={() => void filer()}>
+            <Repli libelle="Ajouter à la file" />
+          </Action>
+        )}
+      </BarreSelection>
       <div className={`liste-l l-${sorte}`}>
         {teteLignes.length > 0 && total > 0 && (
-          <div className="rd-tete" aria-hidden="true"><span />{teteLignes.map((t, i) => <span key={i}>{t}</span>)}</div>
+          <div className="rd-tete">
+            <button type="button" role="checkbox" aria-checked={toutes} className="hexa"
+              title="Tout sélectionner" aria-label="Tout sélectionner"
+              onClick={() => cocher(cles, !toutes)}>{ICONES.coche}</button>
+            {teteLignes.map((t, i) => <span key={i} aria-hidden="true">{t}</span>)}
+          </div>
         )}
         <div ref={defile} className="defile" role="tabpanel" aria-label={SORTES.find(([s]) => s === sorte)?.[1]} onScroll={mesurer}>
           {vide && (
@@ -554,7 +562,8 @@ function FichePersonne({ p, donnees }: { p: Personne; donnees: Lapis }) {
 }
 
 // Panneau : personnes, offres repérées, fiches d'offres, puis Réglages.
-function PanneauLapis({ admin, donnees, dire, relire, suivre }: { admin: boolean; donnees: Lapis | null; dire: Dire; relire: () => Promise<void>; suivre: () => Promise<void> }) {
+function PanneauLapis({ admin, donnees, dire, relire, suivre, filtres }: { admin: boolean; donnees: Lapis | null; dire: Dire; relire: () => Promise<void>; suivre: () => Promise<void>;
+  filtres: Onglet; }) {
   const { estOuvert, fermer } = usePanneau();
   const reglages = useOngletReglages({ actif: estOuvert('reglages') || estOuvert('admin'), fermer, dire, relire, suivre });
   const elements = {
@@ -562,7 +571,8 @@ function PanneauLapis({ admin, donnees, dire, relire, suivre }: { admin: boolean
     offre: (urn: string) => ongletOffre(urn, donnees, dire, suivre),
     'fiche-offre': (cle: string) => ongletFicheOffre(cle),
   };
-  return <Panneau elements={elements} onglets={[...(admin ? [reglages.admin] : []), reglages.onglet]} />;
+  return <Panneau elements={elements} onglets={[...(admin ? [reglages.admin] : []), reglages.onglet,
+    ...(estOuvert('filtres') ? [filtres] : [])]} />;
 }
 
 // Une personne trouvée ; pas encore relue, la fenêtre attend

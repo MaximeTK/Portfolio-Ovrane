@@ -6,22 +6,18 @@
 /* Natures : « Toutes », puis une puce par nature, sur une rangée qui défile. */
 .ov [data-page=mails]>[data-fen=boite] .puces-m{flex:none;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 12px 12px;border-bottom:1px solid var(--filet)}
 .ov [data-page=mails]>[data-fen=boite] .puces-m::-webkit-scrollbar{display:none}
-.ov [data-page=mails]>[data-fen=boite] :is(.puces-m,.bande-filtres) .choix{flex:none;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte-2);white-space:nowrap;cursor:pointer}
+.ov [data-page=mails]>:is([data-fen=boite],[data-fen=ancree]) :is(.puces-m,.filtres-m) .choix{flex:none;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte-2);white-space:nowrap;cursor:pointer}
 .ov [data-page=mails]>[data-fen=boite] .puces-m .choix>b{font-size:.75rem;font-weight:500;opacity:.75}
-.ov [data-page=mails]>[data-fen=boite] :is(.puces-m,.bande-filtres) .choix.actif{color:var(--sur-primaire-doux)}
-.ov [data-page=mails]>[data-fen=boite] :is(.puces-m,.bande-filtres) .choix:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-/* Filtres : chaque groupe sous son nom, en colonnes qui se suivent. */
-.ov [data-page=mails]>[data-fen=boite] .bande-filtres{flex:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,232px),1fr));align-items:start;gap:14px 20px;max-height:45%;overflow-y:auto;scrollbar-width:none;padding:12px 16px 16px;border-bottom:1px solid var(--filet)}
-.ov [data-page=mails]>[data-fen=boite] .bande-filtres::-webkit-scrollbar{display:none}
-.ov [data-page=mails]>[data-fen=boite] .groupe-m{display:flex;flex-direction:column;gap:8px;min-width:0}
-.ov [data-page=mails]>[data-fen=boite] .groupe-m .rangee{display:flex;flex-wrap:wrap;gap:6px}
-.ov [data-page=mails]>[data-fen=boite] .bande-filtres .champ{min-width:0;margin:0;gap:8px}
-.ov [data-page=mails]>[data-fen=boite] :is(.groupe-m>.cap,.bande-filtres .champ>label){font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
-.ov.trame [data-page=mails]>[data-fen=boite] .bande-filtres .saisie{min-height:40px}
-/* Sélection : le nombre, les gestes, puis la croix à droite. */
-.ov [data-page=mails]>[data-fen=boite] .bande-sel{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:52px;padding:4px 6px 4px 16px;border-bottom:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--primaire);font-size:.875rem;color:var(--texte)}
-.ov [data-page=mails]>[data-fen=boite] .bande-sel .bs-n{margin-right:12px}
-.ov [data-page=mails]>[data-fen=boite] .bande-sel>.f-btn{margin-left:auto}
+.ov [data-page=mails]>:is([data-fen=boite],[data-fen=ancree]) :is(.puces-m,.filtres-m) .choix.actif{color:var(--sur-primaire-doux)}
+.ov [data-page=mails]>:is([data-fen=boite],[data-fen=ancree]) :is(.puces-m,.filtres-m) .choix:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* Filtres, dans leur flottante : chaque groupe sous son nom. */
+.ov [data-page=mails]>[data-fen=ancree] .filtres-m{display:flex;flex-direction:column;gap:14px}
+.ov [data-page=mails]>[data-fen=ancree] .groupe-m{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ov [data-page=mails]>[data-fen=ancree] .groupe-m .rangee{display:flex;flex-wrap:wrap;gap:6px}
+.ov [data-page=mails]>[data-fen=ancree] .filtres-m .champ{min-width:0;margin:0;gap:8px}
+.ov [data-page=mails]>[data-fen=ancree] :is(.groupe-m>.cap,.filtres-m .champ>label){font-size:.75rem;
+  font-weight:500;line-height:1rem;color:var(--texte-2)}
+.ov.trame [data-page=mails]>[data-fen=ancree] .filtres-m .saisie{min-height:40px}
 
 /* Un mail par rangée : qui, objet, nature ; date et marques à droite. */
 .ov [data-page=mails]>[data-fen=boite] .defile{overflow-anchor:none}

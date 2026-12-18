@@ -12,7 +12,7 @@ import type { ProprietesPage } from '../liste';
 import { surEntree, useEtatVeille, useGestesStock, useParametresVeille, useProfilsVeille, type Cycle, type Jobboard, type Parametres } from '../offres/commun';
 import { useEchap, useEnvoiPose, useLecture } from '../commun';
 import { useSondage } from '../../activite/sondage';
-import { Action } from '../../elements/Action';
+import { Action, Repli } from '../../elements/Action';
 import { useAvis } from '../../elements/Avis';
 import { ouvrable } from '../../elements/Case';
 import { Champ, Interrupteur, ChampSaisie, ChampListe, OptionsModele, SectionFiche, LIMITES } from '../../elements/Champ';
@@ -268,10 +268,11 @@ function Veille() {
             <div className="bloc-tete">
               <h3 className="etiquette">Jobboards fouillés</h3>
               <div className="actions">
-                <Action allume={onglet === 'ajout-jobboard'} icone={ICONES.plus_pages} aria-haspopup="dialog" onClick={() => {
-                  setAjoutJb(true);
-                  ouvrir('ajout-jobboard');
-                }}>Ajouter un jobboard</Action>
+                <Action allume={onglet === 'ajout-jobboard'} icone={ICONES.plus_pages}
+                  title="Ajouter un jobboard" aria-haspopup="dialog" onClick={() => {
+                    setAjoutJb(true);
+                    ouvrir('ajout-jobboard');
+                  }}><Repli libelle="Ajouter un jobboard" /></Action>
                 <Action icone={ICONES.fleche_pages} title="Fouille maintenant les jobboards enregistrés, avec les recherches des profils actifs." onClick={recolter}>Récolter maintenant</Action>
               </div>
             </div>

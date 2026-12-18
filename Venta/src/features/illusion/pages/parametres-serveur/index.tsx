@@ -14,11 +14,11 @@ import {
 } from './panneaux';
 import { useEchap, useEnvoiPose } from '../commun';
 import { egal, useFormParametres } from '../reglages/useFormParametres';
-import { Action } from '../../elements/Action';
+import { Action, Repli } from '../../elements/Action';
+import { BarreSelection } from '../../elements/BarreOutils';
 import { Case, ouvrable, useCoches } from '../../elements/Case';
 import { Champ, ChampListe, LIMITES } from '../../elements/Champ';
 import { ICONES } from '../../elements/icones';
-import { ActionSupprimer } from '../../elements/Action';
 import { SaisieSecrete } from '../../elements/Champ';
 import { useAvis } from '../../elements/Avis';
 import { TitreGroupe } from '../../elements/Menu';
@@ -269,15 +269,19 @@ function Serveur() {
           <span className="espace" />
           {groupe === 'modeles' && (
             <div className="actions" role="group" aria-label="Actions des modèles">
-              {coches.length > 0 && (
-                <ActionSupprimer n={coches.length} title={`Supprimer ${coches.length} modèle(s)`} onClick={() => setConfirmation(true)} />
-              )}
-              <ActionOnglet cle="ajout" iconeApres={ICONES.plus_pages} plein {...ouvreur('ajout', ajouter)}>
-                Ajouter un modèle
+              <ActionOnglet cle="ajout" iconeApres={ICONES.plus_pages} plein
+                title="Ajouter un modèle" {...ouvreur('ajout', ajouter)}>
+                <Repli libelle="Ajouter un modèle" />
               </ActionOnglet>
             </div>
           )}
         </div>
+        <BarreSelection n={groupe === 'modeles' ? coches.length : 0} toutes={toutes}
+          toutSelectionner={() => cocher(visibles.map((m) => m.nom), true)}
+          vider={() => setSelection(new Set())}
+          supprimer={{
+            title: `Supprimer ${coches.length} modèle(s)`, onClick: () => setConfirmation(true),
+          }} />
         {confirmation && coches.length > 0 && (
           <Confirmer question={`Supprimer ${coches.length} modèle(s) ?`} occupe={occupe} action="Supprimer" onAnnuler={() => setConfirmation(false)} onConfirmer={supprimer}
             detail={`Leurs clés quittent le coffre.${briquesDe(coches.map((m) => m.nom)).length ? ` Sans modèle ensuite : ${briquesDe(coches.map((m) => m.nom)).join(', ')}.` : ''}`} />

@@ -7,7 +7,7 @@ import { pont, type Pont, type RenduPrompt } from '@/features/logiciel/pont';
 import { ecrireBrouillon, lireBrouillon, repris, useGarder } from '../../stockage';
 import { Fenetre, type ArbreDepart } from '../../dock/Dock';
 import type { ProprietesPage } from '../liste';
-import { Action } from '../../elements/Action';
+import { Action, Repli } from '../../elements/Action';
 import { useAvis } from '../../elements/Avis';
 import { BarreOutils } from '../../elements/BarreOutils';
 import { ICONES, TRAIT } from '../../elements/icones';
@@ -469,7 +469,10 @@ function Prompt() {
                 <button type="button" role="tab" className={`ed-cote${negVu ? '' : ' actif'}`} aria-selected={!negVu} onClick={() => { setNegVu(false); setChamp('prompt'); }}>Prompt</button>
                 <button type="button" role="tab" className={`ed-cote${negVu ? ' actif' : ''}`} aria-selected={negVu} onClick={() => { setNegVu(true); setChamp('negatif'); }}>Négatif</button>
               </div>
-              <Action className="ajout-perso" icone={ICONES.plus_pages} title="Ajouter un personnage" onClick={ajouterPerso}>Personnage</Action>
+              <Action className="ajout-perso" icone={ICONES.plus_pages}
+                title="Ajouter un personnage" onClick={ajouterPerso}>
+                <Repli libelle="Personnage" />
+              </Action>
             </div>
             <Editeur {...editeur} cle="prompt" texte={b.textes.prompt ?? ''} cache={negVu} aria="Prompt" />
             <Editeur {...editeur} cle="negatif" texte={b.textes.negatif ?? ''} cache={!negVu} aria="Négatif" />

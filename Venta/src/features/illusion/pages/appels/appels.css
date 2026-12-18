@@ -14,16 +14,13 @@
 .ov .voyant.erreur{animation:none}
 @keyframes ap-bat{50%{opacity:.35}}
 
-/* Puces : analyse et lieu ; puis la sélection et l'appel en cours. */
+/* Puces : analyse et lieu ; puis l'appel en cours. */
 .ov [data-fen=appels] .puces-ap{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 16px 12px;border-bottom:1px solid var(--filet)}
 .ov [data-fen=appels] .puces-ap .choix{flex:none;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte-2);white-space:nowrap;cursor:pointer}
 .ov [data-fen=appels] .puces-ap .choix:nth-child(4){margin-left:10px}
 .ov [data-fen=appels] .puces-ap .choix>b{font-size:.75rem;font-weight:500;opacity:.75}
 .ov [data-fen=appels] .puces-ap .choix.actif{color:var(--sur-primaire-doux)}
 .ov [data-fen=appels] .puces-ap .choix:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.ov [data-fen=appels] .bande-sel{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:52px;padding:4px 6px 4px 16px;border-bottom:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--primaire);font-size:.875rem;color:var(--texte)}
-.ov [data-fen=appels] .bande-sel .bs-n{margin-right:12px}
-.ov [data-fen=appels] .bande-sel>.f-btn{margin-left:auto}
 .ov [data-fen=appels] .ap-direct{flex:none;display:flex;align-items:center;gap:12px;margin:12px 16px 4px;padding:12px 14px;border:1px solid var(--contour);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--erreur);cursor:pointer}
 .ov [data-fen=appels] .ap-direct:hover,.ov [data-fen=appels] .ap-direct.ouverte{background:var(--selection)}
 .ov [data-fen=appels] .ap-direct:focus-visible{outline:2px solid var(--focus);outline-offset:2px}

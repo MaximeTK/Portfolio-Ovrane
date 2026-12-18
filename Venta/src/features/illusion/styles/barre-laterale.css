@@ -216,6 +216,13 @@
 .ov.th-sombre .barre-laterale :is(.bl-lien[aria-current=page],.carte-ouverte.actif){text-shadow:0 0 6px rgb(var(--encre) / calc(.55 * var(--lueur)))}
 /* Mates : la barre peinte comme une fenêtre, un filet contre la page. */
 .ov.m-mat aside.barre-laterale{box-shadow:inset -1px 0 0 var(--filet)}
+/* Mode fixe : un filet entre la barre et les fenêtres collées à elle. */
+@media (min-width:600px){
+  .ov:not(.visiteur) .coquille.dock[data-mode=fixe]:not(.invite)::before{content:"";
+    position:absolute;top:0;bottom:0;left:0;z-index:6;width:1px;pointer-events:none;
+    background:rgb(var(--encre) / var(--opaque, .14))}
+  .ov.th-plein .coquille.dock[data-mode=fixe]:not(.invite)::before{background:var(--filet)}
+}
 .ov.th-plein .tiroir>aside.barre-laterale{box-shadow:var(--ombre-3)}
 .ov.th-plein .barre-laterale :focus-visible{outline-offset:-3px}
 .ov.th-plein .bl-voile{background:rgb(0 0 0 / .32)}

@@ -6,13 +6,13 @@ import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore }
 import { appeler } from '../../api';
 import { repris, useGarder } from '../../stockage';
 import { Fenetre, usePanneau, type ArbreDepart } from '../../dock/Dock';
-import { AuPied, BoutonFermer, Confirmer, Panneau, type Elements, type Onglet } from '../../dock/Panneau';
+import { AuPied, Confirmer, Panneau, type Elements, type Onglet } from '../../dock/Panneau';
 import { PageDock } from '../../activite/PageDock';
 import { LienIllusion } from '../../partage/LienIllusion';
 import { initialesDe } from '../../partage/FicheEntreprise';
-import { Action, ActionSupprimer } from '../../elements/Action';
+import { Action } from '../../elements/Action';
 import { useAvis } from '../../elements/Avis';
-import { BarreOutils } from '../../elements/BarreOutils';
+import { BarreOutils, BarreSelection } from '../../elements/BarreOutils';
 import { ouvrable, useCoches } from '../../elements/Case';
 import { Champ, ChampSaisie, Puces, LIMITES } from '../../elements/Champ';
 import { ChoixCherche, Menu, OptionMenu, type OptionChoix } from '../../elements/Menu';
@@ -196,14 +196,13 @@ function Recherche({ voulu }: { voulu: string | null }) {
             </button>
           ))}
         </div>
-        {n > 0 && (
-          <div className="bande-sel" role="group" aria-label="Sélection">
-            <span className="bs-n">{n} sélectionnée{n > 1 ? 's' : ''}</span>
-            {!toutes && <Action className="bs-tout" onClick={() => cocher(montrees.map((c) => c.nom), true)}>Tout sélectionner</Action>}
-            <ActionSupprimer n={n} title={`Supprimer ${n} recherche(s)`} aria-haspopup="dialog" onClick={() => setSuppression([...choix])} />
-            <BoutonFermer titre="Tout désélectionner" onClick={() => setChoix(new Set())} />
-          </div>
-        )}
+        <BarreSelection n={n} feminin toutes={toutes}
+          toutSelectionner={() => cocher(montrees.map((c) => c.nom), true)}
+          vider={() => setChoix(new Set())}
+          supprimer={{
+            title: `Supprimer ${n} recherche(s)`, 'aria-haspopup': 'dialog',
+            onClick: () => setSuppression([...choix]),
+          }} />
         {suppression && (
           <Confirmer question={suppression.length > 1 ? `Supprimer ${suppression.length} recherches ?` : `Supprimer « ${suppression[0]} » ?`}
             detail="La veille ne cherchera plus leurs postes. Cette action ne s'annule pas." action="Supprimer" occupe={occupe}

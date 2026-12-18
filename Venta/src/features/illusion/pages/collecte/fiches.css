@@ -1,17 +1,19 @@
 /* Liste des fiches entreprises, et onglets des briques */
 
-/* Bandes sous les étapes : les canaux à filtrer, puis la sélection */
-.ov [data-fen=fiches] .etapes-ong{padding:0 4px}
-/* Canaux : le libellé du groupe, comme ceux de la barre, puis les puces à gauche */
-.ov [data-fen=fiches] .bande-filtres{flex:none;display:flex;flex-direction:column;gap:8px;padding:12px 16px 14px;border-bottom:1px solid var(--filet)}
-.ov [data-fen=fiches] .bande-filtres>.cap{font-size:.75rem;font-weight:500;line-height:1rem;color:var(--texte-2)}
-.ov [data-fen=fiches] .bande-filtres>.rangee{display:flex;flex-wrap:wrap;gap:6px}
-.ov [data-fen=fiches] .bande-filtres .choix{display:inline-flex;align-items:center;height:32px;padding:0 12px;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte-2);white-space:nowrap;cursor:pointer}
-.ov [data-fen=fiches] .bande-filtres .choix.actif{color:var(--sur-primaire-doux)}
-.ov [data-fen=fiches] .bande-filtres .choix:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.ov [data-fen=fiches] .bande-sel{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:52px;padding:4px 6px 4px 16px;border-bottom:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--primaire);font-size:.875rem;color:var(--texte)}
-.ov [data-fen=fiches] .bande-sel .bs-n{margin-right:12px}
-.ov [data-fen=fiches] .bande-sel>.f-btn{margin-left:auto}
+/* Étapes, puis Séparer par et l'ordre à droite ; leurs menus passent sur les titres */
+.ov [data-fen=fiches] .etapes-rangee{position:relative;z-index:3;flex:none;display:flex;align-items:center;gap:8px;
+padding-right:8px;border-bottom:1px solid var(--filet);container-type:inline-size}
+/* Sans leur libellé à l'étroit */
+.ov [data-fen=fiches] .etapes-rangee>.etapes-ong{flex:1;min-width:0;padding:0 4px;border-bottom:0}
+.ov [data-fen=fiches] .etapes-rangee>.menu-hote{flex:none}
+@container (max-width:639px){.ov [data-fen=fiches] .etapes-rangee .lib{position:absolute;width:1px;height:1px;
+overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+/* Onglet Filtres : les canaux en puces, après les listes */
+.ov .filtres-f .rangee{display:flex;flex-wrap:wrap;gap:6px}
+.ov .filtres-f .choix{display:inline-flex;align-items:center;height:32px;padding:0 12px;font-size:.875rem;
+font-weight:500;line-height:1.25rem;color:var(--texte-2);white-space:nowrap;cursor:pointer}
+.ov .filtres-f .choix.actif{color:var(--sur-primaire-doux)}
+.ov .filtres-f .choix:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* Une entreprise par ligne ; noms de colonnes dès 640 px de liste */
 .ov [data-fen=fiches] .liste-ent{flex:1;min-height:0;display:flex;flex-direction:column;container:liste / inline-size}
 /* Les espaceurs changent de hauteur au défilement : rien ne doit s'y ancrer */
@@ -35,6 +37,9 @@
 .ov [data-fen=fiches] .ligne>.marques{grid-area:can;justify-self:end}
 .ov [data-fen=fiches] .ligne>.l-offres{grid-area:off;justify-self:end}
 .ov [data-fen=fiches] .ligne>.eo{grid-area:eo}
+/* État : son nom seul, sans trait de néon */
+.ov [data-fen=fiches] .ligne>.eo.col-etat{padding:0}
+.ov [data-fen=fiches] .ligne>.eo.col-etat::before{content:none}
 .ov [data-fen=fiches] .vide-liste{padding:32px 16px;text-align:center;font-size:.875rem;color:var(--texte-2)}
 @container liste (min-width:640px){
   .ov [data-fen=fiches] :is(.ligne,.lignes-tete){grid-template-columns:32px minmax(170px,1.6fr) minmax(0,1fr) 96px 72px 104px;gap:3px 12px}
@@ -42,7 +47,27 @@
   .ov [data-fen=fiches] .lignes-tete{flex:none;display:grid;align-items:center;min-height:34px;padding:0 16px;border-bottom:1px solid var(--filet);font-size:.875rem;font-weight:500;color:var(--texte-2)}
   .ov [data-fen=fiches] .l-id{display:flex;flex-direction:column;grid-area:id;min-width:0}
   .ov [data-fen=fiches] .ligne>:is(.marques,.l-offres){justify-self:start}
+  /* L'état et son en-tête à gauche de leur colonne, comme les autres */
+  .ov [data-fen=fiches] .col-etat{justify-self:start;text-align:left}
 }
+/* Groupes : un titre par partie, qui la replie et reste en haut tant qu'elle défile */
+.ov [data-fen=fiches] .partie-tete{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;
+width:100%;height:44px;padding:0 16px;border-bottom:1px solid var(--filet);background:rgb(var(--sombre-8) / .3);
+-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--texte);text-align:left;cursor:pointer;
+transition:background-color .15s var(--courbe)}
+.ov [data-fen=fiches] .partie-tete:hover{background:rgb(var(--sombre-8) / .45)}
+.ov [data-fen=fiches] .partie-tete:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.ov [data-fen=fiches] .partie-tete>svg{flex:none;width:18px;height:18px;color:var(--texte-2);
+transition:transform .2s var(--courbe)}
+.ov [data-fen=fiches] .partie-tete[aria-expanded=false]>svg{transform:rotate(-90deg)}
+.ov [data-fen=fiches] .partie-tete b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+font-size:1rem;font-weight:600}
+.ov [data-fen=fiches] .partie-n{margin-left:auto;font-family:var(--font-geist-mono),ui-monospace,monospace;
+font-size:.75rem;color:var(--texte-2)}
+.ov [data-fen=fiches] .partie-pt{flex:none;width:8px;height:8px;border-radius:50%;background:var(--t);
+box-shadow:0 0 6px var(--t)}
+.ov.th-plein [data-fen=fiches] .partie-tete{background:color-mix(in srgb,var(--surface) 78%,transparent)}
+.ov.th-plein [data-fen=fiches] .partie-tete:hover{background:var(--surface-moyenne)}
 /* Lots : celui qui tourne en cyan, ceux qu'il bloque s'effacent */
 .ov :is([data-fen=fiches],[data-fen=fiches]~[data-fen^=panneau]) .action.encours{color:var(--accent)}
 .ov :is([data-fen=fiches],[data-fen=fiches]~[data-fen^=panneau]) .action.encours .ico .barres{height:11px}

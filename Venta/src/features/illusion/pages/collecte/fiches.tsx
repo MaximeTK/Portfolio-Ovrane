@@ -1,7 +1,7 @@
 'use client';
 
 import './fiches.css';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { appeler } from '../../api';
 import { DUREES, ecrire, effacer, mouvementReduit, type Controle } from '../../partage/glyphes';
@@ -9,18 +9,19 @@ import { ecrireBrouillon, lireBrouillon, repris, useGarder } from '../../stockag
 import { useSondage } from '../../activite/sondage';
 import { Dock, Fenetre, usePanneau, useVues, type ArbreDepart } from '../../dock/Dock';
 import { useAvis, type Dire } from '../../elements/Avis';
-import { BoutonFermer, Confirmer, MarqueAdmin, Panneau, type Onglet } from '../../dock/Panneau';
+import { Confirmer, MarqueAdmin, Panneau, type Onglet } from '../../dock/Panneau';
 import { CANAUX, ConfirmerQuestion, ETATS, Etape, FLECHE, Marques, initialesDe, libelleEtat, ongletDejaAudite, ongletFicheEntreprise, sansProtocole, useFicheEntreprise, useQuestionsFiche } from '../../partage/FicheEntreprise';
 import { ongletFicheOffre } from '../../partage/FicheOffre';
 import { duree, useEchap, useEnvoiPose, useGeste } from '../commun';
-import { useClicDehors } from '../../elements/Menu';
+import { ChoixCherche, MenuFiltre, useClicDehors } from '../../elements/Menu';
+import { useOuvreur } from '../../elements/Groupes';
 import { useCoches } from '../../elements/Case';
 import { Action } from '../../elements/Action';
-import { BarreOutils } from '../../elements/BarreOutils';
+import { BarreOutils, BarreSelection } from '../../elements/BarreOutils';
 import { Champ, Interrupteur, ChampSaisie, SectionFiche, LibelleValeur, OptionsModele, LIMITES } from '../../elements/Champ';
 import { ICONES } from '../../elements/icones';
 import { ouvrable } from '../../elements/Case';
-import { lienSur, message, parVirgules, quand } from '../../elements/format';
+import { lienSur, message, optionsGroupe, parVirgules, quand } from '../../elements/format';
 import { PageDock } from '../../activite/PageDock';
 
 const BARRES = <span className="barres vivant" aria-hidden="true"><i /><i /><i /><i /></span>;
@@ -62,33 +63,53 @@ type Ligne = {
   siren: string; nom: string; secteur: string | null; localisation: string | null; effectif: string | null; site: string | null;
   email: string | null; telephone: string | null; tags: string[]; offres: number; etat: string;
 };
+// Un groupe de la liste séparée, dans l'ordre du serveur ; « - » : sans valeur
+type Groupe = { cle: string; n: number };
+type OptionsFiches = { lieux: Record<string, number>; secteurs: Record<string, number> };
 // `adresse` : la demande qui a rendu la tranche, gardée avec elle
-type ReponseFiches = { total_filtre: number; total: number; comptes: Record<string, number>; lignes: Ligne[]; adresse?: string };
-// Décomptes que la première tranche rapporte : les onglets d'étapes
-type Decomptes = { total: number; filtre: number; comptes: Record<string, number> };
+type ReponseFiches = {
+  total_filtre: number; total: number; comptes: Record<string, number>; groupes: Groupe[]; options: OptionsFiches;
+  lignes: Ligne[]; adresse?: string;
+};
+// Décomptes que la première tranche rapporte : onglets d'étapes et choix des filtres
+type Decomptes = { total: number; filtre: number; comptes: Record<string, number>; options: OptionsFiches };
+type FiltresFiches = { lieu: string; secteur: string; offres: number };
+// Séparer par : un titre par groupe ; « Aucun » rend une seule liste
+type Separation = 'ville' | 'etat' | 'secteur' | 'aucun';
+const SEPARATIONS: { cle: Separation; libelle: string }[] = [{ cle: 'ville', libelle: 'Ville' },
+  { cle: 'etat', libelle: 'États' }, { cle: 'secteur', libelle: 'Secteur' }, { cle: 'aucun', libelle: 'Aucun' }];
+// Par ordre : les noms dans un sens ou l'autre, ou le nombre d'offres, groupes compris
+type Ordre = 'az' | 'za' | 'plus' | 'moins';
+const ORDRES: { cle: Ordre; libelle: string }[] = [{ cle: 'az', libelle: 'A → Z' }, { cle: 'za', libelle: 'Z → A' },
+  { cle: 'plus', libelle: "Plus d'offres" }, { cle: 'moins', libelle: "Moins d'offres" }];
 // Lignes lues par demande au défilement ; lignes rendues au-delà de l'écran
 const TRANCHE = 50;
 const MARGE = 8;
+// Hauteur d'un titre de groupe, la même qu'en CSS
+const TETE = 44;
 // Onglets d'étapes : toutes les fiches, puis une étape chacune
 const ETAPES = [{ code: '', libelle: 'Toutes', classe: '' }, ...ETATS];
 const nombre = (n = 0) => n.toLocaleString('fr-FR');
 
-// Fiches entreprises par étape, lues par tranches au défilement
+// Fiches entreprises par étape, lues par tranches au défilement ; seul l'admin coche
 export function ListeFiches({ section, titre, admin, gestes, etat }: {
   // La section qui monte la liste garde ses choix et ses fiches sous son nom
   section: string; titre: string; admin: boolean; gestes: React.ReactNode; etat: EtatFiches;
 }) {
-  const { avis, dire, version, relire, selection, setSelection: choisir, etape, setEtape, canaux, basculerCanal, decomptes, poserDecomptes, confirmation, setConfirmation } = etat;
-  const { onglet, objet, ouvrir, fermer } = usePanneau();
+  const { avis, dire, version, relire, selection, setSelection: choisir, etape, setEtape, canaux, filtres, separer, setSeparer, ordre, setOrdre,
+    decomptes, poserDecomptes, confirmation, setConfirmation } = etat;
+  const { onglet, objet, ouvrir, fermer, estOuvert } = usePanneau();
+  const ouvreur = useOuvreur();
   const question = useQuestionsFiche();
   const versionFiche = useFicheEntreprise((s) => s.version);
-  // Recherche, filtres et première tranche restent d'une visite à l'autre
+  // Recherche et première tranche restent d'une visite à l'autre
   const garde = `${section}:fiches`;
   const [saisie, setSaisie] = useState(() => repris(`${garde}:saisie`, ''));
   const [cherche, setCherche] = useState(() => repris(`${garde}:cherche`, ''));
   const [donnees, setDonnees] = useState(() => repris<ReponseFiches | null>(`${garde}:donnees`, null));
-  const [filtres, setFiltres] = useState(() => repris(`${garde}:filtres`, false));
-  useGarder(garde, { saisie, cherche, donnees, filtres });
+  useGarder(garde, { saisie, cherche, donnees });
+  // Groupes repliés de la liste séparée
+  const [replies, setReplies] = useState<Set<string>>(new Set());
   const [erreur, setErreur] = useState('');
   const { occupe, geste } = useGeste((t) => dire(t, true));
   const defile = useRef<HTMLDivElement>(null);
@@ -102,7 +123,10 @@ export function ListeFiches({ section, titre, admin, gestes, etat }: {
   }, [saisie, cherche]);
 
   // La première tranche vient avec les décomptes ; ce critère nomme la liste
-  const critere = new URLSearchParams({ q: cherche, etat: etape, tags: canaux.join(',') }).toString();
+  const critere = new URLSearchParams({
+    q: cherche, etat: etape, tags: canaux.join(','), lieu: filtres.lieu, secteur: filtres.secteur,
+    offres_min: String(filtres.offres), separer, ordre,
+  }).toString();
   const adresse = `/vues/collecte/fiches?${critere}&page=1&taille=${TRANCHE}`;
   // Listes déjà lues, par critère : revenir à une étape la montre sans la relire
   const caches = useRef(new Map<string, { donnees: ReponseFiches; tranches: Record<number, Ligne[]> }>());
@@ -136,11 +160,28 @@ export function ListeFiches({ section, titre, admin, gestes, etat }: {
     const h = defile.current?.querySelector('.ligne[data-rang]')?.getBoundingClientRect().height;
     if (h && Math.abs(h - hauteur) > 0.5) setHauteur(h);
   }, [hauteur, lue, tranches]);
-  const premiere = Math.min(total, Math.max(0, ecran.rang - MARGE));
-  const derniere = Math.min(total, ecran.rang + Math.ceil(ecran.haut / hauteur) + MARGE);
-  const t0 = Math.floor(premiere / TRANCHE), t1 = Math.floor(Math.max(premiere, derniere - 1) / TRANCHE);
+  // Parties : un titre par groupe puis ses lignes ; sans séparation, une seule, sans titre
+  const groupes = lue?.groupes ?? [];
+  const parties: (Groupe & { titre: boolean; ouverte: boolean; rang: number; y: number; lignes: number; fin: number })[] = [];
+  for (const g of groupes.length ? groupes : [{ cle: '', n: total }]) {
+    const avant = parties[parties.length - 1];
+    const titre = groupes.length > 0, ouverte = !titre || !replies.has(g.cle);
+    const y = avant?.fin ?? 0, lignes = y + (titre ? TETE : 0);
+    parties.push({ ...g, titre, ouverte, rang: avant ? avant.rang + avant.n : 0, y, lignes, fin: lignes + (ouverte ? g.n * hauteur : 0) });
+  }
+  // Ce qui existe : l'écran et quelques lignes de part et d'autre ; `j0`, `j1` : ses lignes
+  const haut0 = (ecran.rang - MARGE) * hauteur, bas0 = (ecran.rang + MARGE) * hauteur + ecran.haut;
+  const vues = parties.filter((p) => p.fin > haut0 && p.y < bas0).map((p) => {
+    const j0 = Math.max(0, Math.floor((haut0 - p.lignes) / hauteur));
+    const j1 = p.ouverte ? Math.max(j0, Math.min(p.n, Math.ceil((bas0 - p.lignes) / hauteur))) : j0;
+    // Un titre se rend dès qu'une de ses lignes se voit : il reste collé en haut
+    return { ...p, j0, j1, debut: p.titre ? p.y : p.lignes + j0 * hauteur, fin: j1 > j0 ? p.lignes + j1 * hauteur : p.lignes };
+  });
+  const debut = vues[0]?.debut ?? 0, reste = (parties[parties.length - 1]?.fin ?? 0) - (vues[vues.length - 1]?.fin ?? 0);
+  const rangsVus = vues.filter((p) => p.j1 > p.j0);
+  const t0 = rangsVus.length ? Math.floor((rangsVus[0].rang + rangsVus[0].j0) / TRANCHE) : 0;
+  const t1 = rangsVus.length ? Math.floor((rangsVus[rangsVus.length - 1].rang + rangsVus[rangsVus.length - 1].j1 - 1) / TRANCHE) : -1;
   const ligneDe = (i: number) => (i < TRANCHE ? lue?.lignes[i] : tranches[Math.floor(i / TRANCHE)]?.[i % TRANCHE]);
-  const rangs = Array.from({ length: Math.max(0, derniere - premiere) }, (_, j) => premiere + j);
 
   // Une tranche en vol à la fois ; la réponse d'une liste quittée se perd
   const lireTranche = useCallback((k: number) => {
@@ -186,7 +227,7 @@ export function ListeFiches({ section, titre, admin, gestes, etat }: {
       if (n !== rang.current) return;
       setDonnees({ ...vu, adresse });
       caches.current.set(critere, { donnees: { ...vu, adresse }, tranches: caches.current.get(critere)?.tranches ?? {} });
-      poserDecomptes({ total: vu.total, filtre: vu.total_filtre, comptes: vu.comptes });
+      poserDecomptes({ total: vu.total, filtre: vu.total_filtre, comptes: vu.comptes, options: vu.options });
       setErreur('');
     } catch (e) {
       if (n === rang.current) setErreur(message(e));
@@ -238,6 +279,11 @@ export function ListeFiches({ section, titre, admin, gestes, etat }: {
   const chargees = [...(lue?.lignes ?? []), ...Object.values(tranches).flat()].map((l) => l.siren);
   const { cocher } = useCoches(selection, choisir, chargees);
   const n = selection.size;
+  // Toute la liste cochée : autant de fiches que la liste, celles lues comprises
+  const toutes = total > 0 && n === total && chargees.every((s) => selection.has(s));
+  const toutSelectionner = () => geste(async () => {
+    choisir(new Set((await appeler<{ sirens: string[] }>(`/vues/collecte/fiches/sirens?${critere}`)).sirens));
+  });
   // Une fiche après l'autre ; celles qui n'ont pas pu l'être restent cochées
   const ecarter = () => {
     const reste = new Set(selection);
@@ -252,43 +298,80 @@ export function ListeFiches({ section, titre, admin, gestes, etat }: {
       relire();
     });
   };
+  const nFiltres = [filtres.lieu, filtres.secteur, filtres.offres > 0, canaux.length > 0].filter(Boolean).length;
+  const nomGroupe = (cle: string) => (cle === '-' ? `Sans ${separer === 'secteur' ? 'secteur' : 'ville'}` : separer === 'etat' ? libelleEtat(cle) : cle);
+  const basculerPartie = (cle: string) => setReplies((r) => {
+    const s = new Set(r);
+    if (s.has(cle)) s.delete(cle);
+    else s.add(cle);
+    return s;
+  });
+
+  const rangee = (i: number) => {
+    const l = ligneDe(i);
+    // Une tranche pas encore arrivée : des lignes vides de même hauteur
+    if (!l) return <div key={`attente-${i}`} className="ligne attente" aria-hidden="true" style={{ height: hauteur }} />;
+    const coche = selection.has(l.siren);
+    const classe = ETATS.find((x) => x.code === l.etat)?.classe ?? 'f-col';
+    return (
+      <div key={`${i}|${l.siren}`} data-rang={i} role="button" aria-label={l.nom}
+        className={`ligne${coche ? ' coche' : ''}${l.siren === objet && onglet === 'fiche-entreprise' ? ' ouverte' : ''}`}
+        {...ouvrable('fiche-entreprise', l.siren, () => ouvrir('fiche-entreprise', l.siren))}>
+        {admin ? (
+          <button type="button" role="checkbox" aria-checked={coche} className={`hexa ${classe}`}
+            title="Sélectionner" aria-label={`Sélectionner ${l.nom}`} onClick={(ev) => {
+              ev.stopPropagation();
+              cocher([l.siren], !coche);
+            }}>
+            <span className="h-ini">{initialesDe(l.nom)}</span>{ICONES.coche}
+          </button>
+        ) : <span className={`hexa ${classe}`} aria-hidden="true">{initialesDe(l.nom)}</span>}
+        <span className="l-id"><span className="l-nom" title={l.nom}>{l.nom}</span><span className="l-secteur" title={l.secteur ?? undefined}>{l.secteur ?? '—'}</span></span>
+        <span className="l-lieu">{l.localisation ?? '—'}</span>
+        <Marques tags={l.tags} />
+        {/* Fiche à peine collectée, pas encore cherchée : un tiret plutôt qu'un zéro */}
+        <span className={`nb l-offres${l.offres ? '' : ' zero'}`} title="Offres">{l.offres || (l.etat === 'COLLECTEE' ? '—' : 0)}</span>
+        <Etape etat={l.etat} className="col-etat" />
+      </div>
+    );
+  };
 
   return (
     <Fenetre id="fiches" as="div" className="tableau" aria-label={titre} titrePrise={`Glisser pour détacher ${titre.toLowerCase()}`}>
-      <BarreOutils recherche={{ section: garde, suggestions, valeur: saisie, changer: setSaisie, placeholder: 'Nom, SIREN, ville, site…', 'aria-label': 'Rechercher dans les fiches' }}>
-        <Action icone={ICONES.filtres} allume={filtres || canaux.length > 0} aria-pressed={filtres} title="Filtres" aria-label="Filtres" onClick={() => setFiltres((f) => !f)} />
+      <BarreOutils recherche={{ section: garde, suggestions, valeur: saisie, changer: setSaisie, placeholder: 'Nom, SIREN, ville, site…', 'aria-label': 'Rechercher dans les fiches' }}
+        filtre={(
+          <Action icone={ICONES.filtres} allume={estOuvert('filtres') || nFiltres > 0} aria-haspopup="dialog" aria-expanded={estOuvert('filtres')}
+            title={nFiltres ? `Filtres · ${nFiltres}` : 'Filtres'} aria-label="Filtres" {...ouvreur('filtres')} />
+        )}>
         {admin && (
           <Action icone={ICONES.reglages} allume={onglet === 'admin'} aria-pressed={onglet === 'admin'} title="Administration" aria-label="Administration"
             onClick={() => (onglet === 'admin' ? fermer() : ouvrir('admin'))} />
         )}
       </BarreOutils>
-      <div className="onglets-fe etapes-ong" role="tablist" aria-label="Étapes">
-        {ETAPES.map((e) => (
-          <button key={e.code} type="button" role="tab" aria-selected={etape === e.code} className="onglet-fe" onClick={() => choisirEtape(e.code)}>
-            {e.code && <span className={`trait ${e.classe}`} aria-hidden="true" />}
-            {e.libelle}
-            <b>{nombre(e.code ? decomptes.comptes[e.code] : decomptes.total)}</b>
-          </button>
-        ))}
-      </div>
-      {filtres && (
-        <div className="bande-filtres" role="group" aria-label="Canaux">
-          <span className="cap" aria-hidden="true">Canaux</span>
-          <div className="rangee">
-            {CANAUX.map((c) => {
-              const oui = canaux.includes(c.nom);
-              return <button key={c.nom} type="button" className={`choix${oui ? ' actif' : ''}`} aria-pressed={oui} onClick={() => basculerCanal(c.nom, !oui)}>{c.libelle ?? c.nom}</button>;
-            })}
-          </div>
+      <div className="etapes-rangee">
+        <div className="onglets-fe etapes-ong" role="tablist" aria-label="Étapes">
+          {ETAPES.map((e) => (
+            <button key={e.code} type="button" role="tab" aria-selected={etape === e.code} className="onglet-fe" onClick={() => choisirEtape(e.code)}>
+              {e.code && <span className={`trait ${e.classe}`} aria-hidden="true" />}
+              {e.libelle}
+              <b>{nombre(e.code ? decomptes.comptes[e.code] : decomptes.total)}</b>
+            </button>
+          ))}
         </div>
-      )}
-      {n > 0 && (
-        <div className="bande-sel" role="group" aria-label="Sélection">
-          <span className="bs-n">{n} sélectionnée{n > 1 ? 's' : ''}</span>
+        <MenuFiltre lib="Séparer par" valeur={SEPARATIONS.find((s) => s.cle === separer)?.libelle} arreter choix={SEPARATIONS} courant={separer}
+          choisir={(c) => {
+            setSeparer(c as Separation);
+            setReplies(new Set());
+          }} />
+        <MenuFiltre lib="Par ordre" valeur={ORDRES.find((o) => o.cle === ordre)?.libelle} arreter choix={ORDRES} courant={ordre}
+          choisir={(c) => setOrdre(c as Ordre)} />
+      </div>
+      {/* Écarter tient la place de Supprimer : la fiche reste en base */}
+      {admin && (
+        <BarreSelection n={n} feminin toutes={toutes} toutSelectionner={toutSelectionner} vider={() => choisir(new Set())}>
           {gestes}
           <Action icone={ICONES.ecarter} disabled={occupe} onClick={ecarter}>Écarter</Action>
-          <BoutonFermer titre="Tout désélectionner" onClick={() => choisir(new Set())} />
-        </div>
+        </BarreSelection>
       )}
       {confirmation ? (
         <Confirmer question={confirmation.question} detail={confirmation.detail} action={confirmation.action} onAnnuler={() => setConfirmation(null)}
@@ -298,35 +381,31 @@ export function ListeFiches({ section, titre, admin, gestes, etat }: {
           }} />
       ) : question && <ConfirmerQuestion question={question} fermer={fermer} />}
       <div className="liste-ent">
-        <div className="lignes-tete" aria-hidden="true"><span /><span>Entreprise</span><span>Ville</span><span>Canaux</span><span>Offres</span><span className="col-etat">État</span></div>
+        <div className="lignes-tete">
+          {admin ? (
+            <button type="button" role="checkbox" aria-checked={toutes} className="hexa" title="Tout sélectionner" aria-label="Tout sélectionner"
+              disabled={occupe || !total} onClick={() => (toutes ? choisir(new Set()) : toutSelectionner())}>{ICONES.coche}</button>
+          ) : <span />}
+          <span>Entreprise</span><span>Ville</span><span>Canaux</span><span>Offres</span><span className="col-etat">État</span>
+        </div>
         <div className="defile" ref={defile} onScroll={mesurer}>
-          {premiere > 0 && <div className="espaceur" aria-hidden="true" style={{ height: premiere * hauteur }} />}
-          {rangs.map((i) => {
-            const l = ligneDe(i);
-            // Une tranche pas encore arrivée : des lignes vides de même hauteur
-            if (!l) return <div key={`attente-${i}`} className="ligne attente" aria-hidden="true" style={{ height: hauteur }} />;
-            const coche = selection.has(l.siren);
+          {debut > 0 && <div className="espaceur" aria-hidden="true" style={{ height: debut }} />}
+          {vues.map((p) => {
+            const lignes = Array.from({ length: p.j1 - p.j0 }, (_, j) => rangee(p.rang + p.j0 + j));
+            if (!p.titre) return <Fragment key="§liste">{lignes}</Fragment>;
             return (
-              <div key={`${i}|${l.siren}`} data-rang={i} role="button" aria-label={l.nom}
-                className={`ligne${coche ? ' coche' : ''}${l.siren === objet && onglet === 'fiche-entreprise' ? ' ouverte' : ''}`}
-                {...ouvrable('fiche-entreprise', l.siren, () => ouvrir('fiche-entreprise', l.siren))}>
-                <button type="button" role="checkbox" aria-checked={coche} className={`hexa ${ETATS.find((x) => x.code === l.etat)?.classe ?? 'f-col'}`}
-                  title="Sélectionner" aria-label={`Sélectionner ${l.nom}`} onClick={(ev) => {
-                    ev.stopPropagation();
-                    cocher([l.siren], !coche);
-                  }}>
-                  <span className="h-ini">{initialesDe(l.nom)}</span>{ICONES.coche}
+              <section key={p.cle} className="partie-f" aria-label={nomGroupe(p.cle)}>
+                <button type="button" className="partie-tete" aria-expanded={p.ouverte} onClick={() => basculerPartie(p.cle)}>
+                  {ICONES.chevron}
+                  {separer === 'etat' && <i className={`partie-pt ${ETATS.find((e) => e.code === p.cle)?.classe ?? ''}`} aria-hidden="true" />}
+                  <b>{nomGroupe(p.cle)}</b><span className="partie-n">{nombre(p.n)}</span>
                 </button>
-                <span className="l-id"><span className="l-nom" title={l.nom}>{l.nom}</span><span className="l-secteur" title={l.secteur ?? undefined}>{l.secteur ?? '—'}</span></span>
-                <span className="l-lieu">{l.localisation ?? '—'}</span>
-                <Marques tags={l.tags} />
-                {/* Fiche à peine collectée, pas encore cherchée : un tiret plutôt qu'un zéro */}
-                <span className={`nb l-offres${l.offres ? '' : ' zero'}`} title="Offres">{l.offres || (l.etat === 'COLLECTEE' ? '—' : 0)}</span>
-                <Etape etat={l.etat} className="col-etat" />
-              </div>
+                {p.j0 > 0 && p.j1 > p.j0 && <div className="espaceur" aria-hidden="true" style={{ height: p.j0 * hauteur }} />}
+                {lignes}
+              </section>
             );
           })}
-          {derniere < total && <div className="espaceur" aria-hidden="true" style={{ height: (total - derniere) * hauteur }} />}
+          {reste > 0 && <div className="espaceur" aria-hidden="true" style={{ height: reste }} />}
           {!total && <p className="vide-liste">{erreur || (lue ? 'Aucune entreprise' : 'Chargement des fiches…')}</p>}
         </div>
       </div>
@@ -335,11 +414,39 @@ export function ListeFiches({ section, titre, admin, gestes, etat }: {
   );
 }
 
+// Onglet Filtres : lieu et secteur parmi les fiches suivies, un minimum d'offres, les canaux
+function CorpsFiltres({ etat }: { etat: EtatFiches }) {
+  const { filtres, setFiltres, canaux, basculerCanal, decomptes } = etat;
+  const poser = (f: Partial<FiltresFiches>) => setFiltres((v) => ({ ...v, ...f }));
+  // « Tous » et son total, puis chaque valeur et son nombre, « sans » en dernier
+  const liste = (cle: 'lieu' | 'secteur', comptes: Record<string, number>, libelle: string) => (
+    <ChoixCherche id={`filtre-${cle}`} libelle={libelle} valeur={filtres[cle]} choisir={(v) => poser({ [cle]: v })}
+      options={[{ valeur: '', nom: 'Tous', n: decomptes.total }, ...optionsGroupe(comptes, filtres[cle], (v) => (v === '-' ? `sans ${libelle.toLowerCase()}` : v))
+        .map((o) => ({ valeur: o.valeur, nom: o.nom, n: o.compte }))]} />
+  );
+  return (
+    <div className="section-f filtres-f">
+      {liste('lieu', decomptes.options.lieux, 'Lieu')}
+      {liste('secteur', decomptes.options.secteurs, 'Secteur')}
+      <ChampSaisie id="filtre-offres" libelle="Offres au minimum" type="number" min={0} max={100000} placeholder="0" value={filtres.offres || ''}
+        onChange={(e) => poser({ offres: Math.min(100000, Math.max(0, parseInt(e.target.value, 10) || 0)) })} />
+      <Champ libelle="Canaux" groupe>
+        <div className="rangee" role="group" aria-label="Canaux">
+          {CANAUX.map((c) => {
+            const oui = canaux.includes(c.nom);
+            return <button key={c.nom} type="button" className={`choix${oui ? ' actif' : ''}`} aria-pressed={oui} onClick={() => basculerCanal(c.nom, !oui)}>{c.libelle ?? c.nom}</button>;
+          })}
+        </div>
+      </Champ>
+    </div>
+  );
+}
+
 // Onglets d'un geste (fiche, offre, question) ; les autres, ceux des actions
 const OUVERTS_PAR_UN_GESTE = new Set(['fiche-entreprise', 'deja-audit', 'fiche-offre', 'deja-base']);
 
-// Après un geste, un onglet d'action ne reste que s'il est ouvert
-export function PanneauFiches({ avant = [], apres = [] }: { avant?: Onglet[]; apres?: Onglet[] }) {
+// Après un geste, un onglet d'action ne reste que s'il est ouvert ; Filtres, tant qu'il l'est
+export function PanneauFiches({ avant = [], apres = [], filtres }: { avant?: Onglet[]; apres?: Onglet[]; filtres?: Onglet }) {
   const { ouvrir, estOuvert } = usePanneau();
   const objets = useVues().vues[0].objets;
   const deja = useFicheEntreprise((s) => s.deja);
@@ -354,30 +461,36 @@ export function PanneauFiches({ avant = [], apres = [] }: { avant?: Onglet[]; ap
     'fiche-offre': (c: string) => ongletFicheOffre(c, { ouvrirEntreprise: (s) => ouvrir('fiche-entreprise', s) }),
   };
   // « Voir l'audit » rouvre la fiche sans objet : celle de l'audit passe après
-  const onglets = [...avant, ...(deja ? [ongletDejaAudite()] : []), ...apres];
+  const onglets = [...avant, ...(deja ? [ongletDejaAudite()] : []), ...apres, ...(filtres && estOuvert(filtres.cle) ? [filtres] : [])];
   const parGeste = Object.keys(elements).some((cle) => objets[cle] !== undefined) || onglets.some((o) => OUVERTS_PAR_UN_GESTE.has(o.cle));
   // Un onglet ouvert garde les autres de son groupe : Admin et ses réglages
   const groupes = new Set(onglets.filter((o) => o.groupe && estOuvert(o.cle)).map((o) => o.groupe));
   return <Panneau elements={elements} onglets={onglets.filter((o) => !parGeste || OUVERTS_PAR_UN_GESTE.has(o.cle) || estOuvert(o.cle) || groupes.has(o.groupe))} />;
 }
 
-// État commun d'une page de fiches : avis, sélection, filtres, relecture
+// État commun d'une page de fiches : avis, sélection, filtres, ordre, relecture
 export function useEtatFiches(section: string) {
   const { dire, vue } = useAvis('avis-fiches', true);
   const [selection, setSelection] = useState<Set<string>>(new Set());
   const [confirmation, setConfirmation] = useState<Confirmation>(null);
   const [version, setVersion] = useState(0);
   const relire = useCallback(() => setVersion((v) => v + 1), []);
-  // État et canaux cochés, et leurs décomptes, restent d'une visite à l'autre
+  // Étape, filtres, séparation, ordre et décomptes restent d'une visite à l'autre
   const garde = `${section}:fiches`;
   const [etape, setEtape] = useState(() => repris(`${garde}:etat`, ''));
   const [canaux, setCanaux] = useState(() => repris<string[]>(`${garde}:canaux`, []));
-  const [decomptes, setDecomptes] = useState<Decomptes>(() => repris(`${garde}:decomptes`, { total: 0, filtre: 0, comptes: {} }));
-  useGarder(garde, { etat: etape, canaux, decomptes });
+  const [filtres, setFiltres] = useState(() => repris<FiltresFiches>(`${garde}:filtres`, { lieu: '', secteur: '', offres: 0 }));
+  const [separer, setSeparer] = useState(() => repris<Separation>(`${garde}:separer`, 'aucun'));
+  const [ordre, setOrdre] = useState(() => repris<Ordre>(`${garde}:ordre`, 'az'));
+  const [decomptes, setDecomptes] = useState<Decomptes>(() => repris(`${garde}:decomptes`, { total: 0, filtre: 0, comptes: {}, options: { lieux: {}, secteurs: {} } }));
+  useGarder(garde, { etat: etape, canaux, filtres, separer, ordre, decomptes });
   const basculerCanal = useCallback((nom: string, oui: boolean) => setCanaux((c) => (oui ? [...c, nom] : c.filter((n) => n !== nom))), []);
   // Les mêmes décomptes relus toutes les 8 s ne refont pas la page
   const poserDecomptes = useCallback((d: Decomptes) => setDecomptes((v) => (JSON.stringify(v) === JSON.stringify(d) ? v : d)), []);
-  return { avis: vue, dire, selection, setSelection, confirmation, setConfirmation, version, relire, etape, setEtape, canaux, basculerCanal, decomptes, poserDecomptes };
+  return {
+    avis: vue, dire, selection, setSelection, confirmation, setConfirmation, version, relire, etape, setEtape, canaux, basculerCanal,
+    filtres, setFiltres, separer, setSeparer, ordre, setOrdre, decomptes, poserDecomptes,
+  };
 }
 type EtatFiches = ReturnType<typeof useEtatFiches>;
 
@@ -389,10 +502,11 @@ export function PageFiches({ section, admin, etat, arbre, fenetres, panneau, ges
 }) {
   // Sans minimum sur téléphone : la liste s'efface derrière la fiche ouverte
   const tel = useSyncExternalStore(suivreTel, () => window.matchMedia(TEL).matches, () => false);
+  const filtres: Onglet = { cle: 'filtres', titre: 'Filtres', label: 'Filtres des fiches', groupe: 'filtres', corps: <CorpsFiltres etat={etat} /> };
   return (
     <PageDock id={section} principal="fiches" arbre={arbre} fenetres={{ fiches: { mini: [tel ? 0 : 470, 220] }, ...fenetres }} panneau={panneau}>
       <ListeFiches section={section} titre="Fiches entreprises" admin={admin} gestes={gestes} etat={etat} />
-      <PanneauFiches avant={avant} apres={apres} />
+      <PanneauFiches avant={avant} apres={apres} filtres={filtres} />
     </PageDock>
   );
 }

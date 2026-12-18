@@ -12,25 +12,19 @@
 .ov.th-plein [data-fen] .barre-outils .recherche{border-radius:22px;background:var(--recherche)}
 .ov.th-verre [data-fen] .barre-outils .recherche{background:rgb(var(--noir) / .25)}
 
-/* Un filtre à droite de la recherche : c'est lui qui pousse les actions. */
+/* Un filtre à droite de la recherche ; les actions restent poussées à droite. */
 .ov [data-fen] .barre-outils.a-filtre .recherche{margin-right:0}
-.ov [data-fen] .barre-outils.a-filtre>.menu-hote{min-width:0;margin-right:auto}
-/* Menu à cases : un carré à bord uni, plein de la teinte du choix coché. */
-.ov .menu-coches .filtre{max-width:260px;min-width:0}
-.ov .menu-coches .filtre>span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.ov .menu-coches .menu-option{gap:10px}
-/* Seul le carré dit le choix : la ligne cochée garde le fond et le texte des autres. */
-.ov .menu-coches .menu-option.actif{text-shadow:none}
-.ov.trame .menu-coches .menu-option.actif{color:var(--texte)}
-.ov.trame .menu-coches .menu-option.actif:not(:hover,:focus-visible){background:none}
-.ov .menu-coches .menu-option:disabled{opacity:.45;cursor:default}
-.ov .menu-coches .carre-m{flex:none;width:14px;height:14px;box-sizing:border-box;border:1.5px solid var(--case-bord);border-radius:3px;transition:background-color .2s}
-.ov .menu-coches .menu-option.actif .carre-m{background:var(--c,var(--case-on))}
+.ov [data-fen] .barre-outils.a-filtre>.actions{margin-left:auto}
 
-/* Ajout : le texte puis le +, sans fond, de la teinte des icônes. */
+/* Ajout : le texte puis le +, sans fond ; à l'étroit, le + seul. */
 .ov.trame [data-fen] .barre-outils .bo-ajout{gap:8px;padding:0 12px 0 14px}
-@container (max-width:519px){
-  .ov [data-fen] .barre-outils .recherche{flex:1 1 auto}
-  .ov.trame [data-fen] .barre-outils .bo-ajout{padding:0}
-  .ov [data-fen] .barre-outils .bo-lib{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-}
+.ov.trame [data-fen][data-l=xs] .barre-outils .bo-ajout{padding:0}
+@container (max-width:519px){.ov [data-fen] .barre-outils .recherche{flex:1 1 auto}}
+
+/* Sélection : croix, nombre, tout sélectionner, gestes, puis Supprimer. */
+.ov .barre-sel{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:52px;
+  padding:4px 16px 4px 6px;border-bottom:1px solid var(--filet);background:var(--surface-basse);
+  box-shadow:inset 2px 0 0 var(--primaire);font-size:.875rem;color:var(--texte)}
+.ov .barre-sel .bs-n{margin:0 12px 0 2px;white-space:nowrap}
+/* Un tableau cache Supprimer sans case cochée : pas dans la barre. */
+.ov.trame [data-fen].tableau .barre-sel .action.rouge{display:inline-flex}

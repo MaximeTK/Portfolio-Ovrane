@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { Verre } from '@/features/fenetres/Verre';
 import { useUIStore } from '@/lib/uiStore';
 import { DUREES, ecrire } from '../partage/glyphes';
-import { Fenetre, useModeDock, usePanneau, useVues, type Vue } from './Dock';
+import { FILTRES, Fenetre, useModeDock, usePanneau, useVues, type Vue } from './Dock';
 import { useReduites, type SousOnglet } from './reduites';
 import { Action } from '../elements/Action';
 import { Case } from '../elements/Case';
@@ -79,9 +79,10 @@ export function Panneau({ onglets = [], elements, label = 'Panneau de la page', 
   const seul = vue ? element(elements, vue.cle, objets) ?? onglets.find((o) => o.cle === vue.cle && !elements?.[o.cle]) ?? null : null;
   const liste = vue ? (seul ? [seul] : []) : [
     ...Object.keys(elements ?? {}).map((cle) => element(elements, cle, objets)).filter((o): o is Onglet => !!o),
-    ...onglets.filter((o) => !elements?.[o.cle]),
+    // Les filtres jamais : ils ont leur flottante, sous leur bouton
+    ...onglets.filter((o) => !elements?.[o.cle] && o.cle !== FILTRES),
   ];
-  const id = vue?.id ?? 'panneau';
+  const id = vue?.id ?? 'panneau', ancre = vue?.ancre;
   const fermer = vue ? () => fermerVue(vue.id) : fermerPanneau;
   const ouvert = liste.some((o) => o.cle === onglet);
   // Fermé, il garde sa dernière vue le temps que la fenêtre se replie
@@ -131,10 +132,12 @@ export function Panneau({ onglets = [], elements, label = 'Panneau de la page', 
   return (
     <>
       <Fenetre id={id} as="aside" className="panneau" hidden={vue ? !!vue.ferme : !ouvert} passage={vue ? undefined : 'ecrit'} aria-label={vue ? seul?.label ?? 'Fiche' : label} data-sorte={montree ?? undefined}
-        titrePrise={vue ? undefined : 'Glisser pour détacher le panneau'} onPointerDownCapture={() => focaliser(id)} flottante={vue?.dialogue} onFermer={fermer} titre={false}
+        titrePrise={vue ? undefined : 'Glisser pour détacher le panneau'} flottante={vue?.dialogue} onFermer={fermer} titre={false}
+        // Des filtres ne prennent jamais le focus : le clic gauche ouvre ailleurs
+        onPointerDownCapture={ancre === undefined ? () => focaliser(id) : undefined} ancre={ancre}
         onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) fermer(); }}>
         <header className="p-tete">
-          {!fixe && <Focus id={id} />}
+          {!fixe && ancre === undefined && <Focus id={id} />}
           {vue ? (
             <div className="p-onglets">
               <span className="p-onglet actif">{seul?.titre}{seul?.admin && <MarqueAdmin />}</span>

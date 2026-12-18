@@ -7,7 +7,7 @@ import { repris, useGarder } from '../../stockage';
 import { useSondage } from '../../activite/sondage';
 
 import { Fenetre, usePanneau, useVues, type ArbreDepart } from '../../dock/Dock';
-import { BoutonFermer, Confirmer, Panneau, type Elements, type Onglet } from '../../dock/Panneau';
+import { Confirmer, Panneau, type Elements, type Onglet } from '../../dock/Panneau';
 import { ongletFicheOffre } from '../../partage/FicheOffre';
 import { initialesDe } from '../../partage/FicheEntreprise';
 import type { ProprietesPage } from '../liste';
@@ -15,7 +15,7 @@ import { abandonner, demarrer, oublierAvis, reprendre, terminer, useDirect, type
 import { useModeLogiciel } from '@/features/logiciel/contexte';
 import { useParametresOuverts, duree, useEchap, useGeste } from '../commun';
 import { Action } from '../../elements/Action';
-import { BarreOutils } from '../../elements/BarreOutils';
+import { BarreOutils, BarreSelection } from '../../elements/BarreOutils';
 import { ouvrable, useCoches } from '../../elements/Case';
 import { ChampSaisie, ChampListe, OptionsModele, SectionFiche, LIMITES } from '../../elements/Champ';
 import { ChoixCherche } from '../../elements/Menu';
@@ -284,7 +284,9 @@ function Appels({ admin, moi }: { admin: boolean; moi: string }) {
   // Suggestions de la recherche : entreprises, intitulés et titres des appels lus
   const chargees = [liste?.appels ?? [], ...Object.values(tranches)].flat();
   const suggestions = chargees.flatMap((a) => [a.entreprise, a.intitule, a.titre]);
-  const { cocher } = useCoches(selection, setSelection, chargees.map((a) => a.id));
+  // Tout sélectionner : les appels déjà lus, tranche après tranche
+  const lus = chargees.map((a) => a.id);
+  const { toutes, cocher } = useCoches(selection, setSelection, lus);
   // L'appel que tient le logiciel ne s'efface pas d'ici
   const aEffacer = [...selection].filter((id) => id !== tenu?.numero);
   const n = selection.size;
@@ -339,10 +341,14 @@ function Appels({ admin, moi }: { admin: boolean; moi: string }) {
     <>
       <Fenetre id="appels" as="main" className="tableau liste-appels" aria-label="Appels" titrePrise="Glisser pour détacher la liste des appels">
         <BarreOutils recherche={{ section: 'appels', suggestions, valeur: saisie, changer: setSaisie, placeholder: 'Titre, entreprise, intitulé…', 'aria-label': 'Rechercher dans les appels' }}
+          filtre={(
+            <Action icone={ICONES.filtres} allume={estOuvert('filtres') || nFiltres > 0}
+              aria-haspopup="dialog" aria-expanded={estOuvert('filtres')} aria-label="Filtres"
+              title={nFiltres ? `Filtres · ${nFiltres}` : 'Filtres : date, offre, mode, analyse'}
+              {...ouvreur('filtres')} />
+          )}
           ajout={logiciel ? { libelle: 'Nouvel appel', title: libre ? 'Enregistrer un appel dans le logiciel' : "Voir l'appel en cours", 'aria-haspopup': 'dialog',
             'aria-expanded': estOuvert('nouvel') || estOuvert('direct'), ...(libre ? ouvreur('nouvel') : { onClick: () => ouvrir('direct') }) } : undefined}>
-          <Action icone={ICONES.filtres} allume={estOuvert('filtres') || nFiltres > 0} aria-haspopup="dialog" aria-expanded={estOuvert('filtres')}
-            title={nFiltres ? `Filtres · ${nFiltres}` : 'Filtres : date, offre, mode, analyse'} aria-label="Filtres" {...ouvreur('filtres')} />
           {admin && <ActionOnglet cle="admin" txt={false} icone={ICONES.reglages} title="Réglages" aria-label="Réglages" />}
         </BarreOutils>
         <div className="puces-ap" role="group" aria-label="Appels montrés">
@@ -352,13 +358,11 @@ function Appels({ admin, moi }: { admin: boolean; moi: string }) {
             </button>
           ))}
         </div>
-        {n > 0 && (
-          <div className="bande-sel" role="group" aria-label="Sélection">
-            <span className="bs-n">{nombre(n)} sélectionné{n > 1 ? 's' : ''}</span>
-            {aEffacer.length > 0 && <Action rouge icone={ICONES.supprimer} aria-haspopup="dialog" disabled={occupe} onClick={() => setConfirmer(true)}>Supprimer</Action>}
-            <BoutonFermer titre="Tout désélectionner" onClick={() => setSelection(new Set())} />
-          </div>
-        )}
+        <BarreSelection n={n} toutes={toutes} toutSelectionner={() => cocher(lus, true)}
+          vider={() => setSelection(new Set())}
+          supprimer={aEffacer.length > 0 ? {
+            'aria-haspopup': 'dialog', disabled: occupe, onClick: () => setConfirmer(true),
+          } : undefined} />
         {confirmer && aEffacer.length > 0 && (
           <Confirmer question={`Supprimer ${aEffacer.length} appel${aEffacer.length > 1 ? 's' : ''} ?`} detail="Leur transcription et leur analyse sont effacées." action="Supprimer"
             occupe={occupe} onAnnuler={() => setConfirmer(false)} onConfirmer={effacerSelection} />

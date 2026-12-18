@@ -8,14 +8,14 @@ import { repris, useGarder } from '../../stockage';
 import { useSondage } from '../../activite/sondage';
 
 import { Fenetre, usePanneau, type ArbreDepart } from '../../dock/Dock';
-import { BoutonFermer, Confirmer, Panneau } from '../../dock/Panneau';
+import { Confirmer, Panneau, type Onglet } from '../../dock/Panneau';
 import { ETATS, initialesDe, ongletFicheEntreprise, useFicheEntreprise } from '../../partage/FicheEntreprise';
 import { ongletFicheOffre } from '../../partage/FicheOffre';
 import type { ProprietesPage } from '../liste';
 import { NATURES, Nature, SousTag, adresseSeule, nomAffiche, ongletFil, teinte, useOngletEcrire, useOngletEtiqueter, useOngletExecuter, useOngletReglages, type MailLu, pluriel } from './panneaux';
 import { useEchap, useGeste } from '../commun';
-import { Action, ActionSupprimer } from '../../elements/Action';
-import { BarreOutils } from '../../elements/BarreOutils';
+import { Action } from '../../elements/Action';
+import { BarreOutils, BarreSelection } from '../../elements/BarreOutils';
 import { ChampSaisie } from '../../elements/Champ';
 import { ICONES } from '../../elements/icones';
 import { ouvrable } from '../../elements/Case';
@@ -94,11 +94,9 @@ function Boite({ admin, voulu }: { admin: boolean; voulu: string | null }) {
   const [selection, setSelection] = useState<{ tout: boolean; ids: Set<string> }>(() => ({ tout: false, ids: new Set() }));
   const [confirmation, setConfirmation] = useState<'supprimer' | null>(null);
   const { occupe, geste } = useGeste((t) => dire(t, true));
-  // Boîte, filtres et bande gardés d'une visite à l'autre, relus derrière
+  // Boîte et filtres gardés d'une visite à l'autre, relus derrière
   const [filtres, setFiltres] = useState(() => ({ ...VIDES, ...repris<Partial<Filtres>>('mails:filtres', {}) }));
   const [boite, setBoite] = useState(() => repris<EtatBoite | null>('mails:etat', null));
-  const [bande, setBande] = useState(() => repris('mails:bande', false));
-  useGarder('mails', { bande });
   useGarder('mails', { filtres, etat: boite }, true);
   const { etiquette, sens, recherche, du, au, piece, offre, brouillon, fil, de, entreprise } = filtres;
   // La recherche part 300 ms après la dernière frappe
@@ -250,7 +248,7 @@ function Boite({ admin, voulu }: { admin: boolean; voulu: string | null }) {
   // La date compte pour un filtre ; la nature a ses puces
   const nFiltres = [sens, du || au, piece, offre, brouillon, fil, de, entreprise].filter(Boolean).length;
   const changerFiltres = (modifs: Partial<Filtres>) => setFiltres((f) => ({ ...f, ...modifs }));
-  // Un groupe de choix de la bande : un clic choisit, le premier remet à zéro
+  // Un groupe de choix des filtres : un clic choisit, le premier remet à zéro
   const choixDe = (valeurs: [string, string][], cle: keyof Filtres) => valeurs.map(([v, nom]) => (
     <button key={v} type="button" className={`choix${filtres[cle] === v ? ' actif' : ''}`} aria-pressed={filtres[cle] === v} onClick={() => changerFiltres({ [cle]: v })}>{nom}</button>
   ));
@@ -259,15 +257,62 @@ function Boite({ admin, voulu }: { admin: boolean; voulu: string | null }) {
   const natures = optionsGroupe(resume?.par_etiquette, etiquette, (v) => NATURES[v] ?? v)
     .filter((o) => o.valeur !== 'envoi_manuel').sort((a, b) => rangNature(a.valeur) - rangNature(b.valeur));
   const nomEntreprise = useCallback((s: string | null) => (s && resume?.entreprises?.find((e) => e.valeur === s)?.nom) || '', [resume?.entreprises]);
+  const ongletFiltres: Onglet = {
+    cle: 'filtres', titre: 'Filtres', label: 'Filtres des mails', groupe: 'filtres',
+    corps: (
+      <div className="filtres-m">
+        <div className="groupe-m" role="group" aria-label="Sens">
+          <span className="cap" aria-hidden="true">Sens</span>
+          <div className="rangee">{choixDe(SENS, 'sens')}</div>
+        </div>
+        <div className="groupe-m" role="group" aria-label="Contient">
+          <span className="cap" aria-hidden="true">Contient</span>
+          <div className="rangee">
+            {([['piece', 'Pièce jointe'], ['brouillon', 'Brouillon rédigé']] as const)
+              .map(([cle, nom]) => (
+                <button key={cle} type="button" className={`choix${filtres[cle] ? ' actif' : ''}`}
+                  aria-pressed={!!filtres[cle]}
+                  onClick={() => changerFiltres({ [cle]: filtres[cle] ? '' : '1' })}>{nom}</button>
+              ))}
+          </div>
+        </div>
+        <div className="groupe-m" role="group" aria-label="Offre">
+          <span className="cap" aria-hidden="true">Offre</span>
+          <div className="rangee">{choixDe(OFFRES, 'offre')}</div>
+        </div>
+        <div className="groupe-m" role="group" aria-label="Conversation">
+          <span className="cap" aria-hidden="true">Conversation</span>
+          <div className="rangee">{choixDe(FILS, 'fil')}</div>
+        </div>
+        <div className="grille-2">
+          <ChampSaisie id="filtre-du" libelle="Du" type="date" value={du} max={au || undefined}
+            onChange={(e) => changerFiltres({ du: e.target.value })} />
+          <ChampSaisie id="filtre-au" libelle="Au" type="date" value={au} min={du || undefined}
+            onChange={(e) => changerFiltres({ au: e.target.value })} />
+        </div>
+        <ChoixCherche id="filtre-de" libelle="De" libre valeur={de}
+          choisir={(v) => changerFiltres({ de: v })}
+          options={[{ valeur: '', nom: 'Tous' }, ...(resume?.expediteurs ?? [])
+            .map((e) => ({ valeur: e.valeur, nom: auteur(e.valeur), n: e.n }))]} />
+        <ChoixCherche id="filtre-entreprise" libelle="Entreprise" libre valeur={entreprise}
+          choisir={(v) => changerFiltres({ entreprise: v })}
+          options={[{ valeur: '', nom: 'Toutes' }, ...(resume?.entreprises ?? [])
+            .map((e) => ({ valeur: e.valeur, nom: e.nom, n: e.n }))]} />
+      </div>
+    ),
+  };
   const maintenant = new Date();
 
   return (
     <>
       <Fenetre id="boite" as="main" className="boite-m" aria-label="Mails" titrePrise="Glisser pour détacher la boîte">
         <BarreOutils recherche={{ section: 'mails', suggestions, valeur: saisie, changer: setSaisie, placeholder: 'Expéditeur, destinataire, objet…', 'aria-label': 'Rechercher dans la boîte' }}
+          filtre={(
+            <Action icone={ICONES.filtres} allume={estOuvert('filtres') || nFiltres > 0}
+              aria-haspopup="dialog" aria-expanded={estOuvert('filtres')} aria-label="Filtres"
+              title={nFiltres ? `Filtres · ${nFiltres}` : 'Filtres'} {...ouvreur('filtres')} />
+          )}
           ajout={{ libelle: 'Écrire', title: 'Écrire un mail', 'aria-haspopup': 'dialog', 'aria-expanded': estOuvert('ecrire'), ...ouvreur('ecrire') }}>
-          <Action icone={ICONES.filtres} allume={bande || nFiltres > 0} aria-pressed={bande} title={nFiltres ? `Filtres · ${nFiltres}` : 'Filtres'} aria-label="Filtres"
-            onClick={() => setBande((b) => !b)} />
           <Action icone={ICONES.reglages} allume={onglet === 'reglages' || onglet === 'admin'} aria-pressed={onglet === 'reglages' || onglet === 'admin'} title="Réglages" aria-label="Réglages"
             onClick={() => (onglet === 'reglages' || onglet === 'admin' ? fermer() : ouvrir('reglages'))} />
         </BarreOutils>
@@ -284,37 +329,19 @@ function Boite({ admin, voulu }: { admin: boolean; voulu: string | null }) {
               </button>
             ))}
           </div>
-          {bande && (
-            <div className="bande-filtres" role="group" aria-label="Filtres des mails">
-              <div className="groupe-m" role="group" aria-label="Sens"><span className="cap" aria-hidden="true">Sens</span><div className="rangee">{choixDe(SENS, 'sens')}</div></div>
-              <div className="groupe-m" role="group" aria-label="Contient">
-                <span className="cap" aria-hidden="true">Contient</span>
-                <div className="rangee">
-                  {([['piece', 'Pièce jointe'], ['brouillon', 'Brouillon rédigé']] as const).map(([cle, nom]) => (
-                    <button key={cle} type="button" className={`choix${filtres[cle] ? ' actif' : ''}`} aria-pressed={!!filtres[cle]}
-                      onClick={() => changerFiltres({ [cle]: filtres[cle] ? '' : '1' })}>{nom}</button>
-                  ))}
-                </div>
-              </div>
-              <div className="groupe-m" role="group" aria-label="Offre"><span className="cap" aria-hidden="true">Offre</span><div className="rangee">{choixDe(OFFRES, 'offre')}</div></div>
-              <div className="groupe-m" role="group" aria-label="Conversation"><span className="cap" aria-hidden="true">Conversation</span><div className="rangee">{choixDe(FILS, 'fil')}</div></div>
-              <ChampSaisie id="filtre-du" libelle="Du" type="date" value={du} max={au || undefined} onChange={(e) => changerFiltres({ du: e.target.value })} />
-              <ChampSaisie id="filtre-au" libelle="Au" type="date" value={au} min={du || undefined} onChange={(e) => changerFiltres({ au: e.target.value })} />
-              <ChoixCherche id="filtre-de" libelle="De" libre valeur={de} choisir={(v) => changerFiltres({ de: v })}
-                options={[{ valeur: '', nom: 'Tous' }, ...(resume?.expediteurs ?? []).map((e) => ({ valeur: e.valeur, nom: auteur(e.valeur), n: e.n }))]} />
-              <ChoixCherche id="filtre-entreprise" libelle="Entreprise" libre valeur={entreprise} choisir={(v) => changerFiltres({ entreprise: v })}
-                options={[{ valeur: '', nom: 'Toutes' }, ...(resume?.entreprises ?? []).map((e) => ({ valeur: e.valeur, nom: e.nom, n: e.n }))]} />
-            </div>
-          )}
-          {n > 0 && (
-            <div className="bande-sel" role="group" aria-label="Sélection">
-              <span className="bs-n">{n} sélectionné{n > 1 ? 's' : ''}</span>
-              {!tout && <Action onClick={() => setSelection({ tout: true, ids: new Set() })}>Tout sélectionner</Action>}
-              <ActionOnglet cle="etiqueter" icone={ICONES.tag} title={`Étiqueter ${pluriel(n, 'mail')}`}>Étiqueter</ActionOnglet>
-              <ActionSupprimer n={n} title={`Supprimer ${pluriel(n, 'mail')}`} aria-haspopup="dialog" aria-expanded={confirmation === 'supprimer'} onClick={() => setConfirmation('supprimer')} />
-              <BoutonFermer titre="Tout désélectionner" onClick={() => setSelection({ tout: false, ids: new Set() })} />
-            </div>
-          )}
+          <BarreSelection n={n} toutes={tout && !ids.size}
+            toutSelectionner={() => setSelection({ tout: true, ids: new Set() })}
+            vider={() => setSelection({ tout: false, ids: new Set() })}
+            supprimer={{
+              title: `Supprimer ${pluriel(n, 'mail')}`, 'aria-haspopup': 'dialog',
+              'aria-expanded': confirmation === 'supprimer',
+              onClick: () => setConfirmation('supprimer'),
+            }}>
+            <ActionOnglet cle="etiqueter" icone={ICONES.tag}
+              title={`Étiqueter ${pluriel(n, 'mail')}`}>
+              Étiqueter
+            </ActionOnglet>
+          </BarreSelection>
           {confirmation === 'supprimer' && (
             <Confirmer question={`Supprimer ${pluriel(n, 'mail')} ?`} detail={n > 1 ? "Ils sont effacés d'Ovrane, sans retour possible." : "Il est effacé d'Ovrane, sans retour possible."}
               action="Supprimer" occupe={occupe} onAnnuler={() => setConfirmation(null)} onConfirmer={() => void supprimer()} />
@@ -374,7 +401,7 @@ function Boite({ admin, voulu }: { admin: boolean; voulu: string | null }) {
         {avis}
       </Fenetre>
       <PanneauDePage admin={admin} n={n} choix={choix} dire={dire} relire={recharger} remonter={remonter} nomEntreprise={nomEntreprise}
-        ecoute={!!boite?.ecoute} etape={boite?.etape ?? ''} total={resume?.total ?? 0} apresVidage={() => { setSelection({ tout: false, ids: new Set() }); remonter(); }} />
+        filtres={ongletFiltres} ecoute={!!boite?.ecoute} etape={boite?.etape ?? ''} total={resume?.total ?? 0} apresVidage={() => { setSelection({ tout: false, ids: new Set() }); remonter(); }} />
     </>
   );
 }
@@ -382,13 +409,14 @@ function Boite({ admin, voulu }: { admin: boolean; voulu: string | null }) {
 type ProprietesPanneau = {
   admin: boolean; n: number; choix: Record<string, unknown>; dire: Dire; relire: () => void;
   remonter: () => void; nomEntreprise: (siren: string | null) => string; ecoute: boolean; etape: string; total: number; apresVidage: () => void;
+  filtres: Onglet;
 };
 
 // Les onglets du courrier ; les autres sont les outils de la boîte
 const COURRIER = ['fil', 'etiqueter', 'fiche-offre', 'fiche-entreprise'];
 
 // Panneau : fils et fiches, puis étiquetage ou outils selon l'onglet ouvert.
-function PanneauDePage({ admin, n, choix, dire, relire, remonter, nomEntreprise, ecoute, etape, total, apresVidage }: ProprietesPanneau) {
+function PanneauDePage({ admin, n, choix, dire, relire, remonter, nomEntreprise, ecoute, etape, total, apresVidage, filtres }: ProprietesPanneau) {
   const { onglet, ouvrir, estOuvert, fermer } = usePanneau();
   const voirFiche = useCallback((s: string) => ouvrir('fiche-entreprise', s), [ouvrir]);
   const voirOffre = useCallback((c: string) => ouvrir('fiche-offre', c), [ouvrir]);
@@ -417,6 +445,7 @@ function PanneauDePage({ admin, n, choix, dire, relire, remonter, nomEntreprise,
     ...(!courrier || estOuvert('ecrire') ? [ecrire] : []),
     ...(admin && (!courrier || estOuvert('admin')) ? [reglages.admin] : []),
     ...(!courrier || estOuvert('reglages') ? [reglages.onglet] : []),
+    ...(estOuvert('filtres') ? [filtres] : []),
   ];
   return <Panneau elements={elements} onglets={onglets} />;
 }

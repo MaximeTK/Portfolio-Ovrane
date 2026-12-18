@@ -175,7 +175,7 @@ export default function PageEntreprises({ compte }: ProprietesPage) {
     },
   });
 
-  // Filtrer, chercher et écarter pour tous ; le reste ne s'ouvre qu'à l'admin
+  // Filtrer, séparer et chercher pour tous ; cocher et le reste, à l'admin seul
   return (
     <PageFiches section="entreprises" admin={compte.admin} etat={etat} arbre={ARBRE} fenetres={{ panneau: { pref: [504, 320], flot: [504, 600] } }} panneau={null}
       gestes={compte.admin && <Lots lots={LOTS} actives={briques.actives} selection={selection} dire={dire} relire={briques.lire} demander={setConfirmation} />}

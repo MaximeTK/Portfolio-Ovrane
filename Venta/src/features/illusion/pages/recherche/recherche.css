@@ -3,12 +3,8 @@
 /* Teintes : active, en pause, un CV, un CV qui ne peut pas candidater. */
 .ov .r-on{--t:var(--ok)}.ov .r-pause{--t:var(--attente)}.ov .r-cv{--t:var(--info)}.ov .r-ko{--t:var(--erreur)}
 
-/* Fenêtre : onglets d'états, sélection, puis la liste qui défile. */
+/* Fenêtre : onglets d'états, puis la liste qui défile. */
 .ov [data-fen=recherche] .re-filtres{padding:0 8px}
-.ov [data-fen=recherche] .bande-sel{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:52px;padding:4px 6px 4px 16px;border-bottom:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--primaire);font-size:.875rem;color:var(--texte)}
-.ov [data-fen=recherche] .bande-sel .bs-n{margin-right:12px}
-.ov [data-fen=recherche] .bande-sel>.f-btn{margin-left:auto}
-.ov.trame [data-fen=recherche].tableau .bande-sel .action.rouge{display:inline-flex}
 .ov [data-fen=recherche] .liste-re{flex:1;min-height:0;display:flex;flex-direction:column;container:liste / inline-size}
 .ov.trame [data-fen=recherche] .defile{border-top:0}
 .ov [data-fen=recherche] .vide-liste{padding:32px 16px;text-align:center;font-size:.875rem;color:var(--texte-2)}

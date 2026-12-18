@@ -7,13 +7,12 @@ import { aOublier, ecrireBrouillon, lireBrouillon, repris, useGarder } from '../
 
 import { useSondage } from '../../activite/sondage';
 import { Fenetre, usePanneau, type ArbreDepart } from '../../dock/Dock';
-import { BoutonFermer, Confirmer } from '../../dock/Panneau';
+import { Confirmer } from '../../dock/Panneau';
 import type { ProprietesPage } from '../liste';
 import { ApercuPage, RELAIS, useAvis } from './commun';
 import { PanneauDocuments } from './panneaux';
 
-import { Action } from '../../elements/Action';
-import { BarreOutils } from '../../elements/BarreOutils';
+import { BarreOutils, BarreSelection } from '../../elements/BarreOutils';
 import { ICONES } from '../../elements/icones';
 import { jourMois, message, quand, sansJson } from '../../elements/format';
 import { ActionOnglet, useOuvreur } from '../../elements/Groupes';
@@ -479,12 +478,15 @@ function Galerie({ d }: { d: Documents }) {
   return (
     <Fenetre id="galerie" as="div" className="docs-galerie" aria-label="Galerie des documents" titrePrise="Glisser pour détacher la galerie">
       <BarreOutils recherche={{ section: 'documents', suggestions, valeur: saisie, changer: setSaisie, placeholder: 'Offre, entreprise, profil…', 'aria-label': 'Rechercher dans les documents' }}
+        filtre={(
+          <ActionOnglet cle="filtres" txt={false} icone={ICONES.filtres} title="Filtres"
+            aria-label="Filtres" allume={estOuvert('filtres') || d.nFiltres > 0} />
+        )}
         ajout={{ libelle: 'Créer document', title: 'Créer document', 'aria-haspopup': 'dialog', 'aria-expanded': estOuvert('creer-document'), ...ouvreur('creer-document', () => {
           // Ouvert d'ici, l'onglet propose le genre que montre la galerie
           d.setCreation(genre === 'tous' ? 'cv' : genre);
           if (genre === 'spontanes') d.viderModele();
         }) }}>
-        <ActionOnglet cle="filtres" txt={false} icone={ICONES.filtres} allume={estOuvert('filtres') || d.nFiltres > 0} title="Filtres" aria-label="Filtres" />
         <ActionOnglet cle="reglages" txt={false} icone={ICONES.reglages} title="Réglages" aria-label="Réglages" />
       </BarreOutils>
       <div className="types-d">
@@ -512,13 +514,10 @@ function Galerie({ d }: { d: Documents }) {
           </>
         )}
       </div>
-      {nChoisies > 0 && (
-        <div className="bande-sel" role="group" aria-label="Sélection">
-          <span className="bs-n">{nombre(nChoisies)} sélectionnée{nChoisies > 1 ? 's' : ''}</span>
-          <Action rouge icone={ICONES.supprimer} aria-haspopup="dialog" onClick={() => setConfirmer(true)}>Supprimer</Action>
-          <BoutonFermer titre="Tout désélectionner" onClick={() => d.setSelection({ tout: false, ids: new Set() })} />
-        </div>
-      )}
+      <BarreSelection n={nChoisies} feminin toutes={toutes}
+        toutSelectionner={() => d.setSelection({ tout: true, ids: new Set() })}
+        vider={() => d.setSelection({ tout: false, ids: new Set() })}
+        supprimer={{ 'aria-haspopup': 'dialog', onClick: () => setConfirmer(true) }} />
       {confirmer && nChoisies > 0 && (
         <Confirmer question={`Supprimer ${nChoisies} pièce${nChoisies > 1 ? 's' : ''} ?`} action="Supprimer"
           detail={tout ? 'Les fichiers partent ; une candidature déjà envoyée reste.'

@@ -14,6 +14,7 @@ import { dateUtc, dollars, dureeOuTiret, jourEtHeure, jourMoisIso, libelleSource
 import { ICONES } from '../elements/icones';
 import { NOM_LAPIS } from '../pages/liste';
 import { Menu, useMenu } from '../elements/Menu';
+import { Outdated } from '../elements/Outdated';
 import { AjoutCompetence, comparable, initialesDe, type DemandeAjout } from './FicheEntreprise';
 import { LienIllusion } from './LienIllusion';
 
@@ -22,6 +23,7 @@ type Offre = {
   cle: string; titre: string; entreprise_brute: string; entreprise_siren: string | null; site_entreprise: string | null;
   lieu: string; dept: string; contrat: string; source: string; url: string; apply_url: string; publiee_le: string;
   rattachement: string; vue_le: string; etape: string; langue: string; metiers: string[];
+  fermee_le?: string | null;
 };
 type Envoi = {
   id: number; statut: string; date: string; profil_candidature: string; profil_recherche: string; cv: string; lettre_txt: string;
@@ -455,7 +457,10 @@ function CorpsFiche({ cle, ouvrirEntreprise, ajouterAuProfil }: {
           <div><dt className="lib-champ">Lieu</dt><dd>{[o.lieu, o.dept && `(${o.dept})`].filter(Boolean).join(' ') || '—'}</dd></div>
           <div><dt className="lib-champ">Contrat</dt><dd>{o.contrat || '—'}</dd></div>
           <div><dt className="lib-champ">Source</dt><dd>{libelleSource(o.source)}</dd></div>
-          <div><dt className="lib-champ">Publiée</dt><dd>{jourMoisIso(o.publiee_le)}</dd></div>
+          <div>
+            <dt className="lib-champ">Publiée</dt>
+            <dd>{jourMoisIso(o.publiee_le)}<Outdated fermee={o.fermee_le} /></dd>
+          </div>
         </dl>
         <ol className="pas-fo" aria-label="Parcours">
           {PAS.map(([libelle, teinte], k) => (

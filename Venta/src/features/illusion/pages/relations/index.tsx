@@ -8,7 +8,7 @@ import { Fenetre, usePanneau } from '../../dock/Dock';
 import { AuPied, Confirmer, Panneau, type Elements, type Onglet } from '../../dock/Panneau';
 import type { ProprietesPage } from '../liste';
 import { useEchap, useGeste } from '../commun';
-import { Action } from '../../elements/Action';
+import { Action, Repli } from '../../elements/Action';
 import { useOuvreur } from '../../elements/Groupes';
 import { Champ, Interrupteur, SectionFiche, LIMITES } from '../../elements/Champ';
 import { ICONES } from '../../elements/icones';
@@ -273,8 +273,9 @@ function Nuage({ donnees, avis, dire, relire }: ProprietesNuage) {
           }} />
           <Action icone={ICONES.contacts} txt title="Les personnes que LAPIS a trouvées chez les employeurs visés" disabled={occupe} onClick={() => void importer(() => appeler('/relations/importer/lapis', { methode: 'POST' }), 'LAPIS')}>Importer depuis LAPIS
           </Action>
-          <Action plein iconeApres={ICONES.plus_pages} aria-haspopup="dialog" aria-expanded={estOuvert('neuve')} {...ouvreur('neuve')}>
-            Nouvelle personne
+          <Action plein iconeApres={ICONES.plus_pages} title="Nouvelle personne"
+            aria-haspopup="dialog" aria-expanded={estOuvert('neuve')} {...ouvreur('neuve')}>
+            <Repli libelle="Nouvelle personne" />
           </Action>
         </div>
       </div>

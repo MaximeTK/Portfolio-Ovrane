@@ -5,7 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, 
 import { appeler } from '../../api';
 import { repris, useGarder } from '../../stockage';
 import { Fenetre, usePanneau, type ArbreDepart } from '../../dock/Dock';
-import { AuPied, BoutonFermer, Confirmer, Panneau, type Elements, type Onglet } from '../../dock/Panneau';
+import { AuPied, Confirmer, Panneau, type Elements, type Onglet } from '../../dock/Panneau';
 import { PageDock } from '../../activite/PageDock';
 import { useSondage } from '../../activite/sondage';
 import {
@@ -18,9 +18,9 @@ import { useEchap, useEnvoiPose, useGeste, useLecture, useParametresOuverts } fr
 import type { ProprietesPage } from '../liste';
 import { initialesDe, sansProtocole } from '../../partage/FicheEntreprise';
 import { LienIllusion } from '../../partage/LienIllusion';
-import { Action, ActionSupprimer } from '../../elements/Action';
+import { Action } from '../../elements/Action';
 import { useAvis, type Dire } from '../../elements/Avis';
-import { BarreOutils } from '../../elements/BarreOutils';
+import { BarreOutils, BarreSelection } from '../../elements/BarreOutils';
 import { ouvrable, useCoches } from '../../elements/Case';
 import { ChampListe, ChampSaisie, LIMITES, OptionsModele, SectionFiche } from '../../elements/Champ';
 import { deplacer, moitieAvant } from '../../elements/glisser';
@@ -556,22 +556,22 @@ function Jobboards({ admin }: { admin: boolean }) {
             </button>
           ))}
         </div>
-        {n > 0 && (
-          <div className="bande-sel" role="group" aria-label="Sélection">
-            <span className="bs-n">{n} sélectionné{n > 1 ? 's' : ''}</span>
-            {!toutes && <Action className="bs-tout" onClick={() => cocher(visibles, true)}>Tout sélectionner</Action>}
-            {surMes ? (
-              <ActionSupprimer n={n} title={`Supprimer ${n} jobboard(s)`} aria-haspopup="dialog" onClick={() => setSuppression({ quoi: 'mes', uids: [...choix] })} />
-            ) : (
-              <>
-                <Action icone={ICONES.oeil} onClick={() => masquerComptes([...choix], !surMasques)}>{surMasques ? 'Afficher' : 'Masquer'}</Action>
-                <Action rouge icone={ICONES.supprimer} disabled={!retireur} title={retireur ? `Retirer ${n} compte(s) d'Ovrane` : AIDE_SANS_PONT} aria-haspopup="dialog"
-                  onClick={() => setSuppression({ quoi: 'comptes', uids: [...choix] })}><span><span className="txt">Retirer </span>({n})</span></Action>
-              </>
-            )}
-            <BoutonFermer titre="Tout désélectionner" onClick={() => (surMes ? setChoixMes : setChoixComptes)(new Set())} />
-          </div>
-        )}
+        <BarreSelection n={n} toutes={toutes} toutSelectionner={() => cocher(visibles, true)}
+          vider={() => (surMes ? setChoixMes : setChoixComptes)(new Set())}
+          supprimer={surMes ? {
+            title: `Supprimer ${n} jobboard(s)`, 'aria-haspopup': 'dialog',
+            onClick: () => setSuppression({ quoi: 'mes', uids: [...choix] }),
+          } : {
+            libelle: 'Retirer', disabled: !retireur, 'aria-haspopup': 'dialog',
+            title: retireur ? `Retirer ${n} compte(s) d'Ovrane` : AIDE_SANS_PONT,
+            onClick: () => setSuppression({ quoi: 'comptes', uids: [...choix] }),
+          }}>
+          {!surMes && (
+            <Action icone={ICONES.oeil} onClick={() => masquerComptes([...choix], !surMasques)}>
+              {surMasques ? 'Afficher' : 'Masquer'}
+            </Action>
+          )}
+        </BarreSelection>
         {suppression && (
           <Confirmer question={suppression.quoi === 'comptes' ? RETRAIT[suppression.uids.length > 1 ? 'plusieurs' : 'un'][0] : `Supprimer ${suppression.uids.length > 1 ? `${suppression.uids.length} jobboards` : 'ce jobboard'} ?`}
             detail={suppression.quoi === 'comptes' ? RETRAIT[suppression.uids.length > 1 ? 'plusieurs' : 'un'][1] : 'Ils ne seront plus fouillés pour vous.'}

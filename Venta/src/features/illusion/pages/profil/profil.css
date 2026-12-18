@@ -3,10 +3,6 @@
 .ov [data-fen=profils] .filtres-p{padding:0 8px}
 /* Teinte d'un profil : complet, à confirmer, non exploitable */
 .ov .p-ok{--t:var(--ok)}.ov .p-ac{--t:var(--attente)}.ov .p-ko{--t:var(--erreur)}
-/* Sélection : le compte, Supprimer, puis la croix qui la vide */
-.ov [data-fen=profils] .bande-sel{flex:none;display:flex;align-items:center;gap:4px;min-height:52px;padding:4px 6px 4px 16px;border-bottom:1px solid var(--filet);background:var(--surface-basse);box-shadow:inset 2px 0 0 var(--primaire);font-size:.875rem;color:var(--texte)}
-.ov [data-fen=profils] .bande-sel .bs-n{margin-right:12px}
-.ov [data-fen=profils] .bande-sel>.f-btn{margin-left:auto}
 
 /* Liste : les alertes en tête, puis les cartes l'une sous l'autre */
 .ov [data-fen=profils] .liste-p{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;padding:14px 16px 20px}

@@ -108,33 +108,6 @@ export function MenuTenu({ ouvert, basculer, fermer, ...filtre }: ProprietesFilt
   return <FiltreEtMenu hote={hote} ouvert={ouvert} basculer={basculer} fermer={fermer} {...filtre} />;
 }
 
-// Un choix d'un menu à cases : `classe` porte sa teinte
-type ChoixCoche = { cle: string; libelle: string; classe?: string; disabled?: boolean };
-
-// Plusieurs choix à la fois : chaque ligne, un carré puis son libellé
-export function MenuCoches({ lib, valeur, titre = lib, choix, coches, basculer }: {
-  lib: string; valeur: ReactNode; titre?: string; choix: ChoixCoche[]; coches: string[];
-  basculer: (cle: string) => void;
-}) {
-  const { ouvert, setOuvert, hote } = useMenu(true);
-  return (
-    <div ref={hote} className="menu-hote menu-coches">
-      <BoutonFiltre lib={lib} valeur={valeur} actif={coches.length > 0} aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)} />
-      {ouvert && (
-        <Menu role="listbox" aria-multiselectable="true" aria-label={titre}>
-          <div className="menu-liste">
-            {choix.map((c) => (
-              <OptionMenu key={c.cle} actif={coches.includes(c.cle)} className={c.classe} disabled={c.disabled} onClick={() => basculer(c.cle)}>
-                <span className="carre-m" aria-hidden="true" />{c.libelle}
-              </OptionMenu>
-            ))}
-          </div>
-        </Menu>
-      )}
-    </div>
-  );
-}
-
 // Les options d'une page en choix de menu : un compte négatif ne s'affiche pas
 export const choixDe = (options: { valeur: string; nom: string; compte: number }[]): ChoixMenu[] =>
   options.map((o) => ({ cle: o.valeur, libelle: o.nom, n: o.compte >= 0 ? o.compte : undefined }));
