@@ -658,7 +658,7 @@ function PanneauAppels({ admin, offres, version, dire, relire, connue, oublier, 
   const ouverts = vues[0].objets;
   const { appel } = useDirect();
   const logiciel = useModeLogiciel();
-  const reglages = useOngletReglages(estOuvert('admin'), fermer, dire);
+  const reglages = useOngletReglages(estOuvert('admin'));
   const [nouvel, accord] = useOngletNouvel(offres, () => {
     ouvrir('direct');
     void relire();
@@ -832,48 +832,40 @@ function PiedDirect({ erreur, numero, dire, relire }: { erreur: boolean; numero:
 }
 
 // Réglages Appels de l'admin, comme dans Offres : le modèle de l'analyse.
-function useOngletReglages(actif: boolean, fermer: () => void, dire: Dire): Onglet {
+function useOngletReglages(actif: boolean): Onglet {
   // Réglages gardés d'une visite à l'autre, relus à l'ouverture.
   const [lus, setLus] = useState(() => repris<Parametres | null>('appels:reglages', null));
   const [modele, setModele] = useState(() => lus?.ruby_modele ?? '');
   useGarder('appels', { reglages: lus });
   const [erreur, setErreur] = useState('');
-  const { occupe, geste } = useGeste(setErreur);
+  const { geste } = useGeste(setErreur);
   const prendre = (p: Parametres) => {
     setLus(p);
     setModele(p.ruby_modele);
   };
   useParametresOuverts<Parametres>(actif, prendre, setErreur);
-  const serveur = lus && modele !== lus.ruby_modele ? { ruby_modele: modele } : {};
-  const enregistrer = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!Object.keys(serveur).length) return;
-    return geste(async () => {
-      prendre(await appeler<Parametres>('/parametres', { methode: 'PUT', corps: serveur }));
+  // Un modèle choisi s'enregistre aussitôt
+  const choisir = (ruby_modele: string) => {
+    setModele(ruby_modele);
+    void geste(async () => {
+      prendre(await appeler<Parametres>('/parametres', { methode: 'PUT', corps: { ruby_modele } }));
       setErreur('');
-      dire('Réglages des appels enregistrés.');
     });
   };
   return {
     cle: 'admin', titre: 'Admin', label: 'Administration de la page Appels', admin: true, groupe: 'reglages',
     corps: (
-      <form id="reglages-appels-admin" className="ruby-f" aria-label="Réglages du serveur" onSubmit={enregistrer}>
+      <form id="reglages-appels-admin" className="ruby-f" aria-label="Réglages du serveur" onSubmit={(e) => e.preventDefault()}>
         {erreur && <p className="avis-f erreur" role="alert">{erreur}</p>}
         {!lus && !erreur && <p className="texte-f">Lecture des réglages…</p>}
         {lus && (
           <SectionFiche titre="Serveur">
-            <ChampListe id="ruby-modele" libelle="Modèle de l'analyse" aide="Celui qui lit la transcription et en tire le résumé, les questions, les engagements et ce qu'il reste à faire. Vide : celui des mails." value={modele} onChange={(e) => setModele(e.target.value)}>
+            <ChampListe id="ruby-modele" libelle="Modèle de l'analyse" aide="Celui qui lit la transcription et en tire le résumé, les questions, les engagements et ce qu'il reste à faire. Vide : celui des mails." value={modele} onChange={(e) => choisir(e.target.value)}>
               <OptionsModele modeles={lus.modeles ?? []} vide="— celui des mails —" valeur={modele} />
             </ChampListe>
           </SectionFiche>
         )}
       </form>
-    ),
-    pied: (
-      <>
-        <Action onClick={() => { if (lus) setModele(lus.ruby_modele); fermer(); }}>Annuler</Action>
-        <Action plein className="enregistrer" type="submit" form="reglages-appels-admin" disabled={!Object.keys(serveur).length || occupe}>Enregistrer</Action>
-      </>
     ),
   };
 }

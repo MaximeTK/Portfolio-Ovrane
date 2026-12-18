@@ -9,7 +9,7 @@ import { AuPied, Confirmer, MarqueAdmin, type Onglet } from '../../dock/Panneau'
 import { initialesDe } from '../../partage/FicheEntreprise';
 import { LienIllusion } from '../../partage/LienIllusion';
 import { aOublier, creerAbonnes, repris, useGarder } from '../../stockage';
-import { useGeste, useParametresOuverts, duree } from '../commun';
+import { useEnvoiPose, useGeste, useParametresOuverts, duree } from '../commun';
 import { Action } from '../../elements/Action';
 import type { Dire } from '../../elements/Avis';
 import { Champ, Interrupteur, ChampSaisie, ChampZone, ChampListe, LibelleValeur, OptionsModele, SectionFiche, LIMITES } from '../../elements/Champ';
@@ -980,13 +980,13 @@ const DU_SERVEUR = ['mail_modele'];
 // La boîte que mène l'onglet Admin, et ce qu'un vidage remet à zéro
 type BoiteAdmin = { ecoute: boolean; etape: string; total: number; relire: () => void; apresVidage: () => void };
 
-export function useOngletReglages({ actif, fermer, dire, boite }: {
-  actif: boolean; fermer: () => void; dire: Dire; boite: BoiteAdmin;
+export function useOngletReglages({ actif, dire, boite }: {
+  actif: boolean; dire: Dire; boite: BoiteAdmin;
 }): { onglet: Onglet; admin: Onglet } {
   const [lus, setLus] = useState<ParametresMails | null>(null);
   const [valeurs, setValeurs] = useState<Record<string, unknown>>({});
   const [erreur, setErreur] = useState('');
-  const { occupe, geste } = useGeste(setErreur);
+  const { geste } = useGeste(setErreur);
   const [vider, setVider] = useState(false);
   const { occupe: agit, geste: gesteBoite } = useGeste((t) => dire(t, true));
   useParametresOuverts<ParametresMails>(actif, (p) => {
@@ -1004,30 +1004,24 @@ export function useOngletReglages({ actif, fermer, dire, boite }: {
     return v === '' && (cle === 'mail_timeout_secondes' || cle === 'mail_relance_jours') ? 0 : v;
   };
   const changesDe = (liste: string[]) => (lus ? liste.filter((c) => JSON.stringify(envoi(c)) !== JSON.stringify(lus[c])) : []);
-  // Chaque formulaire envoie ses champs ; l'autre garde sa saisie
-  const reprendre = (liste: string[], de: Record<string, unknown>) => setValeurs((v) => ({ ...v, ...Object.fromEntries(liste.map((c) => [c, de[c]])) }));
-  const enregistrer = (liste: string[]) => (e: React.FormEvent) => {
-    e.preventDefault();
-    const changes = changesDe(liste);
-    if (!changes.length) return;
-    return geste(async () => {
-      const r = await appeler<ParametresMails & { rejeu_mails?: number }>('/parametres', { methode: 'PUT', corps: Object.fromEntries(changes.map((c) => [c, envoi(c)])) });
-      setLus(r);
-      reprendre(liste, r);
-      setErreur('');
-      dire(`Réglages des mails enregistrés${r.rejeu_mails ? ` — ${r.rejeu_mails} mail(s) réétiqueté(s) par mots-clés` : ''}.`);
-    });
-  };
+  // Chaque changement s'enregistre seul ; un nombre vide ou sous son minimum attend
+  const changes = changesDe([...DU_COMPTE, ...DU_SERVEUR]);
+  const pret = valeurs.mail_relance_jours !== '' && Number(valeurs.mail_timeout_secondes) >= 30;
+  const corps = Object.fromEntries(changes.map((c) => [c, envoi(c)]));
+  useEnvoiPose(pret && changes.length ? JSON.stringify(corps) : '', () => geste(async () => {
+    const r = await appeler<ParametresMails>('/parametres', { methode: 'PUT', corps });
+    setLus(r);
+    // Ce qui a changé pendant l'envoi garde sa saisie
+    setValeurs((v) => ({ ...v, ...Object.fromEntries(changes
+      .filter((c) => JSON.stringify(v[c]) === JSON.stringify(valeurs[c]))
+      .map((c) => [c, r[c]])) }));
+    setErreur('');
+  }));
+  const soumettre = (e: React.FormEvent) => e.preventDefault();
   const etat = (
     <>
       {erreur && <p className="avis-f erreur" role="alert">{erreur}</p>}
       {!lus && !erreur && <p className="texte-f">Lecture des réglages…</p>}
-    </>
-  );
-  const pied = (liste: string[], form: string) => (
-    <>
-      <Action onClick={() => { if (lus) reprendre(liste, lus); fermer(); }}>Annuler</Action>
-      <Action plein className="enregistrer" type="submit" form={form} disabled={!changesDe(liste).length || occupe}>Enregistrer</Action>
     </>
   );
   // Gestes de l'admin sur la boîte : écoute, rattachement, vidage
@@ -1060,7 +1054,7 @@ export function useOngletReglages({ actif, fermer, dire, boite }: {
     onglet: {
       cle: 'reglages', titre: 'Réglages · Mails', label: 'Réglages · Mails', groupe: 'reglages',
       corps: (
-        <form id="reglages-mails" aria-label="Réglages · Mails" onSubmit={enregistrer(DU_COMPTE)}>
+        <form id="reglages-mails" aria-label="Réglages · Mails" onSubmit={soumettre}>
           {etat}
           {lus && (
             <>
@@ -1095,7 +1089,6 @@ export function useOngletReglages({ actif, fermer, dire, boite }: {
           )}
         </form>
       ),
-      pied: pied(DU_COMPTE, 'reglages-mails'),
     },
     // L'admin a son onglet, comme dans Offres : gestes sur la boîte et modèle
     admin: {
@@ -1117,7 +1110,7 @@ export function useOngletReglages({ actif, fermer, dire, boite }: {
               <ActionOnglet cle="executer" txt={false} icone={ICONES.executer_mails} title="Lancer la brique Mail à la main">Exécuter</ActionOnglet>
             </div>
           </div>
-          <form id="reglages-mails-admin" aria-label="Réglages du serveur" onSubmit={enregistrer(DU_SERVEUR)}>
+          <form id="reglages-mails-admin" aria-label="Réglages du serveur" onSubmit={soumettre}>
             {etat}
             {lus && (
               <SectionFiche titre="Serveur">
@@ -1130,7 +1123,6 @@ export function useOngletReglages({ actif, fermer, dire, boite }: {
           </form>
         </>
       ),
-      pied: pied(DU_SERVEUR, 'reglages-mails-admin'),
     },
   };
 }

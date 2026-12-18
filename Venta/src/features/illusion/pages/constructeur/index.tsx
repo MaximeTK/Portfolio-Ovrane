@@ -4,12 +4,12 @@ import './constructeur.css';
 import { useEffect, useState } from 'react';
 import { appeler } from '../../api';
 import { repris, useGarder } from '../../stockage';
+import { useEnvoiPose } from '../commun';
 
 import { Fenetre } from '../../dock/Dock';
 import { Confirmer, MarqueAdmin } from '../../dock/Panneau';
 import type { ProprietesPage } from '../liste';
 import { Couleurs, FONDS, ListeFichiers, poids, useAvis, useFichiers, type Fichier } from '../documents/commun';
-import { Action } from '../../elements/Action';
 import { Champ, ChampListe } from '../../elements/Champ';
 import { message } from '../../elements/format';
 import { PageDock } from '../../activite/PageDock';
@@ -59,14 +59,19 @@ function Elements() {
     appeler<Reglages>('/parametres').then(poser).catch((e) => dire(message(e), true));
   }, [dire]);
   const change = !!reglages && (fond !== reglages.constructeur_fond || JSON.stringify(palette) !== JSON.stringify(reglages.constructeur_palette));
+  // Chaque changement s'enregistre seul ; ce qui change pendant l'envoi reste
   const enregistrer = async () => {
+    const envoi = { constructeur_fond: fond, constructeur_palette: palette };
     try {
-      poser(await appeler<Reglages>('/parametres', { methode: 'PUT', corps: { constructeur_fond: fond, constructeur_palette: palette } }));
-      dire('Réglages enregistrés — les prochains CV les reprennent.');
+      const r = await appeler<Reglages>('/parametres', { methode: 'PUT', corps: envoi });
+      setReglages(r);
+      setFond((f) => (f === envoi.constructeur_fond ? r.constructeur_fond : f));
+      setPalette((p) => (p === envoi.constructeur_palette ? r.constructeur_palette : p));
     } catch (e) {
       dire(`Enregistrement refusé : ${message(e)}`, true);
     }
   };
+  useEnvoiPose(change ? JSON.stringify([fond, palette]) : '', enregistrer);
   const supprimer = async () => {
     if (!aSupprimer) return;
     await gestions[aSupprimer.sorte].supprimer(aSupprimer.f.nom);
@@ -75,19 +80,10 @@ function Elements() {
   const compte = (s: (typeof SORTES)[number]) => gestions[s.cle].fichiers?.length ?? 0;
 
   return (
-    <Fenetre id="elements" as="div" className="docs-constructeur" aria-label="Éléments des CV" titrePrise="Glisser pour détacher les éléments des CV"
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && (e.target as HTMLElement).id === 'c-fond' && change) void enregistrer();
-      }}>
+    <Fenetre id="elements" as="div" className="docs-constructeur" aria-label="Éléments des CV" titrePrise="Glisser pour détacher les éléments des CV">
       <div className="outils">
         <p className="resume"><b>Éléments des CV, pour tous les comptes</b>
           <span>{SORTES.map((s) => pluriel(compte(s), s.mot)).join(' · ')} · la galerie est dans Documents</span></p>
-        <span className="espace" />
-        <div className="actions" role="group" aria-label="Actions">
-          <Action plein className="enregistrer" disabled={!change} title={change ? undefined : "Rien n'a changé"} onClick={() => void enregistrer()}>
-            Enregistrer
-          </Action>
-        </div>
       </div>
       {aSupprimer && (
         <Confirmer question={`Supprimer ${aSupprimer.f.nom} ?`} admin action="Supprimer"

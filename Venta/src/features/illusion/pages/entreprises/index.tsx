@@ -6,7 +6,7 @@ import { repris, useGarder } from '../../stockage';
 import { usePanneau } from '../../dock/Dock';
 import type { ProprietesPage } from '../liste';
 import { FLECHE } from '../../partage/FicheEntreprise';
-import { PageFiches, useEtatFiches, CorpsAtelier, CorpsDejaBase, CorpsReglages, Lots, PiedAtelier, PiedDejaBase, PiedReglages, arbreFiches, useAtelier, useBriques, useReglages, type ChampReglage, type Lot } from '../collecte/fiches';
+import { PageFiches, useEtatFiches, CorpsAtelier, CorpsDejaBase, CorpsReglages, Lots, PiedAtelier, PiedDejaBase, arbreFiches, useAtelier, useBriques, useReglages, type ChampReglage, type Lot } from '../collecte/fiches';
 import { useGeste } from '../commun';
 import { Action } from '../../elements/Action';
 import type { Dire } from '../../elements/Avis';
@@ -190,7 +190,7 @@ export default function PageEntreprises({ compte }: ProprietesPage) {
             </div>
           </div>
         ) },
-        { cle: 'reglages', titre: 'Réglages', label: 'Réglages · Entreprises', admin: true, groupe: 'admin', pied: <PiedReglages r={reglages} />, corps: (
+        { cle: 'reglages', titre: 'Réglages', label: 'Réglages · Entreprises', admin: true, groupe: 'admin', corps: (
           <>
             <SectionFiche titre="Collecte Sirene"><CorpsReglages champs={COLLECTE} r={reglages} aide={prochaine} /></SectionFiche>
             <SectionFiche titre="Parser"><CorpsReglages champs={PARSER} r={reglages} /></SectionFiche>

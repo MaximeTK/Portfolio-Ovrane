@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { appeler, telecharger } from '../../api';
 import { usePanneau, useVues } from '../../dock/Dock';
 import { AuPied, Confirmer, MarqueAdmin, Panneau, type Elements, type Onglet } from '../../dock/Panneau';
@@ -8,7 +8,7 @@ import { initialesDe } from '../../partage/FicheEntreprise';
 import { ongletAjoutCompetence, ongletFicheOffre, type DemandeAjout } from '../../partage/FicheOffre';
 import { ApercuPage, Couleurs, FONDS, ListeFichiers, RELAIS, court, poids, useFichiers, type Fichier } from './commun';
 import { MODELE_VIDE, VIDES, clePiece, etatPiece, type Documents, type Filtres, type Formulaire, type Genre, type Modele, type NomAtelier, type Parametres, type Production } from './index';
-import { duree } from '../commun';
+import { duree, useEnvoiPose } from '../commun';
 import { Action } from '../../elements/Action';
 import { Champ, Interrupteur, ChampSaisie, ChampListe, ChampZone, SectionFiche, LibelleValeur, LIMITES } from '../../elements/Champ';
 import { ChoixCherche } from '../../elements/Menu';
@@ -337,6 +337,11 @@ function useOngletFabrication(d: Documents, nom: NomAtelier): Pick<Onglet, 'corp
   };
 }
 
+// Le réglage du serveur derrière chaque champ du brouillon
+const CHAMPS_DOCUMENTS = {
+  fond: 'constructeur_fond', palette: 'constructeur_palette', modele: 'constructeur_modele',
+  prompt: 'constructeur_prompt_lettre', notes: 'constructeur_notes_lettre' } as const;
+
 // Réglages de tous les CV et lettres ; les renforts partent aussitôt
 function useOngletReglages(d: Documents, actif: boolean, actifAdmin: boolean): { onglet: Onglet; admin: Onglet } {
   const p = d.parametres;
@@ -345,17 +350,25 @@ function useOngletReglages(d: Documents, actif: boolean, actifAdmin: boolean): {
   const [brouillon, setBrouillon] = useState(depart);
   const [aSupprimer, setASupprimer] = useState<Fichier | null>(null);
   const pieces = useFichiers('/pieces-lettre', d.dire, actif, 'documents');
+  const envoye = useRef<ReturnType<typeof depart> | null>(null);
   useEffect(() => {
-    if (actif || actifAdmin) setBrouillon(depart());
-    // Le brouillon repart des réglages à l'ouverture et à l'enregistrement
+    const parti = envoye.current;
+    envoye.current = null;
+    if (!actif && !actifAdmin) return;
+    // Le brouillon repart des réglages ; ce qui a changé depuis l'envoi reste
+    const lu = depart();
+    setBrouillon((b) => (parti ? { ...lu, ...Object.fromEntries(Object.entries(b)
+      .filter(([k, v]) => v !== parti[k as keyof typeof b])) } : lu));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actif, actifAdmin, p]);
-  // Le modèle se règle dans l'onglet Admin ; chaque onglet envoie ses champs
-  const change = JSON.stringify({ ...brouillon, modele: '' }) !== JSON.stringify({ ...depart(), modele: '' });
-  const changeModele = brouillon.modele !== depart().modele;
-  const enregistrer = () => void d.enregistrer({
-    constructeur_fond: brouillon.fond, constructeur_palette: brouillon.palette, constructeur_prompt_lettre: brouillon.prompt,
-    constructeur_notes_lettre: brouillon.notes,
+  // Chaque changement s'enregistre seul, sans avis
+  const lu = depart();
+  const modifs = Object.fromEntries(Object.entries(CHAMPS_DOCUMENTS)
+    .map(([k, c]) => [c, brouillon[k as keyof typeof lu], lu[k as keyof typeof lu]] as const)
+    .filter(([, v, l]) => JSON.stringify(v) !== JSON.stringify(l)).map(([c, v]) => [c, v]));
+  useEnvoiPose(p && Object.keys(modifs).length ? JSON.stringify(modifs) : '', () => {
+    envoye.current = brouillon;
+    void d.enregistrer(modifs, '');
   });
   const modeles = p?.modeles ?? [];
   const onglet: Onglet = {
@@ -363,9 +376,7 @@ function useOngletReglages(d: Documents, actif: boolean, actifAdmin: boolean): {
     titre: 'Réglages · Documents',
     label: 'Réglages · Documents',
     corps: (
-      <div className="docs-f" onKeyDown={(e) => {
-        if (e.key === 'Enter' && (e.target as HTMLElement).matches('select') && change) enregistrer();
-      }}>
+      <div className="docs-f">
         <SectionFiche titre="CV">
           <div className="grille-2">
             <ChampListe id="rg-fond" titre="Reprend le fond imposé à tous les CV : vide, un tirage différent à chaque CV." libelle="Fond" value={brouillon.fond} onChange={(e) => setBrouillon({ ...brouillon, fond: e.target.value })}>
@@ -394,7 +405,6 @@ function useOngletReglages(d: Documents, actif: boolean, actifAdmin: boolean): {
         </SectionFiche>
       </div>
     ),
-    pied: <Action plein className="enregistrer" disabled={!change} title={change ? undefined : "Rien n'a changé"} onClick={enregistrer}>Enregistrer</Action>,
   };
   // L'admin a son onglet, comme dans Offres : le modèle de la lettre
   return {
@@ -411,7 +421,6 @@ function useOngletReglages(d: Documents, actif: boolean, actifAdmin: boolean): {
           </SectionFiche>
         </div>
       ),
-      pied: <Action plein className="enregistrer" disabled={!changeModele} title={changeModele ? undefined : "Rien n'a changé"} onClick={() => void d.enregistrer({ constructeur_modele: brouillon.modele })}>Enregistrer</Action>,
     },
   };
 }

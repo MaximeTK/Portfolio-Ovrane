@@ -155,7 +155,6 @@
 .ov.trame [data-fen=jobboards] .menu-etat .menu-option{gap:16px}
 .ov.trame [data-fen=jobboards] .menu-etat .compteur{padding:0 6px}
 .ov.trame :is([data-fen=reglages],[data-fen=jobboards],[data-fen=mes-jobboards]) .aide-groupe{padding:12px 16px 0;font-size:.75rem;line-height:1rem;color:var(--texte-2)}
-.ov.trame [data-fen=reglages] .pied-groupe{height:auto;min-height:60px;margin-top:auto;padding:8px 12px 8px 16px;border-top:1px solid var(--filet);font-size:.875rem;color:var(--texte-2)}
 .ov.trame [data-fen=reglages] .reglage-n{min-height:52px;font-size:.875rem;color:var(--texte)}
 .ov.trame [data-fen=reglages] .reglage-n .saisie{width:88px;height:auto}
 .ov.trame [data-fen=reglages] .mots-f .champ>label{gap:8px;font-size:.875rem;color:var(--texte)}

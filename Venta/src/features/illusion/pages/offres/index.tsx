@@ -23,14 +23,15 @@ import { ICONES } from '../../elements/icones';
 import { Outdated } from '../../elements/Outdated';
 import { ouvrable } from '../../elements/Case';
 import { ChampSaisie } from '../../elements/Champ';
-import { ChoixCherche } from '../../elements/Menu';
-import { dateUtc, jourMoisIso, libelleSource, lienSur, message, nomProfil, optionsGroupe } from '../../elements/format';
+import { ChoixCherche, MenuCoches } from '../../elements/Menu';
+import { dateUtc, jourMoisIso, libelleSource, message, nomProfil, optionsGroupe } from '../../elements/format';
 import { PageDock } from '../../activite/PageDock';
 
+// `titre_court` et `lieu_court` : la ligne ; le titre et le lieu entiers restent à la fiche
 type OffreFile = {
-  cle: string; entreprise_brute: string; entreprise_siren: string | null; titre: string; lieu: string; source: string;
-  publiee_le: string; etape: string; langue: string; metiers: string[]; rattachement: string; raison: string;
-  profil_cv: string; cv_auto: boolean; postule_le: string; fermee_le?: string | null;
+  cle: string; entreprise_brute: string; entreprise_siren: string | null; titre: string; titre_court?: string;
+  lieu: string; lieu_court?: string; source: string; publiee_le: string; etape: string; rattachement: string;
+  raison: string; profil_cv: string; cv_auto: boolean; postule_le: string; fermee_le?: string | null;
 };
 // Un menu par colonne : chaque valeur et ses offres sous les autres filtres
 // `totaux` : pour chaque menu, les offres sans son propre filtre
@@ -38,7 +39,10 @@ type Menu = 'sources' | 'profils' | 'entreprises' | 'intitules' | 'lieux';
 type Groupes = Partial<Record<Menu | 'totaux', Record<string, number>>>;
 type Filtres = { source: string; profil: string; entreprise: string; intitule: string; lieu: string; du: string; au: string };
 type ReponseFile = { comptes: Record<string, number>; trouvees?: number; statistiques?: { total: number }; groupes: Groupes; offres: OffreFile[]; total_filtre: number };
-type Ecartee = { cle: string; motif: string; detail: string; source: string; titre: string; entreprise: string; lieu: string; publiee_le: string; url: string };
+type Ecartee = {
+  cle: string; motif: string; detail: string; source: string; titre: string; titre_court?: string;
+  entreprise: string; lieu: string; lieu_court?: string; publiee_le: string;
+};
 type ReponseEcartees = { resume: { par_motif: Record<string, number> }; groupes?: Groupes; offres: Ecartee[]; total_filtre: number };
 type Ligne = OffreFile | Ecartee;
 // Lignes lues par demande au défilement ; lignes rendues au-delà de l'écran
@@ -62,9 +66,11 @@ function retenir<T>(listes: Record<string, T>, cle: string, valeur: T): Record<s
 type Passe = { cle: string; libelle: string; motif?: string; etapes?: string; admin?: boolean };
 // Toute offre à laquelle on ne postule pas : chaque motif, dit sur sa ligne
 const TOUS_MOTIFS = '*';
+// Hors fenêtre se lit à part de la file : coché, il est seul
+const HORS = 'fenetre';
 const PASSES: Passe[] = [
   { cle: '', libelle: 'Total' },
-  { cle: 'fenetre', libelle: 'Hors fenêtre', motif: TOUS_MOTIFS },
+  { cle: HORS, libelle: 'Hors fenêtre', motif: TOUS_MOTIFS },
   { cle: 'SOCLE', libelle: 'Socle', admin: true },
   { cle: 'A_POSTULER', libelle: 'En file' },
   { cle: 'A_LA_MAIN', libelle: 'À faire' },
@@ -78,9 +84,9 @@ const PASSES: Passe[] = [
 ];
 // Étapes de la file déjà comptées sous « Hors fenêtre », jamais en case à part
 const ETAPES_HORS = ['INADAPTEE', 'ECARTEE', 'PERIMEE'];
-// Tuiles du parcours qui ne sont pas une passe du menu
+// Le Total : les étapes de la file ; l'inadaptée n'est qu'hors fenêtre
 const SANS_SOCLE = 'A_POSTULER,A_LA_MAIN,ENVOYEE,ENTRETIEN,A_REPONDRE,REFUS,RELANCEE,' +
-  'INADAPTEE,ECHEC,ECARTEE,PERIMEE';
+  'ECHEC,ECARTEE,PERIMEE';
 // Trouvées : les offres vues au dernier cycle de veille, comptées à part
 const TROUVEES: Passe = { cle: 'TROUVEES', libelle: 'Trouvées' };
 const base = (cle: string) => PASSES.find((p) => p.cle === cle)!;
@@ -97,6 +103,8 @@ const RAISONS: Record<string, string> = {
 };
 const PREFIXE_BANNI = 'terme banni : ';
 const libelleMotif = (m: string) => (m.startsWith(PREFIXE_BANNI) ? `terme banni « ${m.slice(PREFIXE_BANNI.length)} »` : m);
+// Le néon d'un motif : orange l'inadaptée, rouge un terme banni, neutre le reste
+const classeMotif = (m: string) => (m === 'Inadapté' ? 'inad' : m.startsWith(PREFIXE_BANNI) ? 'ech' : 'eca');
 
 // Téléphone, mode fixe : la fiche ouverte prend toute la largeur de la liste
 const TEL = '(max-width: 599px)';
@@ -136,53 +144,45 @@ function Chrono({ iso }: { iso: string }) {
 const pareilles = <P extends { o: object }>(a: P, b: P) =>
   (Object.keys(a) as (keyof P)[]).every((k) => (k === 'o' ? a.o === b.o || JSON.stringify(a.o) === JSON.stringify(b.o) : a[k] === b[k]));
 
-// Une offre : l'hexagone coche, la ligne ouvre sa fiche ; l'étape à droite
-const LigneFile = memo(function LigneFile({ i, o, etape, coche, ouverte, cocher, ouvrirOffre, ouvrirEntreprise }: {
-  i: number; o: OffreFile; etape: string; coche: boolean; ouverte: boolean;
-  cocher: (cle: string, oui: boolean) => void; ouvrirOffre: (cle: string) => void; ouvrirEntreprise: (s: string, cle?: string) => void;
+// Une offre, de la file ou hors fenêtre : l'hexagone coche, la ligne ouvre sa fiche
+// Hors fenêtre : son motif à la place de l'étape, sans profil ni chrono
+const LigneOffre = memo(function LigneOffre({ i, o, etape, coche, ouverte, cocher, ouvrirOffre, ouvrirEntreprise }: {
+  i: number; o: Ligne; etape: string; coche: boolean; ouverte: boolean; cocher: (cle: string, oui: boolean) => void;
+  ouvrirOffre: (cle: string) => void; ouvrirEntreprise: (s: string, cle?: string) => void;
 }) {
-  const metiers = [(o.langue ?? '').toUpperCase(), (o.metiers ?? []).join(', ')].filter(Boolean).join(' · ');
-  const classe = CLASSE_ETAPE[o.etape] ?? 'file';
+  const f = 'etape' in o ? o : null, e = 'etape' in o ? null : o;
+  const entreprise = f ? f.entreprise_brute : e?.entreprise ?? '';
+  const classe = f ? CLASSE_ETAPE[f.etape] ?? 'file' : classeMotif(e?.motif ?? '');
   return (
-    <div data-rang={i} role="button" className={`ligne-o${coche ? ' coche' : ''}${ouverte ? ' ouverte' : ''}`} {...ouvrable('fiche-offre', o.cle, () => ouvrirOffre(o.cle))}
-      aria-label={`${o.titre} chez ${o.entreprise_brute} : ouvrir la fiche de l'offre`}>
+    <div data-rang={i} role="button" className={`ligne-o${coche ? ' coche' : ''}${ouverte ? ' ouverte' : ''}`}
+      {...ouvrable('fiche-offre', o.cle, () => ouvrirOffre(o.cle))} aria-label={`${o.titre} chez ${entreprise} : ouvrir la fiche de l'offre`}>
       <button type="button" role="checkbox" aria-checked={coche} className={`hexa o-${classe}`} title="Sélectionner" aria-label={`Sélectionner ${o.titre}`}
-        onClick={(e) => {
-          e.stopPropagation();
+        onClick={(ev) => {
+          ev.stopPropagation();
           cocher(o.cle, !coche);
         }}>
-        <span className="h-ini">{initialesDe(o.entreprise_brute || o.titre || '?')}</span>{ICONES.coche}
+        <span className="h-ini">{initialesDe(entreprise || o.titre || '?')}</span>{ICONES.coche}
       </button>
-      <span className="o-titre" title={o.titre}>{o.titre || '—'}</span>
-      <span className="o-l2">
-        {o.entreprise_siren ? (
-          <button type="button" className="o-ent" data-ouvre="fiche-entreprise" data-objet={o.entreprise_siren} title="Voir la fiche entreprise"
-            onClick={(e) => {
-              e.stopPropagation();
-              ouvrirEntreprise(o.entreprise_siren!, o.cle);
-            }}>{o.entreprise_brute || '—'}</button>
-        ) : <span className="o-ent" title={RAISONS[o.rattachement] ?? o.rattachement}>{o.entreprise_brute || '—'}</span>}
-        <span className="o-lieu">{o.lieu || '—'}</span>
+      <span className="o-offre">
+        <span className="o-titre" title={o.titre}>{o.titre_court || o.titre || '—'}</span>
+        {f?.entreprise_siren ? (
+          <button type="button" className="o-ent" data-ouvre="fiche-entreprise" data-objet={f.entreprise_siren} title="Voir la fiche entreprise"
+            onClick={(ev) => {
+              ev.stopPropagation();
+              ouvrirEntreprise(f.entreprise_siren!, f.cle);
+            }}>{entreprise || '—'}</button>
+        ) : <span className="o-ent" title={f ? RAISONS[f.rattachement] ?? f.rattachement : entreprise}>{entreprise || '—'}</span>}
       </span>
-      <span className="o-lm">{metiers}</span>
-      <span className="o-profil">{nomProfil(o.profil_cv) || (o.cv_auto ? 'automatique' : '—')}{o.cv_auto && o.profil_cv && <span className="auto">auto</span>}</span>
-      <span className="o-l3"><span className="o-src">{libelleSource(o.source)}</span><span className="o-date">{jourMoisIso(o.publiee_le)}<Outdated fermee={o.fermee_le} /></span></span>
-      <span className={`eo ${CLASSE_ETAPE[o.etape] ?? ''} col-etat`} title={o.raison || undefined}>{etape}</span>
-      {o.postule_le && <span className="o-chrono" title="Temps écoulé depuis l'envoi : jours:heures:minutes:secondes"><Chrono iso={o.postule_le} /></span>}
-    </div>
-  );
-}, pareilles);
-
-// Une écartée : rien à cocher ni à ouvrir, son motif et l'annonce
-const LigneEcartee = memo(function LigneEcartee({ i, o }: { i: number; o: Ecartee }) {
-  return (
-    <div data-rang={i} className="ligne-o">
-      <span className="hexa o-eca carre" aria-hidden="true"><span className="h-ini">{initialesDe(o.entreprise || o.titre || '?')}</span></span>
-      <span className="o-titre" title={o.titre}>{o.titre || '—'}</span>
-      <span className="o-l2"><span className="o-ent" title={o.entreprise}>{o.entreprise || '—'}</span><span className="o-lieu">{o.lieu || '—'}</span></span>
-      <span className="o-l3"><span className="o-src">{libelleSource(o.source)}</span><span className="o-date">{jourMoisIso(o.publiee_le)}</span></span>
-      <span className="motif col-etat" title={o.detail || undefined}>{libelleMotif(o.motif)}</span>
-      {lienSur(o.url) ? <a className="lien-d o-voir" href={lienSur(o.url)} target="_blank" rel="noopener noreferrer" aria-label={`Voir l'offre ${o.titre}`}>voir</a> : null}
+      <span className="o-meta">
+        <span className="o-date">{jourMoisIso(o.publiee_le)}{f && <Outdated fermee={f.fermee_le} />}</span>
+        <span className="o-lieu" title={o.lieu || undefined}>{o.lieu_court || o.lieu || '—'}</span>
+        <span className="o-src">{libelleSource(o.source)}</span>
+      </span>
+      {f && <span className="o-profil">{nomProfil(f.profil_cv) || (f.cv_auto ? 'automatique' : '—')}</span>}
+      <span className="o-etat col-etat">
+        <span className={`eo ${f ? CLASSE_ETAPE[f.etape] ?? '' : classe}`} title={(f ? f.raison : e?.detail) || undefined}>{etape}</span>
+        {f?.postule_le && <span className="o-chrono" title="Temps écoulé depuis l'envoi : jours:heures:minutes:secondes"><Chrono iso={f.postule_le} /></span>}
+      </span>
     </div>
   );
 }, pareilles);
@@ -204,6 +204,8 @@ function Tableau({ plage, hauteurVue, motif, total, lue, lues, lireTranche, pass
   const mesurer = useCallback(() => {
     const el = liste.current?.parentElement;
     if (!el) return;
+    // Sa barre de défilement rétrécit les lignes : la tête des colonnes la suit
+    el.parentElement?.style.setProperty('--gouttiere', `${el.offsetWidth - el.clientWidth}px`);
     // Un rendu par PAS lignes franchies, pas un par pixel défilé
     const rang = Math.floor(el.scrollTop / hauteur), haut = el.clientHeight;
     setEcran((v) => (Math.abs(v.rang - rang) < PAS && v.haut === haut ? v : { haut, rang }));
@@ -251,10 +253,10 @@ function Tableau({ plage, hauteurVue, motif, total, lue, lues, lireTranche, pass
         const o = ligneDe(i);
         // Une tranche pas encore arrivée : des lignes vides de même hauteur
         if (!o) return <div key={`attente-${i}`} className="ligne-o attente" aria-hidden="true" style={{ height: hauteur }} />;
-        if (motif) return <LigneEcartee key={`${i}|${o.cle}`} i={i} o={o as Ecartee} />;
-        const f = o as OffreFile;
+        const etape = !('etape' in o) ? libelleMotif(o.motif)
+          : passes.find((p) => p.cle === o.etape)?.libelle ?? (o.etape === 'PERIMEE' ? 'Hors délai' : o.etape);
         return (
-          <LigneFile key={`${i}|${f.cle}`} i={i} o={f} etape={passes.find((p) => p.cle === f.etape)?.libelle ?? (f.etape === 'PERIMEE' ? 'Hors délai' : f.etape)} coche={cochee(f.cle)} ouverte={ouverte(f.cle)}
+          <LigneOffre key={`${i}|${o.cle}`} i={i} o={o} etape={etape} coche={cochee(o.cle)} ouverte={ouverte(o.cle)}
             cocher={cocher} ouvrirOffre={ouvrirOffre} ouvrirEntreprise={ouvrirEntreprise} />
         );
       })}
@@ -288,7 +290,10 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
   const [incomplet, setIncomplet] = useState<Incomplet | null>(null);
   const { occupe, geste } = useGeste((t) => dire(t, true));
   // Ce qui a été lu et choisi reste d'une visite à l'autre, relu en arrière-plan
-  const [passe, setPasse] = useState(() => etape ?? repris('offres:passe', ''));
+  // `etats` : les états cochés au menu ; aucun, le Total
+  const [etats, setEtats] = useState<string[]>(() => (etape ? [etape] : repris<string[]>('offres:etats', [])));
+  // Le menu suit chaque clic ; la liste ne change qu'une fois l'ancienne effacée
+  const [coches, setCoches] = useState(etats);
   const [filtres, setFiltres] = useState<Filtres>(() => {
     // Seuls les filtres connus se reprennent ; l'ancien « depuis » devient « du »
     const { depuis, source = '', profil = '', entreprise = '', intitule = '', lieu = '', du = depuis ?? '', au = '' } =
@@ -301,7 +306,7 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
   // Chaque liste lue garde sa première tranche et les suivantes, par adresse
   const [premieres, setPremieres] = useState(() => repris<Record<string, ReponseFile | ReponseEcartees>>('offres:premieres', {}));
   const [tranches, setTranches] = useState(() => repris<Record<string, Record<number, Ligne[]>>>('offres:tranches', {}));
-  useGarder('offres', { passe, filtres, q, file, ecartees, premieres, tranches }, true);
+  useGarder('offres', { etats, filtres, q, file, ecartees, premieres, tranches }, true);
   // La recherche part 300 ms après la dernière frappe
   const [saisie, setSaisie] = useState(q);
   useEffect(() => {
@@ -319,30 +324,18 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
 
   // Sous un profil, les étapes seules ; un motif imprévu a sa passe
   const groupeActif = !!filtres.profil;
-  const parMotif = ecartees?.resume.par_motif ?? {};
   const passes: Passe[] = [
-    { ...PASSES[0], etapes: admin ? undefined : SANS_SOCLE },
+    { ...PASSES[0], etapes: admin ? `SOCLE,${SANS_SOCLE}` : SANS_SOCLE },
     ...PASSES.slice(1).filter((p) => (admin || !p.admin) && (!groupeActif || !p.motif)),
     ...Object.keys(file?.comptes ?? {}).filter((e) => !ETAPES_HORS.includes(e) && !PASSES.some((p) => p.cle === e))
       .map((e) => ({ cle: e, libelle: e })),
   ];
-  const compte = (p: Passe): number => {
-    if (p.motif) {
-      const motifs = p.motif.split('|');
-      return Object.entries(parMotif).filter(([m]) => p.motif === TOUS_MOTIFS || motifs.some((x) => m.startsWith(x)))
-        .reduce((n, [, v]) => n + v, 0);
-    }
-    if (!p.cle) return passes.slice(1).reduce((n, q) => n + compte(q), 0);
-    if (p === TROUVEES) return file?.trouvees ?? 0;
-    return (p.etapes ?? p.cle).split(',').reduce((n, e) => n + (file?.comptes?.[e] ?? 0), 0);
-  };
-  const n = (e: string) => file?.comptes?.[e] ?? 0;
-  // Seul le nombre des Échecs prend sa couleur ; celui d'À faire reste blanc
+  // Les états du menu : chacun filtre la liste, son néon dit l'étape
   const tuiles: Tuile[] = [
     { passe: TROUVEES, libelle: 'Trouvées', classe: 't-blanc' },
-    { passe: base('fenetre'), libelle: 'Hors fenêtre', classe: 't-orange' },
+    { passe: base(HORS), libelle: 'Hors fenêtre', classe: 't-orange' },
     { passe: base('A_POSTULER'), libelle: 'En file', classe: 't-offres' },
-    { passe: base('ECHEC'), libelle: 'Échecs', classe: n('ECHEC') ? 't-rouge urgent' : 't-rouge' },
+    { passe: base('ECHEC'), libelle: 'Échecs', classe: 't-rouge' },
     { passe: base('ENVOYEE'), libelle: 'Envoyées', classe: 't-envoi' },
     { passe: base('A_LA_MAIN'), libelle: 'À faire', classe: 't-faire' },
     { passe: base('ENTRETIEN'), libelle: 'Entretien', classe: 't-entretien' },
@@ -350,8 +343,13 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
     { passe: base('REFUS'), libelle: 'Refus', classe: 't-refus' },
     { passe: base('RELANCEE'), libelle: 'Relancée', classe: 't-relance' },
   ];
-  // Les tuiles sont le seul filtre d'étape : une passe gardée d'avant ne vaut plus
-  const choisie = tuiles.find((t) => t.passe.cle === passe)?.passe ?? passes[0];
+  // Le menu est le seul filtre d'étape : un état gardé d'avant ne vaut plus
+  // Cochés, leurs étapes s'unissent ; Hors fenêtre lit ses écartées, seul
+  const cochees = tuiles.filter((t) => etats.includes(t.passe.cle));
+  const choisie: Passe = cochees.some((t) => t.passe.motif) ? base(HORS) : cochees.length ? {
+    cle: cochees.map((t) => t.passe.cle).join(','), libelle: '',
+    etapes: cochees.map((t) => t.passe.etapes ?? t.passe.cle).join(','),
+  } : passes[0];
   const motif = choisie.motif;
 
   // La liste montrée lit sa première tranche avec les décomptes ; l'autre, 10 lignes
@@ -433,7 +431,9 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
     for (let k = Math.max(1, plage.current.t0); k <= plage.current.t1; k += 1) lireTranche(k);
     return lireFile();
   }, 5000, !motif);
+  // Les écartées ne se lisent que hors fenêtre : le menu ne les compte plus
   useEffect(() => {
+    if (!motif) return;
     const arret = new AbortController();
     appeler<ReponseEcartees>(adresseEcartees, { signal: arret.signal }).then((r) => {
       setEcartees(r);
@@ -442,7 +442,7 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
       if ((e as Error).name !== 'AbortError') dire(message(e), true);
     });
     return () => arret.abort();
-  }, [adresseEcartees, tour, dire]);
+  }, [adresseEcartees, motif, tour, dire]);
 
 
   // Une passe qui finit, un stock ou une fiche qui change : la file se relit
@@ -461,7 +461,7 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
     setIncomplet(i);
     ouvrir('profil-incomplet');
   } });
-  const reglages = useOngletReglages({ admin, actif: estOuvert('reglages') || estOuvert('admin'), fermer, dire });
+  const reglages = useOngletReglages({ admin, actif: estOuvert('reglages') || estOuvert('admin') });
 
   const ouvrirOffre = useCallback((cle: string) => {
     setLigne(cle);
@@ -538,7 +538,10 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
   const changerFiltres = (modifs: Partial<Filtres>) => {
     setFiltres((f) => ({ ...f, ...modifs }));
     // Un profil choisi sur une passe d'écartées ramène à la file, seule rangée
-    if (modifs.profil && motif) setPasse('');
+    if (modifs.profil && motif) {
+      setEtats([]);
+      setCoches([]);
+    }
   };
   // La date compte pour un filtre, ses deux bornes ensemble
   const nFiltres = [du || au, filtres.entreprise, filtres.intitule, filtres.lieu, filtres.profil, filtres.source].filter(Boolean).length;
@@ -562,7 +565,7 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
       </div>
     ),
   };
-  // Autre tuile : la liste s'efface, puis la nouvelle s'écrit en glyphes
+  // Autres états : la liste s'efface, puis la nouvelle s'écrit en glyphes
   const passage = useRef<{ efface: Controle | null; ecrit: Controle | null; minuteur: number; aEcrire: boolean }>({ efface: null, ecrit: null, minuteur: 0, aEcrire: false });
   const arreterPassage = useCallback(() => {
     const p = passage.current;
@@ -572,12 +575,11 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
     Object.assign(p, { efface: null, ecrit: null, aEcrire: false });
   }, []);
   useLayoutEffect(() => arreterPassage, [arreterPassage]);
-  // Rechoisir la passe active la relâche : c'est un filtre, pas un onglet
-  const choisir = (c: string) => {
+  const choisir = (suite: string[]) => {
     const montrer = () => {
       // La nouvelle liste se lit depuis son début
       defile.current?.scrollTo({ top: 0 });
-      setPasse(c === passe ? '' : c);
+      setEtats(suite);
     };
     arreterPassage();
     const p = passage.current;
@@ -596,7 +598,13 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
     p.efface?.annuler();
     p.efface = null;
     p.ecrit = ecrire(defile.current, { duree: DUREES.contenu - DUREES.effacer });
-  }, [passe, lue]);
+  }, [etats, lue]);
+  // Hors fenêtre coché décoche les autres états, et l'inverse
+  const basculer = (c: string) => {
+    const suite = coches.includes(c) ? coches.filter((x) => x !== c) : c === HORS ? [c] : [...coches.filter((x) => x !== HORS), c];
+    setCoches(suite);
+    choisir(suite);
+  };
 
   // L'admin a son onglet : les gestes sur le stock et les réglages du serveur
   const ongletAdmin: Onglet = {
@@ -643,6 +651,11 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
     <>
       <Fenetre id="offres" as="div" className="tableau" aria-label="Offres" titrePrise="Glisser pour détacher les offres">
         <BarreOutils recherche={{ section: 'offres', suggestions, valeur: saisie, changer: setSaisie, placeholder: 'Poste, entreprise, lieu…', 'aria-label': 'Rechercher dans les offres' }}
+          filtre={(
+            <MenuCoches lib="État" titre="États des offres" coches={coches} basculer={basculer}
+              valeur={tuiles.filter((t) => coches.includes(t.passe.cle)).map((t) => t.libelle).join(', ') || 'Tous'}
+              choix={tuiles.map((t) => ({ cle: t.passe.cle, libelle: t.libelle, classe: t.classe, disabled: groupeActif && !!t.passe.motif }))} />
+          )}
           ajout={{ libelle: 'Ajouter une offre', title: 'Ajouter une offre', 'aria-haspopup': 'dialog', 'aria-expanded': estOuvert('ajout'), ...ouvreur('ajout') }}>
           <Action icone={ICONES.filtres} allume={estOuvert('filtres') || nFiltres > 0} aria-haspopup="dialog" aria-expanded={estOuvert('filtres')}
             title={nFiltres ? `Filtres · ${nFiltres}` : 'Filtres'} aria-label="Filtres" {...ouvreur('filtres')} />
@@ -654,7 +667,6 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
             occupe={occupe} onAnnuler={() => setConfirmation(null)} onConfirmer={() => void supprimer()} />
         )}
         {question && <ConfirmerQuestion question={question} fermer={fermer} />}
-        <Tuiles tuiles={tuiles} label="Parcours des offres : chaque tuile filtre la liste" passe={choisie.cle} choisir={choisir} groupeActif={groupeActif} compte={compte} />
         <div className={`liste-o${motif ? ' ecartees' : ''}`}>
           {nChoisies > 0 && (
             <div className="bande-sel" role="group" aria-label="Sélection">
@@ -665,11 +677,10 @@ function Offres({ admin, direct, etape }: { admin: boolean; direct: boolean; eta
             </div>
           )}
           <div className="lignes-tete">
-            {motif ? <span /> : (
-              <button type="button" role="checkbox" aria-checked={tout && !ids.size} className="hexa o-tout" title="Tout sélectionner" aria-label="Tout sélectionner"
-                onClick={() => setSelection({ tout: !(tout && !ids.size), ids: new Set() })}>{ICONES.coche}</button>
-            )}
-            <span>Offre</span><span>Lieu</span>{!motif && <span className="t-profil">Profil</span>}<span>Source</span><span className="col-etat">{motif ? 'Motif' : 'Étape'}</span>
+            <button type="button" role="checkbox" aria-checked={tout && !ids.size} className="hexa o-tout" title="Tout sélectionner" aria-label="Tout sélectionner"
+              onClick={() => setSelection({ tout: !(tout && !ids.size), ids: new Set() })}>{ICONES.coche}</button>
+            <span>Offre</span><span>Date</span><span>Lieu</span>{!motif && <span className="t-profil">Profil</span>}<span>Source</span>
+            <span className="col-etat">{motif ? 'Motif' : 'Étape'}</span>
           </div>
           <div className="defile" ref={defile}>
             <Tableau key={cheminTranche} plage={plage} hauteurVue={hauteurVue} motif={motif} total={total} lue={lue} lues={lues} lireTranche={lireTranche} passes={passes}

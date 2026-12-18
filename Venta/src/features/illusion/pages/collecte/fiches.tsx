@@ -12,7 +12,7 @@ import { useAvis, type Dire } from '../../elements/Avis';
 import { BoutonFermer, Confirmer, MarqueAdmin, Panneau, type Onglet } from '../../dock/Panneau';
 import { CANAUX, ConfirmerQuestion, ETATS, Etape, FLECHE, Marques, initialesDe, libelleEtat, ongletDejaAudite, ongletFicheEntreprise, sansProtocole, useFicheEntreprise, useQuestionsFiche } from '../../partage/FicheEntreprise';
 import { ongletFicheOffre } from '../../partage/FicheOffre';
-import { duree, useEchap, useGeste } from '../commun';
+import { duree, useEchap, useEnvoiPose, useGeste } from '../commun';
 import { useClicDehors } from '../../elements/Menu';
 import { useCoches } from '../../elements/Case';
 import { Action } from '../../elements/Action';
@@ -451,7 +451,7 @@ export function Lots({ lots, actives, selection, dire, relire, demander }: {
   });
 }
 
-/* Réglages globaux d'une brique ; « Enregistrer » éteint sans changement */
+/* Réglages globaux d'une brique, enregistrés seuls à chaque changement */
 
 export type ChampReglage = {
   cle: string; libelle: string; type: 'nombre' | 'texte' | 'liste' | 'booleen' | 'catalogue' | 'modele';
@@ -483,8 +483,7 @@ export function useReglages(section: string, champs: ChampReglage[], dire: Dire,
     }).catch((e) => dire(message(e), true));
   }, [depuis, dire]);
   const change = !!parametres && JSON.stringify(champs.map((c) => versReglage(c, valeurs[c.cle]))) !== JSON.stringify(champs.map((c) => parametres[c.cle]));
-  // `discret` : enregistrement de lui-même, sans avis quand tout va
-  const enregistrer = useCallback(async (discret = false) => {
+  const enregistrer = async () => {
     const envoye = valeurs;
     try {
       const p = await appeler<Parametres>('/parametres', { methode: 'PUT', corps: Object.fromEntries(champs.map((c) => [c.cle, versReglage(c, envoye[c.cle])])) });
@@ -492,16 +491,15 @@ export function useReglages(section: string, champs: ChampReglage[], dire: Dire,
       setParametres(p);
       // Ce qui a changé pendant l'envoi reste ; le reste prend la forme du serveur
       setValeurs((v) => ({ ...depuis(p), ...Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== envoye[k])) }));
-      if (!discret) dire('Réglages enregistrés — les lots les reprennent aussitôt.');
       apres?.();
     } catch (e) {
       dire(`Enregistrement refusé : ${message(e)}`, true);
     }
-  }, [valeurs, champs, depuis, dire, apres]);
+  };
+  useEnvoiPose(change ? JSON.stringify(valeurs) : '', enregistrer);
   return {
-    parametres, valeurs, change, enregistrer,
+    parametres, valeurs,
     poser: (cle: string, valeur: unknown) => setValeurs((v) => ({ ...v, [cle]: valeur })),
-    annuler: () => parametres && setValeurs(depuis(parametres)),
   };
 }
 type Reglages = ReturnType<typeof useReglages>;
@@ -585,8 +583,7 @@ function ChampReglageVue({ champ, r }: { champ: ChampReglage; r: Reglages }) {
           </select>
         ) : (
           <input id={id} className="saisie" type={champ.type === 'nombre' ? 'number' : 'text'} maxLength={LIMITES.adresse} placeholder={champ.exemple} value={String(v ?? '')}
-            onChange={(e) => r.poser(champ.cle, champ.type === 'nombre' ? parseInt(e.target.value, 10) || 0 : e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && r.change && r.enregistrer()} />
+            onChange={(e) => r.poser(champ.cle, champ.type === 'nombre' ? parseInt(e.target.value, 10) || 0 : e.target.value)} />
         )}
     </Champ>
   );
@@ -607,20 +604,6 @@ export function CorpsReglages({ champs, r, aide }: { champs: ChampReglage[]; r: 
         {aide && <p className="aide-champ">{aide}</p>}
       </div>
     </div>
-  );
-}
-
-export function PiedReglages({ r }: { r: Reglages }) {
-  const { fermer } = usePanneau();
-  return (
-    <>
-      <Action className="gauche" onClick={() => {
-        r.annuler();
-        fermer();
-      }}>Annuler</Action>
-      <Action plein className="enregistrer" disabled={!r.change} title={r.change ? 'Écrit ces valeurs dans les réglages du pipeline : les lots les reprendront.' : 'Rien n’a changé.'}
-        onClick={() => void r.enregistrer()}>Enregistrer</Action>
-    </>
   );
 }
 

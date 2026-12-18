@@ -28,6 +28,31 @@ export function useGeste(echec: (texte: string) => void) {
   return { occupe, geste };
 }
 
+// `envoyer` part seul, frappe posée ou page quittée, une fois par `cle` non vide
+export function useEnvoiPose(cle: string, envoyer: () => unknown) {
+  const courant = useRef(envoyer);
+  const parti = useRef('');
+  const attente = useRef('');
+  useEffect(() => {
+    courant.current = envoyer;
+  });
+  useEffect(() => {
+    attente.current = cle === parti.current ? '' : cle;
+    if (!attente.current) return;
+    const minuteur = window.setTimeout(() => {
+      attente.current = '';
+      parti.current = cle;
+      courant.current();
+    }, 800);
+    return () => window.clearTimeout(minuteur);
+  }, [cle]);
+  useEffect(() => () => {
+    if (!attente.current) return;
+    parti.current = attente.current;
+    courant.current();
+  }, []);
+}
+
 // Ce qu'une adresse rend, repris d'une visite à l'autre et relu par `relire`
 export function useLecture<T>(section: string, nom: string, adresse: string, apres?: (lu: T) => void) {
   const [lu, setLu] = useState(() => repris<T | null>(`${section}:${nom}`, null));

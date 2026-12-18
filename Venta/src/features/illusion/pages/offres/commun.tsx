@@ -11,7 +11,7 @@ import type { Dire } from '../../elements/Avis';
 import { Champ, Interrupteur, ChampSaisie } from '../../elements/Champ';
 import { ICONES } from '../../elements/icones';
 import { LANGUES, PLATEFORMES, libelleSource, message } from '../../elements/format';
-import { useGeste } from '../commun';
+import { useEnvoiPose, useGeste } from '../commun';
 
 // Ce que les pages Offres et Veille lisent d'Illusion
 export type Passage = { source: string; statut?: number; vues?: number; lues?: number; erreur?: string; sans_objet?: boolean };
@@ -31,7 +31,6 @@ export type Parametres = {
   veille_socle_avant: string; veille_tri_modele: string; veille_ats_par_cycle: number; modeles: { nom: string; modele?: string }[];
   [cle: string]: unknown;
 };
-type ReponseParametres = Parametres & { rejeu_bannis?: { ecartees?: number } };
 
 // État de la veille du compte relu toutes les 5 s ; une panne se dit une fois
 export function useEtatVeille(dire: Dire) {
@@ -129,7 +128,14 @@ export function useCartes<S, C extends { id: number }>({ source, carte, lire, sa
 }) {
   const [cartes, setCartes] = useState<C[]>(() => (source ?? []).map((s) => carte(s, true)));
   const [retrait, setRetrait] = useState<number | null>(null);
-  const reprendre = useCallback(() => setCartes((source ?? []).map((s) => carte(s, true))), [source, carte]);
+  const envoye = useRef('');
+  // Ce qui vient d'être enregistré revient : les cartes en cours restent
+  const reprendre = useCallback(() => setCartes((cs) => {
+    const lues = (source ?? []).map((s) => carte(s, true));
+    const vu = JSON.stringify(lues.map(lire));
+    if (vu === JSON.stringify(cs.map(lire))) return cs.map((c) => ({ ...c, enregistree: true }));
+    return vu === envoye.current ? cs : lues;
+  }), [source, carte, lire]);
   useEffect(() => reprendre(), [reprendre]);
   return {
     cartes, setCartes, retrait, setRetrait, reprendre,
@@ -137,6 +143,7 @@ export function useCartes<S, C extends { id: number }>({ source, carte, lire, sa
     modifier: (id: number, champs: Partial<C>) => setCartes((cs) => cs.map((c) => (c.id === id ? { ...c, ...champs } : c))),
     retirer: (id: number) => setCartes((cs) => cs.filter((c) => c.id !== id)),
     sauver: async () => {
+      envoye.current = JSON.stringify(cartes.map(lire));
       if (await sauver(cartes.map(lire))) setRetrait(null);
     },
   };
@@ -152,7 +159,6 @@ export function RetraitCarte({ cartes, id, enregistree, question, admin, titre, 
     return (
       <Confirmer
         question={question} admin={admin} action="Retirer"
-        detail="Effet à l'enregistrement."
         onAnnuler={() => setRetrait(null)}
         onConfirmer={() => {
           retirer(id);
@@ -170,15 +176,9 @@ export function RetraitCarte({ cartes, id, enregistree, question, admin, titre, 
   );
 }
 
-// Le pied de l'éditeur : ajouter à gauche, annuler et enregistrer à droite
-export function PiedCartes({ libelle, ajouter, change, reprendre, sauver }: { libelle: string; ajouter: () => void; change: boolean; reprendre: () => void; sauver: () => void }) {
-  return (
-    <>
-      <Action className="gauche" icone={ICONES.plus_pages} onClick={ajouter}>{libelle}</Action>
-      <Action disabled={!change} onClick={reprendre}>Annuler</Action>
-      <Action plein className="enregistrer" disabled={!change} onClick={sauver}>Enregistrer</Action>
-    </>
-  );
+// Le pied de l'éditeur : ajouter une carte ; tout changement part seul
+export function PiedCartes({ libelle, ajouter }: { libelle: string; ajouter: () => void }) {
+  return <Action className="gauche" icone={ICONES.plus_pages} onClick={ajouter}>{libelle}</Action>;
 }
 
 // Profils de veille : une carte par langue, dans l'ordre du cycle, déplaçable
@@ -223,8 +223,11 @@ export function ChoixLangue({ id, valeur, changer, label }: { id: string; valeur
 // L'éditeur des profils de veille, corps et pied d'un onglet du panneau
 export function useProfilsVeille(parametres: Parametres | null, enregistrer: (m: Partial<Parametres>) => Promise<boolean>) {
   const editeur = useCartes({ source: parametres?.profils_veille, carte: carteVeille, lire: lireVeille, sauver: (lus) => enregistrer({ profils_veille: lus }) });
-  const { cartes, setCartes, reprendre, change, modifier, sauver } = editeur;
+  const { cartes, setCartes, change, modifier, sauver } = editeur;
   const [glisse, setGlisse] = useState<number | null>(null);
+  // Une veille sans nom, ou une carte en vol, attend avant de partir
+  const pret = change && glisse === null && cartes.every((c) => c.nom.trim());
+  useEnvoiPose(pret ? JSON.stringify(cartes.map(lireVeille)) : '', sauver);
   const liste = useRef<HTMLDivElement>(null);
   const deplacer = (id: number, vers: number) => setCartes((cs) => {
     const de = cs.findIndex((c) => c.id === id);
@@ -302,7 +305,7 @@ export function useProfilsVeille(parametres: Parametres | null, enregistrer: (m:
       {!cartes.length && <p className="texte-f">Aucune veille : sans veille active, rien ne part.</p>}
     </div>
   );
-  const pied = <PiedCartes libelle="Nouvelle veille" ajouter={() => setCartes((cs) => [...cs, carteVeille({ langue: 'en', actif: true }, false)])} change={change} reprendre={reprendre} sauver={sauver} />;
+  const pied = <PiedCartes libelle="Nouvelle veille" ajouter={() => setCartes((cs) => [...cs, carteVeille({ langue: 'en', actif: true }, false)])} />;
   return { corps, pied };
 }
 
@@ -319,12 +322,10 @@ export async function posterOffre(saisie: { url: string; entreprise: string; tit
 export const avisAjout = (r: OffreAjoutee, deja: string): [string, boolean] =>
   (r.neuve ? [`Offre ajoutée à la file${r.entreprise_siren ? ' et rattachée à sa fiche' : ''}.`, false] : [deja, true]);
 
-// Enregistre les réglages et dit ce que les termes bannis rejoués ont sorti
-async function enregistrerReglages(modifs: Partial<Parametres>, dire: Dire): Promise<ReponseParametres | null> {
+// Enregistre les réglages ; seul un refus se dit
+async function enregistrerReglages(modifs: Partial<Parametres>, dire: Dire): Promise<Parametres | null> {
   try {
-    const r = await appeler<ReponseParametres>('/parametres', { methode: 'PUT', corps: modifs });
-    const sorties = r.rejeu_bannis?.ecartees;
-    dire(sorties ? `Réglages enregistrés — mots bannis rejoués : ${sorties} offre(s) sortie(s) de la file, de retour au cycle qui suit la levée du terme.` : 'Réglages enregistrés — les lots les reprennent aussitôt.');
+    const r = await appeler<Parametres>('/parametres', { methode: 'PUT', corps: modifs });
     return r;
   } catch (e) {
     dire(`Enregistrement refusé : ${message(e)}`, true);

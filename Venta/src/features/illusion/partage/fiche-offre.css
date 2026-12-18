@@ -9,8 +9,8 @@
 .ov .fiche-offre>.avis-fiche{margin:0 16px 12px !important}
 /* Teinte d'une étape : hexagones, néon, parcours, fiches ouvertes. */
 .ov .o-file{--t:var(--c-offres)}.ov .o-env{--t:var(--c-envoi)}.ov .o-main{--t:var(--c-afaire)}.ov .o-ech{--t:var(--c-echec)}
-.ov :is(.o-inad,.o-eca,.o-neutre){--t:var(--neutre)}.ov .o-entretien{--t:var(--c-entretien)}.ov .o-arep{--t:var(--c-reponse)}
-.ov .o-refus{--t:var(--c-refus)}.ov .o-relancee{--t:var(--c-relance)}
+.ov :is(.o-eca,.o-neutre){--t:var(--neutre)}.ov .o-inad{--t:rgb(var(--orange))}.ov .o-entretien{--t:var(--c-entretien)}.ov .o-arep{--t:var(--c-reponse)}
+.ov .o-refus{--t:var(--c-refus)}.ov .o-relancee{--t:rgb(var(--bleu))}
 /* Tête : l'intitulé sur deux lignes, l'entreprise, le néon. */
 .ov .fo-tete .fe-titre h3{display:-webkit-box;white-space:normal;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .ov .fo-tete .ent-fo{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:.8125rem;line-height:1.125rem;color:var(--texte-2)}

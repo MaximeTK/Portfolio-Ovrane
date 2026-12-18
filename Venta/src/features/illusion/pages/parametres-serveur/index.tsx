@@ -1,7 +1,7 @@
 'use client';
 
 import './parametres-serveur.css';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { appeler } from '../../api';
 import { repris, useGarder } from '../../stockage';
 
@@ -12,8 +12,8 @@ import {
   CorpsEffacer, FormModele, MenuFournisseur, NEUF, Voyant, nomCourt, totalApercu, versBrouillon,
   type Apercu, type Brouillon, type Essai, type Fournisseur, type Modele,
 } from './panneaux';
-import { useEchap } from '../commun';
-import { useFormParametres } from '../reglages/useFormParametres';
+import { useEchap, useEnvoiPose } from '../commun';
+import { egal, useFormParametres } from '../reglages/useFormParametres';
 import { Action } from '../../elements/Action';
 import { Case, ouvrable, useCoches } from '../../elements/Case';
 import { Champ, ChampListe, LIMITES } from '../../elements/Champ';
@@ -22,8 +22,8 @@ import { ActionSupprimer } from '../../elements/Action';
 import { SaisieSecrete } from '../../elements/Champ';
 import { useAvis } from '../../elements/Avis';
 import { TitreGroupe } from '../../elements/Menu';
-import { avecAbsent, heure, message, optionsModele } from '../../elements/format';
-import { ActionOnglet, CorpsGroupes, PiedGroupe, Rubrique, RubriqueOnglet, useOuvreur } from '../../elements/Groupes';
+import { avecAbsent, message, optionsModele } from '../../elements/format';
+import { ActionOnglet, CorpsGroupes, Rubrique, RubriqueOnglet, useOuvreur } from '../../elements/Groupes';
 import { PageDock } from '../../activite/PageDock';
 
 type Parametres = Record<string, unknown> & { modeles: Modele[]; fournisseurs: Record<string, Fournisseur> };
@@ -92,7 +92,7 @@ function Serveur() {
   const { fermerVue } = useVues();
   // Paramètres, groupe, filtre et derniers essais gardés d'une visite à l'autre.
   const [erreurLecture, setErreurLecture] = useState('');
-  const { lus, setLus, valeurs, setValeurs, poser, changes, corps, secret, reprendre } = useFormParametres({
+  const { lus, setLus, valeurs, setValeurs, poser, changes, corps, secret } = useFormParametres({
     depart: repris<Parametres | null>('parametres-serveur:lus', null), champs: CHAMPS, surErreur: setErreurLecture,
   });
   const [groupe, setGroupe] = useState(() => repris('parametres-serveur:groupe', 'modeles'));
@@ -106,7 +106,6 @@ function Serveur() {
   const [confirmation, setConfirmation] = useState(false);
   const [apercu, setApercu] = useState<Apercu | null>(null);
   const [erreurApercu, setErreurApercu] = useState('');
-  const [enregistre, setEnregistre] = useState('');
   const { dire, vue } = useAvis('avis', true);
   const [occupe, setOccupe] = useState(false);
 
@@ -129,18 +128,22 @@ function Serveur() {
     else if (onglet) fermer();
   });
 
+  // Chaque changement s'enregistre seul ; un nombre vide ou trop petit attend
   const enregistrer = async () => {
-    if (!changes.length || occupe) return;
-    setOccupe(true);
+    const avant = valeurs;
     try {
-      reprendre(await appeler<Parametres>('/parametres', { methode: 'PUT', corps: corps() }));
-      setEnregistre(heure(new Date()));
-      dire('Paramètres du serveur enregistrés.');
+      const r = await appeler<Parametres>('/parametres', { methode: 'PUT', corps: corps() });
+      setLus(r);
+      // Ce qui a changé pendant l'envoi reste ; le reste prend la forme du serveur
+      setValeurs((v) => ({ ...r, ...Object.fromEntries(Object.entries(v)
+        .filter(([k, x]) => !egal(x, avant[k]))) }));
     } catch (e) {
       dire(`Enregistrement refusé : ${message(e)}`, true);
     }
-    setOccupe(false);
   };
+  const pret = changes.every((c) => c.sorte !== 'nombre'
+    || (valeurs[c.cle] !== '' && Number(valeurs[c.cle]) >= (c.min ?? -Infinity)));
+  useEnvoiPose(pret && changes.length ? JSON.stringify(corps()) : '', enregistrer);
 
   // Le catalogue part entier ; les autres changements restent à enregistrer.
   const enregistrerModeles = async (modeles: Record<string, unknown>[], texte: string) => {
@@ -149,9 +152,11 @@ function Serveur() {
       const r = await appeler<Parametres>('/parametres', { methode: 'PUT', corps: { modeles } });
       setLus(r);
       setValeurs((v) => ({ ...r, ...Object.fromEntries(changes.filter((c) => c.sorte !== 'secret').map((c) => [c.cle, v[c.cle]])) }));
-      setEnregistre(heure(new Date()));
-      setSelection(new Set());
-      dire(texte);
+      // Sans texte : une modification enregistrée seule, sans avis
+      if (texte) {
+        setSelection(new Set());
+        dire(texte);
+      }
       return true;
     } catch (e) {
       dire(`Enregistrement refusé : ${message(e)}`, true);
@@ -283,10 +288,7 @@ function Serveur() {
             ))}
             <RubriqueOnglet cle="effacer" className="danger" aria-haspopup="dialog">Réinitialiser</RubriqueOnglet>
         </>}>
-          <form className="groupe-contenu" onSubmit={(e) => {
-            e.preventDefault();
-            void enregistrer();
-          }}>
+          <form className="groupe-contenu" onSubmit={(e) => e.preventDefault()}>
             {!lus ? <p className={`aide-groupe${erreurLecture ? ' erreur' : ''}`} role={erreurLecture ? 'alert' : 'status'}>{erreurLecture || 'Lecture des paramètres…'}</p>
               : groupe === 'modeles' ? (
                 <>
@@ -343,7 +345,6 @@ function Serveur() {
                   <div className="form-colonnes">{g.champs.map(controle)}</div>
                 </div>
               )}
-            <PiedGroupe libelles={changes.map((c) => c.libelle)} repos={enregistre ? `Enregistré à ${enregistre}` : ''} type="submit" disabled={!changes.length || occupe} />
           </form>
         </CorpsGroupes>
         {vue}
@@ -358,31 +359,42 @@ type ProprietesEdition = {
   enregistrer: (modeles: Record<string, unknown>[], texte: string) => Promise<boolean>; tester: (saisi: Record<string, unknown>, poser: (e: Essai) => void) => Promise<void>;
 };
 
-// Modèle à ajouter (`ancien` nul) ou modifier ; ses boutons vont au pied.
+// Modèle neuf (`ancien` nul) ou modifié, enregistré à chaque champ quitté
 function EditionModele({ ancien, depart, essai: essaiLu, modeles, fournisseurs, occupe, enregistrer, tester }: ProprietesEdition) {
-  const { fermer } = usePanneau();
+  const { ouvrir, fermer } = usePanneau();
   const id = useId();
   const [brouillon, setBrouillon] = useState(depart);
   const [erreur, setErreur] = useState('');
   const [essai, setEssai] = useState(essaiLu);
+  const enregistre = useRef(JSON.stringify(depart));
   const valider = async () => {
+    if (ancien !== null && JSON.stringify(brouillon) === enregistre.current) return;
     const nom = brouillon.nom.trim();
     if (!nom) return setErreur('Donnez-lui un nom : les briques le choisissent par lui.');
     if (modeles.some((m) => m.nom === nom && m.nom !== ancien)) return setErreur(`Un modèle s'appelle déjà « ${nom} ».`);
     setErreur('');
     const neuf = versEnvoi(brouillon);
     const liste = ancien === null ? [...modeles.map(sansCle), neuf] : modeles.map((m) => (m.nom === ancien ? neuf : sansCle(m)));
-    if (await enregistrer(liste, ancien === null ? `Modèle « ${nom} » ajouté au catalogue.` : `Modèle « ${nom} » enregistré.`)) fermer();
+    if (ancien === null) {
+      if (await enregistrer(liste, `Modèle « ${nom} » ajouté au catalogue.`)) fermer();
+      return;
+    }
+    if (!(await enregistrer(liste, ''))) return;
+    enregistre.current = JSON.stringify(brouillon);
+    // Renommé : sa fenêtre suit le nouveau nom
+    if (nom !== ancien) ouvrir('modele', nom);
   };
   return (
-    <div className="serveur-f">
+    <div className="serveur-f" onBlur={ancien === null ? undefined : () => void valider()}>
       <FormModele id={id} brouillon={brouillon} poser={setBrouillon} fournisseurs={fournisseurs} erreur={erreur} valider={valider}
         autres={modeles.map((m) => m.nom).filter((n) => n !== ancien && n !== brouillon.nom.trim())} />
       <AuPied>
           <Action className="gauche tester-f" disabled={essai?.etat === 'encours'} title="Un appel minuscule avec ce qui est saisi : seul un modèle qui appelle les outils a sa place dans Illusion." onClick={() => tester(versEnvoi(brouillon), setEssai)}><Voyant essai={essai} />Tester</Action>
-          <Action onClick={fermer}>Annuler</Action>
-          <Action iconeApres={ancien === null ? ICONES.plus_pages : undefined} plein className={ancien === null ? undefined : 'enregistrer'} type="submit" form={id}
-            disabled={occupe || (ancien !== null && JSON.stringify(brouillon) === JSON.stringify(depart))}>{ancien === null ? 'Ajouter' : 'Enregistrer'}</Action>
+          {ancien === null && (
+            <Action iconeApres={ICONES.plus_pages} plein type="submit" form={id} disabled={occupe}>
+              Ajouter
+            </Action>
+          )}
       </AuPied>
     </div>
   );

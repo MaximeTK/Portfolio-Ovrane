@@ -96,14 +96,3 @@ export function ActionOnglet({ cle, ...action }: ComponentProps<typeof Action> &
   const ouvreur = useOuvreur();
   return <Action allume={estOuvert(cle)} txt aria-haspopup="dialog" aria-expanded={estOuvert(cle)} {...ouvreur(cle)} {...action} />;
 }
-
-// Le pied d'un groupe : ce qui attend, sinon `repos`, et son bouton
-export function PiedGroupe({ libelles, repos = '', ...bouton }: ComponentPropsWithoutRef<'button'> & { libelles: string[]; repos?: string }) {
-  const n = libelles.length;
-  return (
-    <div className="pied-groupe">
-      <span className="etat-changes">{n ? `${n} changement${n > 1 ? 's' : ''} non enregistré${n > 1 ? 's' : ''} : ${libelles.slice(0, 3).join(', ')}${n > 3 ? '…' : ''}` : repos}</span>
-      <Action plein className="enregistrer" {...bouton}>Enregistrer</Action>
-    </div>
-  );
-}

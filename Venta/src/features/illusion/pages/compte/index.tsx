@@ -10,7 +10,7 @@ import { useUIStore, vueIllusion } from '@/lib/uiStore';
 import { useModeLogiciel } from '@/features/logiciel/contexte';
 import { deconnecterTout } from '@/features/logiciel/pont';
 import { Verre } from '@/features/fenetres/Verre';
-import { appeler } from '../../api';
+import { appeler, envoyerReglages } from '../../api';
 import { aOublier, effacerBrouillons } from '../../stockage';
 import { Confirmer } from '../../dock/Panneau';
 import { Action } from '../../elements/Action';
@@ -446,6 +446,8 @@ function Modifiable({ id, libelle, modifier, valeur, occupe, garder, ...saisie }
   const [edition, setEdition] = useState<string | null>(null);
   const crayon = useRef<HTMLButtonElement>(null);
   const ouvert = useRef(false);
+  // La saisie déjà partie, ou rendue par Échap : elle ne repart pas
+  const partie = useRef('');
   // Champ refermé : le focus revient au crayon
   useEffect(() => {
     if (edition === null && ouvert.current) crayon.current?.focus();
@@ -456,7 +458,10 @@ function Modifiable({ id, libelle, modifier, valeur, occupe, garder, ...saisie }
       <Champ groupe libelle={libelle} className="valeur-l">
         <span className="valeur-c">
           <span className="val-c" title={valeur}>{valeur}</span>
-          <Action ref={crayon} icone={ICONES.crayon} title={modifier} aria-label={modifier} disabled={occupe} onClick={() => setEdition(valeur)} />
+          <Action ref={crayon} icone={ICONES.crayon} title={modifier} aria-label={modifier} disabled={occupe} onClick={() => {
+            partie.current = '';
+            setEdition(valeur);
+          }} />
         </span>
       </Champ>
     );
@@ -466,22 +471,29 @@ function Modifiable({ id, libelle, modifier, valeur, occupe, garder, ...saisie }
   const v = edition.trim();
   const change = !!v && norme(v) !== norme(valeur);
   const fermer = () => setEdition(null);
+  // Entrée ou champ quitté : un vrai changement valide s'enregistre
+  const garderSi = (champ: HTMLInputElement) => {
+    if (!change || occupe || !champ.validity.valid || partie.current === v) return;
+    partie.current = v;
+    garder(v, fermer);
+  };
   return (
     <Champ pour={id} libelle={libelle} className="valeur-l">
-      <form className="edition-c" noValidate onSubmit={(e) => {
-        e.preventDefault();
-        if (change && !occupe) garder(v, fermer);
-      }}>
+      <form className="edition-c" noValidate onSubmit={(e) => e.preventDefault()}>
         <input id={id} className="saisie" autoFocus value={edition} onChange={(e) => setEdition(e.target.value)} {...saisie}
+          onBlur={(e) => garderSi(e.currentTarget)}
           onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              garderSi(e.currentTarget);
+            }
             if (e.key !== 'Escape') return;
             // Échap rend la valeur ; la fenêtre ne le voit pas
             e.preventDefault();
             e.stopPropagation();
+            partie.current = v;
             fermer();
           }} />
-        <Action onClick={fermer}>Annuler</Action>
-        <Action type="submit" plein className="enregistrer" disabled={!change || occupe}>Enregistrer</Action>
       </form>
     </Champ>
   );
@@ -528,6 +540,7 @@ export function ReglagesCompte({ dire }: { dire: Dire }) {
   const deconnecter = () => agir(async () => {
     if (logiciel) await deconnecterTout();
     else {
+      await envoyerReglages();
       await demander('/api/auth/logout', {});
       effacerBrouillons();
       window.location.assign('/connexion');

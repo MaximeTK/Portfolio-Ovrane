@@ -14,7 +14,7 @@ import {
 } from '../reglages/comptes';
 import { ABSENT } from '@/features/logiciel/pont';
 import { egal, useFormParametres } from '../reglages/useFormParametres';
-import { useEchap, useGeste, useLecture, useParametresOuverts } from '../commun';
+import { useEchap, useEnvoiPose, useGeste, useLecture, useParametresOuverts } from '../commun';
 import type { ProprietesPage } from '../liste';
 import { initialesDe, sansProtocole } from '../../partage/FicheEntreprise';
 import { LienIllusion } from '../../partage/LienIllusion';
@@ -527,7 +527,7 @@ function Jobboards({ admin }: { admin: boolean }) {
   // L'admin règle le test de connexion : son modèle, donc sa clé, ses tours, son délai
   const ongletAdmin: Onglet = {
     cle: 'admin', titre: 'Admin', label: 'Administration de la page Jobboards', admin: true, groupe: 'admin', pied: true,
-    corps: <AdminTest actif={estOuvert('admin')} dire={dire} />,
+    corps: <AdminTest actif={estOuvert('admin')} />,
   };
 
   const ajout = surMes ? 'nouveau-jobboard' : 'nouveau-compte';
@@ -726,13 +726,12 @@ type ReglagesTest = Record<string, unknown> & { modeles: { nom: string; modele?:
 const CHAMPS_TEST = ['jobboards_modele', 'jobboards_tours', 'jobboards_timeout_secondes'];
 
 // Admin : le modèle du test, la clé qui part avec lui, ses tours et son délai
-function AdminTest({ actif, dire }: { actif: boolean; dire: Dire }) {
-  const { fermer } = usePanneau();
+function AdminTest({ actif }: { actif: boolean }) {
   const id = useId();
   const [lus, setLus] = useState<ReglagesTest | null>(null);
   const [valeurs, setValeurs] = useState<Record<string, unknown>>({});
   const [erreur, setErreur] = useState('');
-  const { occupe, geste } = useGeste(setErreur);
+  const { geste } = useGeste(setErreur);
   useParametresOuverts<ReglagesTest>(actif, (p) => {
     setLus(p);
     setValeurs(p);
@@ -743,17 +742,21 @@ function AdminTest({ actif, dire }: { actif: boolean; dire: Dire }) {
   const choisi = String(valeurs.jobboards_modele ?? '');
   // Celui qui part vraiment : le choisi s'il est au catalogue, sinon celui de la candidature
   const parti = lus?.modeles.find((m) => m.nom === (lus.modeles.some((x) => x.nom === choisi) ? choisi : lus.candidature_modele));
+  // Chaque changement s'enregistre seul ; un nombre vide ou hors bornes attend
+  const tours = Number(valeurs.jobboards_tours);
+  const delai = valeurs.jobboards_timeout_secondes;
+  const pret = valeurs.jobboards_tours !== '' && tours >= 1 && tours <= 100
+    && delai !== '' && Number(delai) >= 60;
+  const corps = Object.fromEntries(changes.map((c) => [c, valeurs[c]]));
+  useEnvoiPose(pret && changes.length ? JSON.stringify(corps) : '', () => geste(async () => {
+    const r = await appeler<ReglagesTest>('/parametres', { methode: 'PUT', corps });
+    setLus(r);
+    // Ce qui a changé pendant l'envoi garde sa saisie
+    setValeurs((v) => ({ ...r, ...Object.fromEntries(CHAMPS_TEST
+      .filter((c) => v[c] !== valeurs[c]).map((c) => [c, v[c]])) }));
+  }));
   return (
-    <form id={id} className="jb-admin" aria-label="Test de connexion" onSubmit={(e) => {
-      e.preventDefault();
-      if (!changes.length) return;
-      void geste(async () => {
-        const r = await appeler<ReglagesTest>('/parametres', { methode: 'PUT', corps: Object.fromEntries(changes.map((c) => [c, valeurs[c]])) });
-        setLus(r);
-        setValeurs(r);
-        dire('Réglages enregistrés : le prochain test les prendra.');
-      });
-    }}>
+    <form id={id} className="jb-admin" aria-label="Test de connexion" onSubmit={(e) => e.preventDefault()}>
       {erreur && <p className="avis-fiche erreur" role="alert">{erreur}</p>}
       {lus && (
         <SectionFiche titre="Test de connexion">
@@ -768,13 +771,6 @@ function AdminTest({ actif, dire }: { actif: boolean; dire: Dire }) {
           <ChampSaisie id={`${id}-delai`} libelle="Délai (s)" type="number" min={60} value={String(valeurs.jobboards_timeout_secondes ?? '')} onChange={nombre('jobboards_timeout_secondes')} />
         </SectionFiche>
       )}
-      <AuPied>
-        <Action onClick={() => {
-          if (lus) setValeurs(lus);
-          fermer();
-        }}>Annuler</Action>
-        <Action plein className="enregistrer" type="submit" form={id} disabled={!changes.length || occupe}>Enregistrer</Action>
-      </AuPied>
     </form>
   );
 }

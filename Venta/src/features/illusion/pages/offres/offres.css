@@ -10,7 +10,7 @@
 .ov [data-fen=offres] .liste-o{flex:1;min-height:0;display:flex;flex-direction:column;container:liste / inline-size}
 .ov.trame [data-fen=offres] .liste-o>.defile{border-top:0;overflow-anchor:none}
 .ov [data-fen=offres] .lignes-tete{display:none}
-.ov [data-fen=offres] .ligne-o{display:grid;grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"h titre eo" "h l2 l2" "h l3 chrono";align-items:center;gap:2px 12px;padding:10px 16px;border-bottom:1px solid var(--filet);cursor:pointer}
+.ov [data-fen=offres] .ligne-o{display:grid;grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"h titre eo" "h ent ent" "h meta chrono";align-items:center;gap:2px 12px;padding:10px 16px;border-bottom:1px solid var(--filet);cursor:pointer}
 .ov [data-fen=offres] .ligne-o:hover{background:var(--surface-basse)}
 .ov [data-fen=offres] .ligne-o.coche{background:var(--selection)}
 .ov [data-fen=offres] .ligne-o.ouverte{background:var(--surface-moyenne);box-shadow:inset 2px 0 0 var(--primaire)}
@@ -18,53 +18,47 @@
 .ov [data-fen=offres] .ligne-o:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .ov [data-fen=offres] .ligne-o.attente{cursor:default}
 .ov [data-fen=offres] .ligne-o.attente:hover{background:none}
-.ov [data-fen=offres] .ecartees .ligne-o{grid-template-areas:"h titre eo" "h l2 l2" "h l3 voir";cursor:default}
-.ov [data-fen=offres] .ecartees .ligne-o:hover{background:none}
-/* L'hexagone coche la ligne : plein de sa teinte, la coche à sa place. */
-.ov [data-fen=offres] .ligne-o>.hexa{grid-area:h;align-self:start;margin-top:2px}
+/* L'hexagone coche la ligne : plein de sa teinte, centré sur ses étages. */
+.ov [data-fen=offres] .ligne-o>.hexa{grid-area:h;align-self:center}
 .ov [data-fen=offres] .o-tout{--t:var(--contour)}
 .ov [data-fen=offres] .lignes-tete>.o-tout[aria-checked=true]{--t:var(--primaire)}
-/* Intitulé, entreprise et lieu, source et date ; l'étape à droite. */
+/* Intitulé et entreprise ; date, lieu et source ; l'étape à droite. */
+.ov [data-fen=offres] :is(.o-offre,.o-etat){display:contents}
 .ov [data-fen=offres] .o-titre{grid-area:titre;min-width:0;font-size:.875rem;font-weight:500;line-height:1.25rem;color:var(--texte);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ov [data-fen=offres] :is(.o-l2,.o-l3){display:flex;min-width:0;color:var(--texte-2)}
-.ov [data-fen=offres] .o-l2{grid-area:l2;font-size:.8125rem;line-height:1.125rem}
-.ov [data-fen=offres] .o-l3{grid-area:l3;font-size:.75rem;line-height:1.125rem}
-.ov [data-fen=offres] :is(.o-l2,.o-l3)>*{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ov [data-fen=offres] :is(.o-l2,.o-l3)>*+*::before{content:"\00a0· "}
+.ov [data-fen=offres] .o-ent{grid-area:ent;justify-self:start;min-width:0;max-width:100%;font-size:.8125rem;line-height:1.125rem;color:var(--texte-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-fen=offres] .o-meta{grid-area:meta;display:flex;min-width:0;font-size:.75rem;line-height:1.125rem;color:var(--texte-2)}
+.ov [data-fen=offres] .o-meta>*{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-fen=offres] .o-meta>*+*::before{content:"\00a0· "}
 .ov [data-fen=offres] button.o-ent{padding:0;border:0;background:none;font:inherit;line-height:inherit;color:inherit;text-align:left;cursor:pointer}
 .ov [data-fen=offres] button.o-ent:hover{color:var(--texte);text-decoration:underline;text-underline-offset:2px}
-.ov [data-fen=offres] :is(.o-lm,.o-profil){display:none;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ov [data-fen=offres] .o-profil .auto{margin-left:6px}
-.ov [data-fen=offres] .ligne-o>:is(.eo,.motif){grid-area:eo}
+.ov [data-fen=offres] .o-profil{display:none;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov [data-fen=offres] .o-etat>.eo{grid-area:eo;justify-self:end}
 .ov [data-fen=offres] .o-chrono{grid-area:chrono;justify-self:end;font-family:var(--font-geist-mono),ui-monospace,monospace;font-size:.75rem;line-height:1.125rem;color:var(--texte-2);white-space:nowrap}
-.ov [data-fen=offres] .o-voir{grid-area:voir;justify-self:end}
-.ov.trame [data-fen=offres] .ligne-o>.o-voir{min-height:0}
-.ov [data-fen=offres] .ligne-o>.motif{justify-self:end}
+/* Thèmes plats : l'étape part du bord de sa colonne, comme son nom en tête. */
+.ov.trame [data-fen=offres] .ligne-o .eo{padding-left:0}
 .ov [data-fen=offres] .vide-liste{padding:32px 16px;text-align:center;font-size:.875rem;color:var(--texte-2)}
-/* Dès 640 px : une colonne par donnée, deux étages, leurs noms en tête. */
+/* Dès 640 px : une colonne par donnée, centrée sur les deux étages de l'offre. */
 @container liste (min-width:640px){
-  .ov [data-fen=offres] :is(.ligne-o,.lignes-tete){grid-template-columns:32px minmax(0,1fr) minmax(0,150px) 112px 120px;gap:2px 12px}
-  .ov [data-fen=offres] .ligne-o{grid-template-areas:"h titre lieu src eo" "h ent lm date chrono";padding:9px 16px}
-  .ov [data-fen=offres] .ecartees :is(.ligne-o,.lignes-tete){grid-template-columns:32px minmax(0,1fr) minmax(0,150px) 112px 160px}
-  .ov [data-fen=offres] .ecartees .ligne-o{grid-template-areas:"h titre lieu src eo" "h ent . date voir"}
-  .ov [data-fen=offres] .lignes-tete{flex:none;display:grid;align-items:center;min-height:34px;padding:0 16px;border-bottom:1px solid var(--filet);font-size:.875rem;font-weight:500;color:var(--texte-2)}
+  .ov [data-fen=offres] :is(.ligne-o,.lignes-tete){grid-template-columns:32px minmax(0,1fr) 76px minmax(0,150px) 112px 132px;gap:2px 12px}
+  .ov [data-fen=offres] .ligne-o{grid-template-rows:minmax(21px,auto) minmax(21px,auto);grid-template-areas:"h titre date lieu src etat" "h ent date lieu src etat";padding:9px 16px}
+  .ov [data-fen=offres] .ecartees :is(.ligne-o,.lignes-tete){grid-template-columns:32px minmax(0,1fr) 76px minmax(0,150px) 112px 180px}
+  .ov [data-fen=offres] .lignes-tete{flex:none;display:grid;align-items:center;min-height:34px;padding:0 calc(16px + var(--gouttiere, 0px)) 0 16px;border-bottom:1px solid var(--filet);font-size:.875rem;font-weight:500;color:var(--texte-2)}
   .ov [data-fen=offres] .lignes-tete .t-profil{display:none}
-  .ov [data-fen=offres] .ligne-o>.hexa{align-self:center;margin:0}
-  .ov [data-fen=offres] :is(.o-l2,.o-l3){display:contents}
-  .ov [data-fen=offres] :is(.o-l2,.o-l3)>*+*::before{content:none}
-  .ov [data-fen=offres] .o-ent{grid-area:ent;justify-self:start;max-width:100%;font-size:.8125rem;line-height:1.125rem}
+  .ov [data-fen=offres] .o-meta{display:contents}
+  .ov [data-fen=offres] .o-meta>*+*::before{content:none}
+  .ov [data-fen=offres] .o-date{grid-area:date;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+  .ov [data-fen=offres] .o-date>.auto{margin-left:0}
   .ov [data-fen=offres] .o-lieu{grid-area:lieu;font-size:.875rem;line-height:1.25rem}
   .ov [data-fen=offres] .o-src{grid-area:src;font-size:.875rem;line-height:1.25rem}
-  .ov [data-fen=offres] .o-date{grid-area:date;font-size:.75rem;line-height:1.125rem}
-  .ov [data-fen=offres] .o-lm{display:block;grid-area:lm;font-size:.75rem;line-height:1.125rem;color:var(--texte-2)}
+  .ov [data-fen=offres] .o-etat{grid-area:etat;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
 }
-/* Dès 1000 px : le profil de CV a sa colonne. */
+/* Dès 1000 px : le profil de CV a sa colonne, hors fenêtre excepté. */
 @container liste (min-width:1000px){
-  .ov [data-fen=offres] .liste-o:not(.ecartees) :is(.ligne-o,.lignes-tete){grid-template-columns:32px minmax(0,2fr) minmax(0,1fr) minmax(0,160px) 150px 124px}
-  .ov [data-fen=offres] .liste-o:not(.ecartees) .ligne-o{grid-template-areas:"h titre lieu prof src eo" "h ent lm prof date chrono"}
+  .ov [data-fen=offres] .liste-o:not(.ecartees) :is(.ligne-o,.lignes-tete){grid-template-columns:32px minmax(0,2fr) 76px minmax(0,1fr) minmax(0,160px) 150px 132px}
+  .ov [data-fen=offres] .liste-o:not(.ecartees) .ligne-o{grid-template-areas:"h titre date lieu prof src etat" "h ent date lieu prof src etat"}
   .ov [data-fen=offres] .lignes-tete .t-profil{display:block}
   .ov [data-fen=offres] .o-profil{display:block;grid-area:prof;font-size:.875rem;color:var(--texte-2)}
-  .ov [data-fen=offres] .ecartees :is(.ligne-o,.lignes-tete){grid-template-columns:32px minmax(0,2fr) minmax(0,1fr) 150px 200px}
+  .ov [data-fen=offres] .ecartees :is(.ligne-o,.lignes-tete){grid-template-columns:32px minmax(0,2fr) 76px minmax(0,1fr) 150px 220px}
 }
 
 /* Bande de sélection : le nombre, les gestes, puis tout désélectionner. */
@@ -84,19 +78,20 @@
 .ov :is([data-fen=offres],[data-page=accueil]) .tuile-o{position:relative;display:flex;flex-direction:column;gap:3px;min-width:0;padding:8px 12px 7px;transition:background-color .2s}
 .ov [data-fen=offres] .tuile-o+.tuile-o{border-left:1px solid rgb(var(--encre) / var(--opaque, .08))}
 .ov :is([data-fen=offres],[data-page=accueil]) .tuile-o::before{content:"";position:absolute;left:12px;top:-1px;width:18px;height:2px;background:var(--c,transparent);box-shadow:0 0 6px var(--c,transparent)}
-/* Un néon par étape : blanc, orange, mauve, rouge, vert, jaune, rose, cyan, rouge vif. */
-.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-blanc{--c:rgb(var(--encre))}
-.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-orange{--c:rgb(var(--orange))}
-.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-offres{--c:var(--c-offres)}
-.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-rouge{--c:rgb(var(--rouge))}
-.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-faire{--c:var(--c-afaire)}
-.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-envoi{--c:var(--c-envoi)}
-.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-refus{--c:var(--c-refus)}
-.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-arep{--c:var(--c-reponse)}
-.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-entretien{--c:var(--c-entretien)}
-.ov :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-relance{--c:var(--c-relance)}
+/* Un néon par étape : blanc, orange, mauve, rouge, vert, jaune, rose, cyan, bleu ; le menu aussi. */
+.ov :is([data-fen=offres],[data-page=accueil]) :is(.tuile-o,.menu-option).t-blanc{--c:rgb(var(--encre))}
+.ov :is([data-fen=offres],[data-page=accueil]) :is(.tuile-o,.menu-option).t-orange{--c:rgb(var(--orange))}
+.ov :is([data-fen=offres],[data-page=accueil]) :is(.tuile-o,.menu-option).t-offres{--c:var(--c-offres)}
+.ov :is([data-fen=offres],[data-page=accueil]) :is(.tuile-o,.menu-option).t-rouge{--c:rgb(var(--rouge))}
+.ov :is([data-fen=offres],[data-page=accueil]) :is(.tuile-o,.menu-option).t-faire{--c:var(--c-afaire)}
+.ov :is([data-fen=offres],[data-page=accueil]) :is(.tuile-o,.menu-option).t-envoi{--c:var(--c-envoi)}
+.ov :is([data-fen=offres],[data-page=accueil]) :is(.tuile-o,.menu-option).t-refus{--c:var(--c-refus)}
+.ov :is([data-fen=offres],[data-page=accueil]) :is(.tuile-o,.menu-option).t-arep{--c:var(--c-reponse)}
+.ov :is([data-fen=offres],[data-page=accueil]) :is(.tuile-o,.menu-option).t-entretien{--c:var(--c-entretien)}
+.ov :is([data-fen=offres],[data-page=accueil]) :is(.tuile-o,.menu-option).t-relance{--c:rgb(var(--bleu))}
 /* Thème clair : la barre garde son néon ; Trouvées reste à l'encre */
-.ov.th-clair :is([data-fen=offres],[data-page=accueil]) .tuile-o:is(.t-orange,.t-relance)::before{--c:rgb(var(--neon-orange))}
+.ov.th-clair :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-orange::before{--c:rgb(var(--neon-orange))}
+.ov.th-clair :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-relance::before{--c:rgb(143 180 255)}
 .ov.th-clair :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-offres::before{--c:rgb(var(--neon-violet))}
 .ov.th-clair :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-faire::before{--c:rgb(var(--neon-jaune))}
 .ov.th-clair :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-rouge::before{--c:rgb(var(--neon-rouge))}
@@ -104,6 +99,16 @@
 .ov.th-clair :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-arep::before{--c:rgb(var(--neon-cyan))}
 .ov.th-clair :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-envoi::before{--c:rgb(var(--neon-vert))}
 .ov.th-clair :is([data-fen=offres],[data-page=accueil]) .tuile-o.t-entretien::before{--c:rgb(var(--neon-rose))}
+/* Thème clair : le carré coché du menu prend le néon de sa barre. */
+.ov.th-clair [data-fen=offres] .menu-option.t-orange{--c:rgb(var(--neon-orange))}
+.ov.th-clair [data-fen=offres] .menu-option.t-relance{--c:rgb(143 180 255)}
+.ov.th-clair [data-fen=offres] .menu-option.t-offres{--c:rgb(var(--neon-violet))}
+.ov.th-clair [data-fen=offres] .menu-option.t-faire{--c:rgb(var(--neon-jaune))}
+.ov.th-clair [data-fen=offres] .menu-option.t-rouge{--c:rgb(var(--neon-rouge))}
+.ov.th-clair [data-fen=offres] .menu-option.t-refus{--c:rgb(255 77 77)}
+.ov.th-clair [data-fen=offres] .menu-option.t-arep{--c:rgb(var(--neon-cyan))}
+.ov.th-clair [data-fen=offres] .menu-option.t-envoi{--c:rgb(var(--neon-vert))}
+.ov.th-clair [data-fen=offres] .menu-option.t-entretien{--c:rgb(var(--neon-rose))}
 .ov :is([data-fen=offres],[data-page=accueil]) .tuile-choix{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;max-width:100%;padding:0;text-align:left;color:rgb(var(--encre) / var(--opaque, .72))}
 .ov :is([data-fen=offres],[data-page=accueil]) .tuile-choix::after{content:"";position:absolute;inset:0}
 .ov :is([data-fen=offres],[data-page=accueil]) .tuile-choix:disabled{cursor:default;opacity:.45}
@@ -119,19 +124,16 @@
 @container (max-width:1199px){.ov [data-fen=offres] .tuile-o:nth-child(6){border-left:0}.ov [data-fen=offres] .tuile-o:nth-child(n+6){border-top:1px solid rgb(var(--encre) / var(--opaque, .08))}}
 .ov.sans-lueur :is([data-fen=offres],[data-page=accueil]) .tuile-o::before{box-shadow:none}
 
-/* Étape de chaque offre : la couleur de sa tuile ; écartée, sans tuile, reste neutre. */
+/* Étape de chaque offre : la couleur de son état ; inadaptée en orange, écartée neutre. */
 .ov [data-fen=offres] .eo.file{color:var(--c-offres)}
-.ov:not(.th-plein) [data-fen=offres] .eo.inad{color:rgb(var(--encre))}
+.ov [data-fen=offres] .eo.inad{color:rgb(var(--orange))}
 /* États du suivi : la couleur de leur tuile ; en thème plein, la pastille teintée. */
 .ov [data-fen=offres] .eo.entretien{color:var(--c-entretien)}
 .ov [data-fen=offres] .eo.arep{color:var(--c-reponse)}
 .ov [data-fen=offres] .eo.refus{color:var(--c-refus)}
-.ov [data-fen=offres] .eo.relancee{color:var(--c-relance)}
+.ov [data-fen=offres] .eo.relancee{color:rgb(var(--bleu))}
 .ov:not(.th-clair) [data-fen=offres] .eo:is(.file,.entretien,.arep,.refus,.relancee)::before{opacity:1;box-shadow:0 0 6px currentColor}
 .ov.th-plein [data-fen=offres] .eo:is(.file,.entretien,.arep,.refus,.relancee){background:color-mix(in srgb,currentColor 14%,var(--surface))}
-
-/* Écartées : motif en pastille rouge claire, lien « voir ». */
-.ov [data-fen=offres] .motif{display:inline-flex;align-items:center;max-width:100%;height:20px;padding:0 7px;overflow:hidden;border:1px solid rgb(var(--rouge) / .4);background:rgb(var(--rouge) / .08);font-size:var(--t-petit,11.5px);color:rgb(var(--rouge));white-space:nowrap}
 
 /* Notification en bas de la fenêtre, 3,5 s ; une erreur bordée de rouge. */
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche]) .avis{position:absolute;left:14px;right:14px;bottom:52px;z-index:6;margin:0;padding:9px 12px;border-left:2px solid rgb(var(--encre));background:rgb(var(--sombre-14) / .92);font-size:var(--t-corps,12.5px);line-height:1.4;color:rgb(var(--encre))}
@@ -159,8 +161,6 @@
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .puce-lien:hover{text-decoration:underline;text-underline-offset:2px}
 .ov :is([data-fen=offres],[data-fen=veille],[data-fen=recherche])~[data-fen^=panneau] .saisie.fichier{height:auto;padding:5px 10px}
 
-/* Thèmes plats : le motif en pastille rouge douce. */
-.ov.trame [data-fen=offres] .motif{height:auto;min-height:24px;padding:0 10px;border:0;border-radius:8px;background:var(--erreur-douce);font-size:.75rem;line-height:1rem;color:var(--erreur)}
 /* L'avis : une barre pleine au-dessus de la pagination, inversée. */
 .ov.trame :is([data-fen=offres],[data-fen=veille],[data-fen=recherche]) .avis{bottom:68px;padding:10px 16px;border-left:0;border-radius:8px;background:var(--texte);box-shadow:var(--ombre-3);font-size:.875rem;line-height:1.25rem;color:var(--surface)}
 .ov.trame :is([data-fen=offres],[data-fen=veille],[data-fen=recherche]) .avis.erreur{background:var(--erreur-douce);color:var(--sur-erreur-douce)}

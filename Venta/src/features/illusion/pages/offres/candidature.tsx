@@ -6,7 +6,7 @@ import { appeler, televerser } from '../../api';
 import { useSondage } from '../../activite/sondage';
 import { MarqueAdmin, type Onglet } from '../../dock/Panneau';
 import type { ReactNode } from 'react';
-import { useGeste, useParametresOuverts, duree } from '../commun';
+import { useEnvoiPose, useGeste, useParametresOuverts, duree } from '../commun';
 import { avisAjout, posterOffre, urlOffreValide } from './commun';
 import { Action } from '../../elements/Action';
 import type { Dire } from '../../elements/Avis';
@@ -35,32 +35,32 @@ const DU_SERVEUR: Champ[] = [
   { cle: 'jade_modele', libelle: 'Modèle de JADE', sorte: 'modele', vide: '— celui de la candidature —' },
 ];
 
-export function useOngletReglages({ admin, actif, fermer, dire }: { admin: boolean; actif: boolean; fermer: () => void; dire: Dire }): { onglet: Onglet; serveur: { corps: ReactNode; pied: ReactNode } } {
+export function useOngletReglages({ admin, actif }: { admin: boolean; actif: boolean }): { onglet: Onglet; serveur: { corps: ReactNode; pied: ReactNode } } {
   const [lus, setLus] = useState<Parametres | null>(null);
   const [valeurs, setValeurs] = useState<Record<string, unknown>>({});
   const [erreur, setErreur] = useState('');
-  const { occupe, geste } = useGeste(setErreur);
   const champs = admin ? [...DU_COMPTE, ...DU_SERVEUR] : DU_COMPTE;
   useParametresOuverts<Parametres>(actif, (p) => {
     setLus(p);
     setValeurs(p);
   }, setErreur);
   const changes = lus ? champs.filter((c) => valeurs[c.cle] !== lus[c.cle]) : [];
-  const changesDe = (liste: Champ[]) => changes.filter((c) => liste.includes(c));
-  // Chaque formulaire envoie ses champs ; ceux de l'autre gardent leur saisie
-  const reprendre = (liste: Champ[], de: Parametres) => setValeurs((v) => ({ ...v, ...Object.fromEntries(liste.map((c) => [c.cle, de[c.cle]])) }));
-  const enregistrer = (liste: Champ[]) => (e: React.FormEvent) => {
-    e.preventDefault();
-    const envoi = changesDe(liste);
-    if (!envoi.length) return;
-    return geste(async () => {
-      const r = await appeler<Parametres>('/parametres', { methode: 'PUT', corps: Object.fromEntries(envoi.map((c) => [c.cle, valeurs[c.cle]])) });
+  // Chaque changement part seul ; un nombre vide ou hors bornes attend
+  const pret = changes.every((c) => c.sorte !== 'nombre' || (valeurs[c.cle] !== ''
+    && Number(valeurs[c.cle]) >= (c.min ?? -Infinity) && Number(valeurs[c.cle]) <= (c.max ?? Infinity)));
+  const corps = Object.fromEntries(changes.map((c) => [c.cle, valeurs[c.cle]]));
+  useEnvoiPose(pret && changes.length ? JSON.stringify(corps) : '', async () => {
+    const avant = valeurs;
+    try {
+      const r = await appeler<Parametres>('/parametres', { methode: 'PUT', corps });
       setLus(r);
-      reprendre(liste, r);
+      // Ce qui a changé pendant l'envoi reste
+      setValeurs((v) => ({ ...r, ...Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== avant[k])) }));
       setErreur('');
-      dire('Réglages enregistrés : le prochain lancement les prendra.');
-    });
-  };
+    } catch (e) {
+      setErreur(message(e));
+    }
+  });
   const champ = (c: Champ) => {
     if (c.sorte === 'inter') {
       return (
@@ -90,31 +90,24 @@ export function useOngletReglages({ admin, actif, fermer, dire }: { admin: boole
       {!lus && !erreur && <p className="texte-f">Lecture des réglages…</p>}
     </>
   );
-  const pied = (liste: Champ[], form: string) => (
-    <>
-      <Action onClick={() => { if (lus) reprendre(liste, lus); fermer(); }}>Annuler</Action>
-      <Action plein className="enregistrer" type="submit" form={form} disabled={!changesDe(liste).length || occupe}>Enregistrer</Action>
-    </>
-  );
   return {
     onglet: {
       cle: 'reglages', titre: 'Réglages · Candidatures', label: 'Réglages · Candidatures', groupe: 'reglages',
       corps: (
-        <form id="reglages-candidatures" onSubmit={enregistrer(DU_COMPTE)} aria-label="Réglages · Candidatures">
+        <form id="reglages-candidatures" onSubmit={(e) => e.preventDefault()} aria-label="Réglages · Candidatures">
           {etat}
           {lus && <div className="section-f">{DU_COMPTE.map(champ)}</div>}
         </form>
       ),
-      pied: pied(DU_COMPTE, 'reglages-candidatures'),
     },
     serveur: {
       corps: (
-        <form id="reglages-serveur" onSubmit={enregistrer(DU_SERVEUR)} aria-label="Réglages du serveur">
+        <form id="reglages-serveur" onSubmit={(e) => e.preventDefault()} aria-label="Réglages du serveur">
           {etat}
           {lus && <SectionFiche titre="Serveur">{DU_SERVEUR.map(champ)}</SectionFiche>}
         </form>
       ),
-      pied: pied(DU_SERVEUR, 'reglages-serveur'),
+      pied: null,
     },
   };
 }

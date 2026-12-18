@@ -220,7 +220,7 @@
 .ov .choix:is(.actif,:has(:checked)){background:rgb(var(--encre) / .1);border-color:rgb(var(--encre) / var(--opaque, .85));color:rgb(var(--encre));text-shadow:0 0 8px rgb(var(--encre) / .5);box-shadow:inset 0 0 14px rgb(var(--encre) / calc(.16 * var(--lueur)))}
 
 /* Activité : le bilan du jour filtre le fil ; le plus récent en bas. */
-.ov{--c-envoi:rgb(var(--vert));--c-reponse:rgb(var(--cyan));--c-entretien:rgb(var(--rose));--c-relance:rgb(var(--orange));--c-offres:rgb(var(--violet));--c-afaire:rgb(var(--jaune));--c-echec:rgb(var(--rouge));--c-refus:rgb(255 77 77)}
+.ov{--c-envoi:rgb(var(--vert));--c-reponse:rgb(var(--cyan));--c-entretien:rgb(var(--rose));--c-relance:rgb(var(--bleu));--c-offres:rgb(var(--violet));--c-afaire:rgb(var(--jaune));--c-echec:rgb(var(--rouge));--c-refus:rgb(255 77 77)}
 .ov .echos{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 10px 10px}
 .ov .echos-tete{flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 4px 8px}
 .ov .echos-tete :is(a,button){font-size:var(--t-petit,11.5px);color:rgb(var(--encre) / var(--opaque, .65));text-decoration:underline;text-decoration-color:rgb(var(--encre) / var(--opaque, .25));text-underline-offset:3px}

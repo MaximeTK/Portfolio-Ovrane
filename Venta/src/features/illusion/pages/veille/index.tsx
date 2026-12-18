@@ -2,7 +2,7 @@
 
 import '../offres/offres.css';
 import './veille.css';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { appeler } from '../../api';
 import { Menu, OptionMenu } from '../../elements/Menu';
 
@@ -10,7 +10,7 @@ import { Fenetre, usePanneau } from '../../dock/Dock';
 import { AuPied, Panneau, type Onglet } from '../../dock/Panneau';
 import type { ProprietesPage } from '../liste';
 import { surEntree, useEtatVeille, useGestesStock, useParametresVeille, useProfilsVeille, type Cycle, type Jobboard, type Parametres } from '../offres/commun';
-import { useEchap, useLecture } from '../commun';
+import { useEchap, useEnvoiPose, useLecture } from '../commun';
 import { useSondage } from '../../activite/sondage';
 import { Action } from '../../elements/Action';
 import { useAvis } from '../../elements/Avis';
@@ -147,7 +147,7 @@ function Veille() {
   // Les formulaires posent leurs boutons dans le pied : le pied rendu est vide
   const onglets: Onglet[] = [
     // L'admin a son onglet, comme dans Offres : gestes sur le stock et modèle
-    { cle: 'admin', titre: 'Admin', label: 'Administration de la page Veille', admin: true, groupe: 'reglages', pied: reglages.admin.pied, corps: (
+    { cle: 'admin', titre: 'Admin', label: 'Administration de la page Veille', admin: true, groupe: 'reglages', corps: (
       <>
         {gestes.barre}
         <div className="section-f">
@@ -159,7 +159,7 @@ function Veille() {
         {reglages.admin.corps}
       </>
     ) },
-    { cle: 'reglages', titre: 'Réglages · Veille', label: 'Réglages · Veille', groupe: 'reglages', corps: reglages.corps, pied: reglages.pied },
+    { cle: 'reglages', titre: 'Réglages · Veille', label: 'Réglages · Veille', groupe: 'reglages', corps: reglages.corps },
     ...(ajoutJb ? [{ cle: 'ajout-jobboard', titre: 'Nouveau jobboard', label: 'Nouveau jobboard',
       corps: <EditionJobboard origine={null} liste={jobboards} enregistrer={enregistrer} ajoute={() => setAjoutJb(false)} />, pied: true }] : []),
     { cle: 'veilles', titre: 'Veilles', label: 'Profils de veille', groupe: 'veilles', corps: veilles.corps, pied: veilles.pied },
@@ -168,7 +168,7 @@ function Veille() {
   const elements = {
     plateforme: (nom: string): Onglet => ({
       cle: 'plateforme', titre: libelleSource(nom), label: `Plateforme · ${libelleSource(nom)}`,
-      corps: <Plateforme nom={nom} parametres={parametres} cycle={cycle} enregistrer={enregistrer} />, pied: !!CLES[nom]?.length,
+      corps: <Plateforme nom={nom} parametres={parametres} cycle={cycle} enregistrer={enregistrer} />,
     }),
     jobboard: (url: string): Onglet => {
       const j = jobboards.find((x) => x.url === url);
@@ -306,29 +306,24 @@ function Veille() {
 function Plateforme({ nom, parametres, cycle, enregistrer }: { nom: string; parametres: Parametres | null; cycle: Cycle; enregistrer: (m: Partial<Parametres>) => Promise<boolean> }) {
   const id = useId();
   const [saisies, setSaisies] = useState<Record<string, string>>({});
-  const [effaces, setEffaces] = useState<string[]>([]);
-  useEffect(() => {
-    setSaisies({});
-    setEffaces([]);
-  }, [parametres]);
+  useEffect(() => setSaisies({}), [parametres]);
   const champs = CLES[nom] ?? [];
   const [teinte, motif] = voyant(nom, cycle);
   const modifs: Partial<Parametres> = Object.fromEntries(champs.flatMap((c): [string, string | number][] => {
     if (c.nombre) return saisies[c.cle] !== undefined && saisies[c.cle] !== String(parametres?.[c.cle] ?? '') ? [[c.cle, parseInt(saisies[c.cle], 10) || 0]] : [];
-    return saisies[c.cle] ? [[c.cle, saisies[c.cle]]] : effaces.includes(c.cle) ? [[c.cle, '']] : [];
+    return saisies[c.cle] ? [[c.cle, saisies[c.cle]]] : [];
   }));
-  const change = Object.keys(modifs).length > 0;
-  const sauver = () => change && enregistrer(modifs);
+  // Un champ quitté ou validé s'enregistre ; une clé effacée, aussitôt
+  const sauver = () => Object.keys(modifs).length > 0 && enregistrer(modifs);
   const secret = champs.length > 1 ? 'Clés' : 'Clé';
   return (
-    <div onKeyDown={surEntree(sauver, 'input')}>
+    <div onKeyDown={surEntree(sauver, 'input')} onBlur={() => void sauver()}>
       <div className="voyant-l"><i className={`voyant v-${teinte}`} /><span>{motif}</span>{cycle.date && <span className="d">dernier cycle {heure(dateUtc(cycle.date))}</span>}</div>
       {champs.length ? (
         <div className="section-f">
           <div className={champs.length > 1 ? 'grille-2' : undefined}>
             {champs.map((c) => {
               const enregistree = parametres?.[c.cle] === true;
-              const efface = effaces.includes(c.cle);
               return (
                 <Champ pour={`${id}-${c.cle}`} libelle={c.libelle} key={c.cle}>
                   {c.nombre ? (
@@ -337,12 +332,12 @@ function Plateforme({ nom, parametres, cycle, enregistrer }: { nom: string; para
                     <span className="secret">
                       <input
                         id={`${id}-${c.cle}`} className="saisie" type="password" autoComplete="new-password" value={saisies[c.cle] ?? ''}
-                        placeholder={efface ? "effacée à l'enregistrement" : enregistree ? 'enregistrée' : 'non renseignée'}
+                        placeholder={enregistree ? 'enregistrée' : 'non renseignée'}
                         title={enregistree ? 'Enregistrée au coffre : tapez une valeur pour la remplacer.' : undefined}
                         onChange={(e) => setSaisies((s) => ({ ...s, [c.cle]: e.target.value }))}
                       />
-                      {enregistree && !efface && !saisies[c.cle] && (
-                        <button type="button" className="lien-d" title="Retire ce secret du coffre à l'enregistrement." onClick={() => setEffaces((x) => [...x, c.cle])}>Effacer</button>
+                      {enregistree && !saisies[c.cle] && (
+                        <button type="button" className="lien-d" title="Retire ce secret du coffre." onClick={() => void enregistrer({ [c.cle]: '' })}>Effacer</button>
                       )}
                     </span>
                   )}
@@ -355,7 +350,6 @@ function Plateforme({ nom, parametres, cycle, enregistrer }: { nom: string; para
       ) : (
         <p className="texte-f">{libelleSource(nom)} se lit sans clé : chaque profil de veille dit s&apos;il l&apos;interroge.</p>
       )}
-      <AuPied><Action plein className="enregistrer" disabled={!change} onClick={sauver}>Enregistrer</Action></AuPied>
     </div>
   );
 }
@@ -375,19 +369,30 @@ const lireForm = (f: Form): Partial<Parametres> => ({
 
 function useReglages(parametres: Parametres | null, enregistrer: (m: Partial<Parametres>) => Promise<boolean>) {
   const [form, setForm] = useState<Form>(() => formDe(parametres));
-  const reprendre = useCallback(() => setForm(formDe(parametres)), [parametres]);
-  useEffect(() => reprendre(), [reprendre]);
-  // Le modèle des étiquettes se règle dans l'onglet Admin ; chacun envoie les siens
-  const { veille_tri_modele: modele, ...saisi } = lireForm(form);
-  const { veille_tri_modele: modeleLu, ...lu } = lireForm(formDe(parametres));
-  const change = JSON.stringify(saisi) !== JSON.stringify(lu);
-  const changeModele = modele !== modeleLu;
-  const sauver = () => change && enregistrer(saisi);
+  // Ce qui a changé depuis l'envoi reste ; le reste prend la valeur lue
+  const envoye = useRef<Form | null>(null);
+  useEffect(() => {
+    const lu = formDe(parametres);
+    const parti = envoye.current;
+    envoye.current = null;
+    setForm((f) => (parti ? { ...lu, ...Object.fromEntries(Object.entries(f)
+      .filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(parti[k as keyof Form]))) } : lu));
+  }, [parametres]);
+  // Chaque changement s'enregistre seul ; un nombre vide ou sous son minimum attend
+  const lu: Record<string, unknown> = lireForm(formDe(parametres));
+  const modifs = Object.fromEntries(Object.entries(lireForm(form))
+    .filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(lu[k])));
+  const pret = !!parametres && NOMBRES.every((n) => form[n].trim() !== ''
+    && Number(form[n]) >= (n === 'veille_timeout_secondes' ? 60 : 0));
+  useEnvoiPose(pret && Object.keys(modifs).length ? JSON.stringify(modifs) : '', () => {
+    envoye.current = form;
+    void enregistrer(modifs);
+  });
   const champ = (c: keyof Omit<Form, 'departements'>) => ({ value: form[c], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [c]: e.target.value })) });
   const modeles = parametres?.modeles ?? [];
   const cycle = parseInt(form.jobboards_periode_heures, 10) || 0;
   const corps = (
-    <div onKeyDown={surEntree(sauver, 'input:not([type=search])')}>
+    <div>
       <div className="section-f">
         <Champ pour="ve-dep" titre="Ceux des profils de recherche qui n'en donnent pas ; vide : toute la France." libelle="Départements">
           <Catalogue id="ve-dep" codes={form.departements} changer={(departements) => setForm((f) => ({ ...f, departements }))} />
@@ -407,12 +412,6 @@ function useReglages(parametres: Parametres | null, enregistrer: (m: Partial<Par
       </SectionFiche>
     </div>
   );
-  const pied = (
-    <>
-      <Action className="gauche" disabled={!change} onClick={reprendre}>Annuler</Action>
-      <Action plein className="enregistrer" disabled={!change} onClick={sauver}>Enregistrer</Action>
-    </>
-  );
   const admin = {
     corps: (
       <SectionFiche titre="Serveur">
@@ -421,14 +420,8 @@ function useReglages(parametres: Parametres | null, enregistrer: (m: Partial<Par
         </ChampListe>
       </SectionFiche>
     ),
-    pied: (
-      <>
-        <Action className="gauche" disabled={!changeModele} onClick={() => setForm((f) => ({ ...f, veille_tri_modele: modeleLu ?? '' }))}>Annuler</Action>
-        <Action plein className="enregistrer" disabled={!changeModele} onClick={() => void enregistrer({ veille_tri_modele: modele })}>Enregistrer</Action>
-      </>
-    ),
   };
-  return { corps, pied, admin };
+  return { corps, admin };
 }
 
 // Sélecteur de catalogue : départements en puces, recherche dans le même champ.
@@ -495,7 +488,7 @@ function Catalogue({ id, codes, changer }: { id: string; codes: string[]; change
 
 const VIERGE: Jobboard = { url: '', nom: '', actif: true, veille: false, siren: '' };
 
-// Jobboard à ajouter (`origine` nulle) ou modifier : adresse, nom, cycle.
+// Jobboard neuf (`origine` nulle), ajouté par son bouton, ou connu, enregistré seul
 function EditionJobboard({ origine, liste, enregistrer, ajoute }: { origine: Jobboard | null; liste: Jobboard[]; enregistrer: (m: Partial<Parametres>) => Promise<boolean>; ajoute?: () => void }) {
   const { ouvrir, fermer } = usePanneau();
   const id = useId();
@@ -504,9 +497,9 @@ function EditionJobboard({ origine, liste, enregistrer, ajoute }: { origine: Job
   useEffect(() => setForm(JSON.parse(cle)), [cle]);
   const rang = origine ? liste.indexOf(origine) : -1;
   const change = JSON.stringify(form) !== cle;
-  const sauver = async () => {
-    if (!change || !form.url.trim()) return;
-    const propre = { ...form, url: form.url.trim(), nom: form.nom.trim() };
+  const sauver = async (f = form) => {
+    if (JSON.stringify(f) === cle || !f.url.trim()) return;
+    const propre = { ...f, url: f.url.trim(), nom: f.nom.trim() };
     if (!(await enregistrer({ jobboards: origine ? liste.map((j, i) => (i === rang ? propre : j)) : [...liste, propre] }))) return;
     ajoute?.();
     // Le jobboard se suit par son adresse : une nouvelle déplace sa fenêtre.
@@ -515,16 +508,25 @@ function EditionJobboard({ origine, liste, enregistrer, ajoute }: { origine: Job
   const retirer = async () => {
     if (await enregistrer({ jobboards: liste.filter((_, i) => i !== rang) })) fermer();
   };
+  // Connu : une case part aussitôt, un champ quitté ou validé aussi
+  const basculer = (champs: Partial<Jobboard>) => {
+    const f = { ...form, ...champs };
+    setForm(f);
+    if (origine) void sauver(f);
+  };
   return (
-    <div className="section-f" onKeyDown={surEntree(sauver, 'input:not([type=checkbox])')}>
+    <div className="section-f" onKeyDown={surEntree(sauver, 'input:not([type=checkbox])')}
+      onBlur={origine ? () => void sauver() : undefined}>
       <ChampSaisie id={`${id}-url`} libelle="URL" type="url" required placeholder="https://…/offres" value={form.url} onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))} />
       <ChampSaisie id={`${id}-nom`} libelle="Nom" placeholder={form.siren ? 'fiche' : 'Nom'} value={form.nom} onChange={(e) => setForm((f) => ({ ...f, nom: e.target.value }))} />
-      <Interrupteur libelle="Pendant la veille" title="Coché : récolté à chaque cycle de veille (un jobboard comme JobTeaser). Décoché : par le cycle des jobboards, à son heure (la page carrières d'un employeur)." checked={form.veille} onChange={(e) => setForm((f) => ({ ...f, veille: e.target.checked }))} />
-      <Interrupteur libelle="Récolté" title="Décoché, le jobboard reste dans la liste sans être fouillé." checked={form.actif} onChange={(e) => setForm((f) => ({ ...f, actif: e.target.checked }))} />
+      <Interrupteur libelle="Pendant la veille" title="Coché : récolté à chaque cycle de veille (un jobboard comme JobTeaser). Décoché : par le cycle des jobboards, à son heure (la page carrières d'un employeur)." checked={form.veille} onChange={(e) => basculer({ veille: e.target.checked })} />
+      <Interrupteur libelle="Récolté" title="Décoché, le jobboard reste dans la liste sans être fouillé." checked={form.actif} onChange={(e) => basculer({ actif: e.target.checked })} />
       <p className="aide-champ">Chaque recherche des profils actifs y est menée, navigateur piloté ; la première récolte apprend la recette du site avec le modèle, les suivantes la rejouent sans lui.</p>
       <AuPied>
-          {origine && <Action className="gauche" rouge icone={ICONES.vider} onClick={retirer}>Retirer</Action>}
-          <Action plein className="enregistrer" disabled={!change || !form.url.trim()} onClick={sauver}>Enregistrer</Action>
+          {origine ? <Action className="gauche" rouge icone={ICONES.vider} onClick={retirer}>Retirer</Action> : (
+            <Action plein iconeApres={ICONES.plus_pages} disabled={!change || !form.url.trim()}
+              onClick={() => void sauver()}>Ajouter</Action>
+          )}
       </AuPied>
     </div>
   );

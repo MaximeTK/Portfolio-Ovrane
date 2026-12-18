@@ -1,7 +1,7 @@
 'use client';
 
 import './reglages.css';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { appeler, televerser } from '../../api';
 import { repris, useGarder } from '../../stockage';
 import { Fenetre } from '../../dock/Dock';
@@ -12,7 +12,7 @@ import { FENETRES_REGLAGES, useApparenceReglages } from './apparence';
 import { ReglagesLogiciel } from './logiciel';
 import { ReglagesCompte } from '../compte';
 import { useModeLogiciel } from '@/features/logiciel/contexte';
-import { useEchap, useGeste } from '../commun';
+import { useEchap, useEnvoiPose, useGeste } from '../commun';
 import { FONDS } from '../documents/commun';
 import { COULEURS_NATURE, GenererRegles, HORS_LIGNE, MOTS_ETIQUETTES, NATURES, envoiFini, etatEnvoi, lireBoite, useBoite, useSuiviEnvoi, type Envoi } from '../mails/panneaux';
 import { AUDIT, COLLECTE, PARSER, REGLAGES, prochainePage } from '../entreprises';
@@ -40,23 +40,6 @@ const poids = (o: number) => (o < 1024 ? `${o} o` : `${(o / 1024).toFixed(1).rep
 // Ce qui est à l'admin passe après le reste, partout dans les réglages
 const adminEnBas = (a: { admin?: boolean }, b: { admin?: boolean }) => Number(!!a.admin) - Number(!!b.admin);
 
-// Un changement part seul, frappe posée ; fenêtre fermée avant, il part aussitôt
-function useEnvoiPose(envoyer: (() => void) | null) {
-  const attente = useRef<(() => void) | null>(null);
-  useEffect(() => {
-    attente.current = envoyer;
-    if (!envoyer) return;
-    const minuteur = window.setTimeout(() => {
-      attente.current = null;
-      envoyer();
-    }, 800);
-    return () => window.clearTimeout(minuteur);
-  }, [envoyer]);
-  useEffect(() => {
-    const a = attente;
-    return () => a.current?.();
-  }, []);
-}
 // Radar enregistre seul ; ici, ni galerie à relire ni passe à suivre
 const rien = () => {};
 const sansSuite = async () => {};
@@ -226,16 +209,6 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
 
   // Entreprises et Radar : leurs réglages, avec les composants de leur page
   const entreprises = useReglages('entreprises', REGLAGES, dire);
-  // Entreprises : le même envoi de lui-même, sans avis quand tout va
-  const { change: changeEntreprises, enregistrer: enregistrerEntreprises } = entreprises;
-  const cleEntreprises = admin && changeEntreprises ? JSON.stringify(entreprises.valeurs) : '';
-  const dernierEntreprises = useRef('');
-  useEnvoiPose(useMemo(() => (cleEntreprises ? () => {
-    // Le même envoi ne repart pas : un champ réécrit par le serveur ne boucle pas
-    if (cleEntreprises === dernierEntreprises.current) return;
-    dernierEntreprises.current = cleEntreprises;
-    void enregistrerEntreprises(true);
-  } : null), [cleEntreprises, enregistrerEntreprises]));
   const radar = useReglagesRadar({ actif: groupe === 'radar', fermer: rien, dire, relire: sansSuite, suivre: sansSuite });
   const [curseur, setCurseur] = useState<Record<string, number> | null>(null);
   useEffect(() => {
@@ -249,7 +222,6 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
 
   // Les réglages s'enregistrent d'eux-mêmes ; les envois partent en file
   const file = useRef<Promise<unknown>>(Promise.resolve());
-  const dernier = useRef('');
   const enregistrer = useCallback((envoi: Record<string, unknown>, avant: Record<string, unknown>) => {
     file.current = file.current.catch(() => undefined).then(async () => {
       const r = await appeler<Parametres & { rejeu_bannis?: { ecartees?: number }; rejeu_mails?: number }>('/parametres', { methode: 'PUT', corps: envoi });
@@ -263,11 +235,7 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
       // Mots-clés des tags rejoués sur la boîte : des mails changent de tag.
       const mails = r.rejeu_mails ? ` — ${r.rejeu_mails} mail(s) réétiqueté(s) par mots-clés` : '';
       if (bannis || mails) dire(`Réglages enregistrés${bannis + mails}.`);
-    }).catch((e) => {
-      // Refusé : le même envoi pourra repartir au prochain changement
-      dernier.current = '';
-      dire(`Enregistrement refusé : ${message(e)}`, true);
-    });
+    }).catch((e) => dire(`Enregistrement refusé : ${message(e)}`, true));
   }, [dire, setLus, setValeurs]);
   // Un nombre vide ou hors de ses bornes attend d'être fini pour partir
   const pret = changes.every((c) => c.sorte !== 'nombre' || (valeurs[c.cle] !== '' && Number(valeurs[c.cle]) >= (c.min ?? -Infinity) && Number(valeurs[c.cle]) <= (c.max ?? Infinity)));
@@ -275,12 +243,7 @@ function Reglages({ admin, voulu }: { admin: boolean; voulu: string | null }) {
   const brut = corps();
   const url = 'boite_webmail' in brut ? String(brut.boite_webmail ?? '').trim() : null;
   const envoi = pret && changes.length ? JSON.stringify(url === null ? brut : { ...brut, boite_webmail: url, boite_webmail_auto: !url }) : '';
-  useEnvoiPose(useMemo(() => (envoi ? () => {
-    // Le même envoi ne repart pas : un champ réécrit par le serveur ne boucle pas
-    if (envoi === dernier.current) return;
-    dernier.current = envoi;
-    enregistrer(JSON.parse(envoi), valeurs);
-  } : null), [envoi, valeurs, enregistrer]));
+  useEnvoiPose(envoi, () => enregistrer(JSON.parse(envoi), valeurs));
 
   const pieceGeste = async (geste: () => Promise<unknown>, texte: string) => {
     try {

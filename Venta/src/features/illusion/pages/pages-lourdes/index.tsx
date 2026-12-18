@@ -72,8 +72,8 @@ function Lourdes() {
         <p className="resume"><b>Pages lourdes</b><span>{attente} en attente</span></p>
         <span className="espace" />
         <ChampSaisie id="pl-multiple" classeChamp="multiple" libelle="Multiple de la moyenne" inputMode="decimal" maxLength={5}
-          placeholder={reglage ? String(reglage.multiple).replace('.', ',') : '3'} value={multiple} onChange={(e) => setMultiple(e.target.value)} />
-        <Action plein className="enregistrer" disabled={!valable} onClick={() => void regler()}>Enregistrer</Action>
+          placeholder={reglage ? String(reglage.multiple).replace('.', ',') : '3'} value={multiple} onChange={(e) => setMultiple(e.target.value)}
+          onBlur={() => valable && void regler()} />
       </div>
       <ul className="roles-pl" aria-label="Seuils par rôle">
         {(reglage?.roles ?? []).map((r) => (

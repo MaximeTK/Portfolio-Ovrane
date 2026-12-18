@@ -359,6 +359,18 @@ body {
   color: #fff;
 }
 
+/* Fond pâli : les zones de saisie du site au gris des champs d'Illusion */
+:root:is([data-theme="givre"], [data-theme="clair"]) input:not([type="checkbox"]):not(.ov *),
+:root:is([data-theme="givre"], [data-theme="clair"]) div:has(> form [aria-label="Question"]) {
+  background: #f6f6f6;
+}
+
+/* Le flou de la saisie du tchat assombrirait ce gris */
+:root:is([data-theme="givre"], [data-theme="clair"])
+  div:has(> form [aria-label="Question"])::before {
+  backdrop-filter: none;
+}
+
 /* Clair, sombre et Tron : surfaces pleines, comme les fenêtres d'Illusion */
 :root:is([data-theme="clair"], [data-theme="sombre"], [data-theme="tron"]) :is(.verre, .verre-flottant):not(.ov *)::before,
 :root:is([data-theme="clair"], [data-theme="sombre"], [data-theme="tron"]) :is(.verre, .verre-flottant):not(.ov *)::after,

@@ -9,7 +9,7 @@
 /* Thème clair : les néons des étapes d'Offres */
 .ov.th-clair [data-fen=metriques].statistiques .tuile-m.c-echec::before{--c:rgb(var(--neon-rouge))}
 .ov.th-clair [data-fen=metriques].statistiques .tuile-m.c-refus::before{--c:rgb(255 77 77)}
-.ov.th-clair [data-fen=metriques].statistiques .tuile-m.c-relance::before{--c:rgb(var(--neon-orange))}
+.ov.th-clair [data-fen=metriques].statistiques .tuile-m.c-relance::before{--c:rgb(143 180 255)}
 /* Tuiles qui montrent ou cachent leur courbe, avec son trait */
 .ov .statistiques button.tuile-m{margin:0;border:0;font:inherit;color:inherit;text-align:left;background:none;cursor:pointer}
 .ov .statistiques button.tuile-m:hover{background:var(--surface-basse)}

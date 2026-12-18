@@ -2,6 +2,7 @@
 
 import './avis.css';
 import { useCallback, useEffect, useState } from 'react';
+import { ecouterRefus } from '../api';
 
 // Un avis à l'écran : un clic le ferme quand `fermer` est donné
 export function AvisBref({ texte, erreur, classe = 'avis', fermer }: { texte: React.ReactNode; erreur?: boolean; classe?: string; fermer?: () => void }) {
@@ -18,6 +19,8 @@ export type Dire = (texte: string, erreur?: boolean) => void;
 export function useAvis(classe = 'avis', fermable = false, panne?: string) {
   const [avis, setAvis] = useState<{ texte: string; erreur: boolean; n: number } | null>(null);
   const dire: Dire = useCallback((texte, erreur = false) => setAvis((a) => ({ texte, erreur, n: (a?.n ?? 0) + 1 })), []);
+  // Un envoi des réglages refusé en fond se dit ici
+  useEffect(() => ecouterRefus((texte) => dire(texte, true)), [dire]);
   useEffect(() => {
     if (!avis) return;
     const t = window.setTimeout(() => setAvis(null), dureeAvis(avis.erreur));

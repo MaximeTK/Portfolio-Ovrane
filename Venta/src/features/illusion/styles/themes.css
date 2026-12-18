@@ -355,12 +355,20 @@
 /* Champs de texte, recherches et listes : ni bord, ni contour, ni survol. */
 /* Mats et glassmorphisme clair : un gris plein ; le verre sombre garde le sien. */
 .ov.m-mat{--champ:#303030}
-.ov.t-clair{--champ:#c9c9c9}
+.ov.t-clair{--champ:#f6f6f6}
 /* Clair : la rubrique choisie ou survolée, au gris des champs 10 % plus sombre. */
-.ov.t-clair [data-fen=reglages] :is(.rub:hover,.rub.actif){background:#b5b5b5}
+.ov.t-clair [data-fen=reglages] :is(.rub:hover,.rub.actif){background:#dddddd}
 .ov:is(.m-mat,.t-clair) :is(.saisie,.recherche,.cherche-s,.mm-recherche,.chercher-fo,.catalogue,.zone-r,.barre-r,.aller){background:var(--champ) !important}
 .ov.trame :is(.saisie,.recherche,.cherche-s,.mm-recherche,.chercher-fo,.catalogue,.zone-r,.barre-r,.aller){border-color:transparent !important;outline:none !important;box-shadow:none !important}
 .ov.trame :is(.saisie,.recherche,.cherche-s,.mm-recherche,.chercher-fo,.catalogue,.zone-r,.barre-r,.aller) :is(input,select,textarea){outline:none !important}
 .ov.trame .jb-val{border-color:transparent !important;outline:none !important}
 .ov:is(.m-mat,.t-clair) .jb-val:focus{background:var(--champ) !important}
 .ov.trame :is(.barre-r,.pagination) select:hover{background:none !important}
+/* Clair : la recherche des workflows, le titre d'un appel pendant sa saisie. */
+.ov.t-clair .workflows .cherche input{background:var(--champ)}
+.ov.t-clair .ap-fiche .titre-appel:focus{background:var(--champ)}
+/* Mates : menus et listes ouvertes pleins, à la surface de leur thème. */
+.ov.trame.m-mat.t-clair .menu.verre::before{background:rgb(var(--sombre-10))}
+.ov.trame.m-mat select::picker(select){background:rgb(var(--sombre-10));backdrop-filter:none}
+.ov.trame.m-mat .pf .propositions,
+.ov.trame.m-mat [data-fen=veille] .sortie pre{background:rgb(var(--sombre-10))}

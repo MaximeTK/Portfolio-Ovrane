@@ -397,7 +397,7 @@ function PanneauDePage({ admin, n, choix, dire, relire, remonter, nomEntreprise,
   const etiqueter = useOngletEtiqueter({ n, selection: choix, dire, relire, fermer });
   const ecrire = useOngletEcrire({ dire, apres: () => { fermer(); remonter(); relire(); } });
   const executer = useOngletExecuter({ actif: admin && estOuvert('executer'), fermer, dire });
-  const reglages = useOngletReglages({ actif: estOuvert('reglages') || estOuvert('admin'), fermer, dire, boite: {
+  const reglages = useOngletReglages({ actif: estOuvert('reglages') || estOuvert('admin'), dire, boite: {
     ecoute, etape, total, relire, apresVidage,
   } });
   const elements = {
